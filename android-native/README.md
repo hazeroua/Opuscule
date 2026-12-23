@@ -77,5 +77,7 @@ pivote une image et `Stylet`
 fonctionnent également dans ce mode. `Stylet seul` réserve l’encre aux stylets
 reconnus par Android. `Défiler` déplace la feuille. Choisis des pages ou une
 feuille continue qui s’allonge vers le bas.
-Enregistrer, Retour ou changer de fichier synchronisent les modifications.
+Les carnets enregistrent automatiquement. Les notes Markdown disposent aussi
+d’un enregistrement automatique et des modes `Éditer`, `Split` et `Aperçu`.
+Retour ou changer de fichier enregistre les modifications en attente.
 Sur le site, retrouve l’APK dans `Fonctions > Outils > Télécharger l’APK Android`.

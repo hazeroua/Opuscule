@@ -96,14 +96,12 @@ internal fun NotebookScreen(
         ErrorPane("Ce format de carnet ne peut pas être ouvert.", onBack)
         return
     }
-    val token = state.token ?: return
     val context = LocalContext.current
     val keyboard = LocalSoftwareKeyboardController.current
     val scope = rememberCoroutineScope()
-    var remote by remember(file.id) { mutableStateOf(file) }
     var book by remember(file.id) { mutableStateOf(parsed) }
-    var lastSaved by remember(file.id) { mutableStateOf(parsed) }
-    var saving by remember { mutableStateOf(false) }
+    val autosave = rememberFileAutosave(state, file, remember(book) { book.toString() }, remember(parsed) { parsed.toString() })
+    RegisterFileNavigation(navigation, file.id, autosave)
     var mode by remember { mutableStateOf("text") }
     var pageIndex by remember { mutableIntStateOf(0) }
     var renderedHeight by remember { mutableFloatStateOf(NotebookHeight) }
@@ -140,32 +138,6 @@ internal fun NotebookScreen(
             snapshotFlow { scroll.value > 0 && scroll.maxValue - scroll.value < 60 }
                 .distinctUntilChanged().collect { atEnd -> if (atEnd) extend() }
         }
-    }
-
-    fun save(after: (() -> Unit)? = null) {
-        if (saving) return
-        if (book === lastSaved) {
-            after?.invoke()
-            return
-        }
-        val snapshot = book
-        saving = true
-        scope.launch {
-            runCatching { state.api.updateFile(token, remote, snapshot.toString()) }
-                .onSuccess {
-                    remote = it
-                    lastSaved = snapshot
-                    if (book === snapshot) after?.invoke()
-                }
-                .onFailure(state::handle)
-            saving = false
-        }
-    }
-
-    val requestLeave by rememberUpdatedState<( () -> Unit) -> Unit> { action -> save(action) }
-    DisposableEffect(navigation, file.id) {
-        navigation?.beforeLeaving = { action -> requestLeave(action) }
-        onDispose { navigation?.beforeLeaving = null }
     }
 
     fun openPage(index: Int) {
@@ -226,7 +198,7 @@ internal fun NotebookScreen(
     }
 
     fun putInk(strokes: JSONArray) = editPage { it.put("strokes", strokes) }
-    if (book !== lastSaved) BackHandler { save(onBack) }
+    BackHandler { autosave.save(onBack) }
 
     Column(Modifier.fillMaxSize().background(Canvas).imePadding()) {
         if (navigation == null) Row(
@@ -235,9 +207,8 @@ internal fun NotebookScreen(
                 .height(42.dp).padding(horizontal = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            NotebookButton("‹") { save(onBack) }
+            NotebookButton("‹") { autosave.save(onBack) }
             Text(book.optString("title", file.name), Modifier.weight(1f), maxLines = 1, style = MaterialTheme.typography.titleSmall)
-            if (editable) NotebookButton(if (saving) "Enregistrement…" else "Enregistrer", enabled = !saving && book !== lastSaved) { save() }
         }
         HorizontalDivider(color = Divider)
         Row(
@@ -353,8 +324,9 @@ internal fun NotebookScreen(
                 change { it.getJSONArray("pages").put(notebookPage()) }
                 openPage(index)
             }
-            if (editable && navigation != null) {
-                NotebookButton(if (saving) "Enregistrement…" else "Enregistrer", enabled = !saving && book !== lastSaved) { save() }
+            if (editable) {
+                if (autosave.failed) NotebookButton("Réessayer") { autosave.save() }
+                Text(autosave.label, Modifier.padding(horizontal = 8.dp), style = MaterialTheme.typography.labelSmall, color = Muted)
             }
         }
         HorizontalDivider(color = Divider)

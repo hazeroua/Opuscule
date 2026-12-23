@@ -1,11 +1,7 @@
 package fr.opuscule.android.ui
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateContentSize
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
@@ -36,7 +32,6 @@ import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Calculate
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.Description
-import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.Folder
 import androidx.compose.material.icons.rounded.FolderOpen
@@ -44,7 +39,6 @@ import androidx.compose.material.icons.rounded.Groups
 import androidx.compose.material.icons.rounded.Key
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Quiz
-import androidx.compose.material.icons.rounded.Save
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
@@ -253,23 +247,18 @@ internal fun FileViewerScreen(
     var detail by remember(id) { mutableStateOf<FileDetail?>(null) }
     var loading by remember(id) { mutableStateOf(true) }
     var error by remember(id) { mutableStateOf<String?>(null) }
-    var editing by remember(id) { mutableStateOf(false) }
-    var draft by remember(id) { mutableStateOf("") }
-    var saving by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val browser = LocalUriHandler.current
     fun load() = scope.launch {
         loading = true
         error = null
         runCatching { state.api.file(token, id) }
-            .onSuccess { detail = it; draft = it.content; onFileLoaded(it) }
+            .onSuccess { detail = it; onFileLoaded(it) }
             .onFailure { error = it.message }
         loading = false
     }
     LaunchedEffect(id) { load() }
-    BackHandler {
-        if (editing) editing = false else onBack()
-    }
+    BackHandler(onBack = onBack)
     fun openWikiLink(target: String) = scope.launch {
         runCatching { state.api.resolveWikiLink(token, target) }
             .onSuccess { linkedId ->
@@ -283,10 +272,15 @@ internal fun FileViewerScreen(
         NotebookScreen(state, detail!!, onBack, navigation)
         return
     }
+    val markdown = detail
+    if (markdown != null && markdown.name.endsWith(".md", true) && !isGraph(markdown)) {
+        MarkdownFileEditor(state, markdown, onBack, navigation, ::openWikiLink)
+        return
+    }
 
     DetailScaffold(
         detail?.name?.removeSuffix(".md")?.removeSuffix(".json") ?: "Fichier",
-        { if (editing) editing = false else onBack() },
+        onBack,
         action = {
             val current = detail
             if (current != null && usesStructuredReader(current)) {
@@ -294,46 +288,14 @@ internal fun FileViewerScreen(
                     runCatching { browser.openUri("${state.api.publicBaseUrl}/app/files/${android.net.Uri.encode(id)}") }
                         .onFailure { state.notify("Impossible d’ouvrir l’éditeur web.", "error") }
                 }) { Text("Ouvrir sur le web") }
-            } else if (current?.name?.endsWith(".md", true) == true && current.canEdit) {
-                IconButton(onClick = {
-                    if (editing) {
-                        scope.launch {
-                            saving = true
-                            runCatching { state.api.updateFile(token, detail!!, draft) }
-                                .onSuccess { detail = it; editing = false; state.notify("Note enregistrée") }
-                                .onFailure(state::handle)
-                            saving = false
-                        }
-                    } else editing = true
-                }, enabled = !saving) {
-                    Icon(if (editing) Icons.Rounded.Save else Icons.Rounded.Edit, if (editing) "Enregistrer" else "Modifier", tint = if (editing) Opuscule else Ink)
-                }
             }
         },
         applyStatusInset = navigation == null,
-        floatingAction = { if (!editing && detail?.name?.endsWith(".md", true) == true) ReadingFontSizeControl(state) },
     ) { padding ->
         when {
             loading -> Box(Modifier.fillMaxSize().padding(padding)) { LoadingPane() }
             error != null -> Box(Modifier.fillMaxSize().padding(padding)) { ErrorPane(error.orEmpty(), ::load) }
-            detail != null -> AnimatedContent(
-                editing,
-                Modifier.fillMaxSize().padding(padding),
-                transitionSpec = { fadeIn() togetherWith fadeOut() },
-                label = "file-mode",
-            ) { edit ->
-                if (edit) {
-                    OutlinedTextField(
-                        draft,
-                        { draft = it },
-                        Modifier.fillMaxSize().padding(16.dp),
-                        label = { Text("Markdown") },
-                        shape = RoundedCornerShape(15.dp),
-                    )
-                } else {
-                    FileReader(detail!!, ::openWikiLink)
-                }
-            }
+            detail != null -> Box(Modifier.fillMaxSize().padding(padding)) { FileReader(detail!!, ::openWikiLink) }
         }
     }
 }
@@ -590,7 +552,7 @@ private fun fileAccentSoft(file: FileNode): Color = when (fileAccent(file)) {
     else -> OpusculeSoft
 }
 
-private fun stripFrontmatter(value: String): String =
+internal fun stripFrontmatter(value: String): String =
     value.replace(Regex("^---\\s*[\\s\\S]*?\\s*---\\s*"), "")
 
 private fun JSONArray?.jsonObjects(): List<JSONObject> =
