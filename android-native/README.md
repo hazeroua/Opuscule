@@ -68,10 +68,14 @@ utiliser un bundle `release` signé avec une clé privée conservée hors du dé
 ## Carnets pour tablette
 
 Sur tablette, l’arbre de fichiers reste à gauche et les fichiers ouverts sont
-accessibles en haut. Touche `+ Carnet` pour créer un fichier partagé avec le web.
-`Clavier` met le texte en forme, `Photo` importe et place une image et `Stylet`
+accessibles en haut. Maintiens un dossier pour créer l’un des huit types
+proposés à cet endroit. Retour revient à l’arbre et garde l’onglet ouvert.
+Le bouton sur le bord de l’arbre ouvre ou ferme la barre latérale.
+`Clavier` met le texte en forme, `Photo` importe, déplace, redimensionne et
+pivote une image et `Stylet`
 écrit par-dessus les deux, sur la même feuille. Les stylets passifs et le doigt
 fonctionnent également dans ce mode. `Stylet seul` réserve l’encre aux stylets
-reconnus par Android. `Défiler` déplace la feuille et `+ Page` prolonge le carnet.
+reconnus par Android. `Défiler` déplace la feuille. Choisis des pages ou une
+feuille continue qui s’allonge vers le bas.
 Enregistrer, Retour ou changer de fichier synchronisent les modifications.
 Sur le site, retrouve l’APK dans `Fonctions > Outils > Télécharger l’APK Android`.

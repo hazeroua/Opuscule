@@ -8,6 +8,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -46,6 +47,8 @@ import androidx.compose.material.icons.rounded.Quiz
 import androidx.compose.material.icons.rounded.Save
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FloatingActionButton
@@ -63,6 +66,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -70,6 +74,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -77,6 +82,7 @@ import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import fr.opuscule.android.AppState
 import fr.opuscule.android.data.FileDetail
+import fr.opuscule.android.data.FileCreationKind
 import fr.opuscule.android.data.FileNode
 import kotlinx.coroutines.launch
 import org.json.JSONArray
@@ -93,12 +99,12 @@ fun FilesScreen(
 ) {
     val token = state.token ?: return
     var roots by remember { mutableStateOf<List<FileNode>>(emptyList()) }
-    var expanded by remember { mutableStateOf<Set<String>>(emptySet()) }
-    var query by remember { mutableStateOf("") }
+    var expanded by rememberSaveable { mutableStateOf(arrayListOf<String>()) }
+    var query by rememberSaveable { mutableStateOf("") }
     var loading by remember { mutableStateOf(true) }
     var error by remember { mutableStateOf<String?>(null) }
-    var newNote by remember { mutableStateOf(false) }
-    var newNotebook by remember { mutableStateOf(false) }
+    var creationMenu by remember { mutableStateOf(false) }
+    var creation by remember { mutableStateOf<Pair<FileCreationKind, FileNode?>?>(null) }
     var unlock by remember { mutableStateOf<FileNode?>(null) }
     val scope = rememberCoroutineScope()
     val focusManager = LocalFocusManager.current
@@ -123,16 +129,16 @@ fun FilesScreen(
                     Text("Opuscule", Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
                     TextButton(onClick = { openFunctions?.invoke() }) { Text("Fonctions") }
                 }
-                Row(Modifier.fillMaxWidth().padding(horizontal = 5.dp)) {
-                    TextButton(onClick = { newNote = true }) { Text("+ Note") }
-                    TextButton(onClick = { newNotebook = true }) { Text("+ Carnet") }
+                Box(Modifier.padding(horizontal = 5.dp)) {
+                    TextButton(onClick = { creationMenu = true }) { Text("+ Créer") }
+                    FileCreationMenu(creationMenu, { creationMenu = false }) { creation = it to null }
                 }
             } else ScreenHeader("Bibliothèque", subtitle = "Vos notes et vos lectures") {
-                Row {
-                    TextButton(onClick = { newNotebook = true }) { Text("Carnet") }
-                    IconButton(onClick = { newNote = true }, modifier = Modifier.clip(CircleShape).background(Surface)) {
-                        Icon(Icons.Rounded.Add, "Nouvelle note", tint = Ink)
+                Box {
+                    IconButton(onClick = { creationMenu = true }, modifier = Modifier.clip(CircleShape).background(Surface)) {
+                        Icon(Icons.Rounded.Add, "Créer un fichier", tint = Ink)
                     }
+                    FileCreationMenu(creationMenu, { creationMenu = false }) { creation = it to null }
                 }
             }
             openArticles?.let {
@@ -151,9 +157,9 @@ fun FilesScreen(
             when {
                 loading -> LoadingPane()
                 error != null -> ErrorPane(error.orEmpty(), ::load)
-                roots.isEmpty() -> EmptyPane("Aucun fichier", "Créez votre première note pour commencer.", Icons.Rounded.Description, "Nouvelle note") { newNote = true }
+                roots.isEmpty() -> EmptyPane("Aucun fichier", "Créez votre premier fichier.", Icons.Rounded.Description, "Créer") { creationMenu = true }
                 else -> {
-                    val rows = visibleFiles(roots, expanded, query)
+                    val rows = visibleFiles(roots, expanded.toSet(), query)
                     LazyColumn(Modifier.fillMaxSize(), contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 20.dp, vertical = 8.dp)) {
                         items(rows, key = { it.id }) { file ->
                             FileRow(
@@ -161,10 +167,11 @@ fun FilesScreen(
                                 expanded.contains(file.id),
                                 workspace = workspace,
                                 selected = selectedFile == file.id,
+                                create = { creation = it to file },
                                 onClick = {
                                     when {
                                         file.isFolder && file.locked -> unlock = file
-                                        file.isFolder -> expanded = if (expanded.contains(file.id)) expanded - file.id else expanded + file.id
+                                        file.isFolder -> expanded = ArrayList(if (expanded.contains(file.id)) expanded - file.id else expanded + file.id)
                                         else -> {
                                             focusManager.clearFocus(force = true)
                                             keyboard?.hide()
@@ -180,29 +187,23 @@ fun FilesScreen(
             }
         }
     }
-    if (newNote) NewNoteDialog(
-        dismiss = { newNote = false },
-        create = { title, content ->
-            scope.launch {
-                runCatching { state.api.createNote(token, title, content) }
-                    .onSuccess { newNote = false; load(); openOverlay(it.id) }
-                    .onFailure(state::handle)
-            }
-        },
-    )
-    if (newNotebook) NewNotebookDialog(
-        dismiss = { newNotebook = false },
-        create = { title -> scope.launch {
-                runCatching { state.api.createNotebook(token, title.removeSuffix(".json")) }
-                .onSuccess { newNotebook = false; load(); openOverlay(it.id) }
+    creation?.let { (kind, parent) ->
+        FileNameDialog(kind, parent?.name, dismiss = { creation = null }) { title ->
+            runCatching { state.api.createFile(token, title, kind, parent?.id) }
+                .onSuccess { id ->
+                    creation = null
+                    if (parent != null && parent.id !in expanded) expanded = ArrayList(expanded + parent.id)
+                    load()
+                    if (kind != FileCreationKind.FOLDER) openOverlay(id)
+                }
                 .onFailure(state::handle)
-        } },
-    )
+        }
+    }
     unlock?.let { folder ->
         UnlockDialog(folder.name, { unlock = null }) { password ->
             scope.launch {
                 runCatching { state.api.openEncryptedFolder(token, folder.id, password) }
-                    .onSuccess { unlock = null; expanded = expanded + folder.id; load() }
+                    .onSuccess { unlock = null; expanded = ArrayList(expanded + folder.id); load() }
                     .onFailure(state::handle)
             }
         }
@@ -210,23 +211,32 @@ fun FilesScreen(
 }
 
 @Composable
-private fun FileRow(file: FileNode, expanded: Boolean, workspace: Boolean, selected: Boolean, onClick: () -> Unit) {
-    Row(
-        Modifier.fillMaxWidth().background(if (selected) OpusculeSoft else Color.Transparent).clickable(onClick = onClick)
-            .padding(start = (file.depth * if (workspace) 12 else 18).dp, top = if (workspace) 5.dp else 12.dp, bottom = if (workspace) 5.dp else 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Box(Modifier.size(if (workspace) 26.dp else 38.dp).clip(RoundedCornerShape(8.dp)).background(fileAccentSoft(file)), contentAlignment = Alignment.Center) {
-            Icon(fileIcon(file), null, tint = fileAccent(file), modifier = Modifier.size(20.dp))
+private fun FileRow(file: FileNode, expanded: Boolean, workspace: Boolean, selected: Boolean, create: (FileCreationKind) -> Unit, onClick: () -> Unit) {
+    val canCreate = file.isFolder && file.canEdit && !file.locked
+    var createMenu by remember { mutableStateOf(false) }
+    Box {
+        Row(
+            Modifier.fillMaxWidth().background(if (selected) OpusculeSoft else Color.Transparent).combinedClickable(
+                onClick = onClick,
+                onLongClickLabel = if (canCreate) "Créer dans ce dossier" else null,
+                onLongClick = if (canCreate) ({ createMenu = true }) else null,
+            )
+                .padding(start = (file.depth * if (workspace) 12 else 18).dp, top = if (workspace) 5.dp else 12.dp, bottom = if (workspace) 5.dp else 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(Modifier.size(if (workspace) 26.dp else 38.dp).clip(RoundedCornerShape(8.dp)).background(fileAccentSoft(file)), contentAlignment = Alignment.Center) {
+                Icon(fileIcon(file), null, tint = fileAccent(file), modifier = Modifier.size(20.dp))
+            }
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+            Text(file.name.replace(Regex("\\.(md|json|xlsx)$", RegexOption.IGNORE_CASE), ""), style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                if (!workspace && !file.isFolder) Text(fileKind(file), style = MaterialTheme.typography.bodyMedium, color = Muted)
+            }
+            if (file.locked) Icon(Icons.Rounded.Lock, "Verrouillé", tint = Muted, modifier = Modifier.size(19.dp))
+            else if (file.isFolder) Icon(if (expanded) Icons.Rounded.ExpandMore else Icons.Rounded.ChevronRight, null, tint = Muted)
+            else Icon(Icons.Rounded.ChevronRight, null, tint = Muted)
         }
-        Spacer(Modifier.width(12.dp))
-        Column(Modifier.weight(1f)) {
-            Text(file.name.removeSuffix(".md").removeSuffix(".json"), style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            if (!workspace && !file.isFolder) Text(fileKind(file), style = MaterialTheme.typography.bodyMedium, color = Muted)
-        }
-        if (file.locked) Icon(Icons.Rounded.Lock, "Verrouillé", tint = Muted, modifier = Modifier.size(19.dp))
-        else if (file.isFolder) Icon(if (expanded) Icons.Rounded.ExpandMore else Icons.Rounded.ChevronRight, null, tint = Muted)
-        else Icon(Icons.Rounded.ChevronRight, null, tint = Muted)
+        FileCreationMenu(createMenu, { createMenu = false }, create)
     }
 }
 
@@ -247,6 +257,7 @@ internal fun FileViewerScreen(
     var draft by remember(id) { mutableStateOf("") }
     var saving by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
+    val browser = LocalUriHandler.current
     fun load() = scope.launch {
         loading = true
         error = null
@@ -277,7 +288,13 @@ internal fun FileViewerScreen(
         detail?.name?.removeSuffix(".md")?.removeSuffix(".json") ?: "Fichier",
         { if (editing) editing = false else onBack() },
         action = {
-            if (detail?.name?.endsWith(".md", true) == true && detail?.canEdit == true) {
+            val current = detail
+            if (current != null && usesStructuredReader(current)) {
+                TextButton(onClick = {
+                    runCatching { browser.openUri("${state.api.publicBaseUrl}/app/files/${android.net.Uri.encode(id)}") }
+                        .onFailure { state.notify("Impossible d’ouvrir l’éditeur web.", "error") }
+                }) { Text("Ouvrir sur le web") }
+            } else if (current?.name?.endsWith(".md", true) == true && current.canEdit) {
                 IconButton(onClick = {
                     if (editing) {
                         scope.launch {
@@ -330,18 +347,24 @@ private fun FileReader(file: FileDetail, onWikiLink: (String) -> Unit) {
         verticalArrangement = Arrangement.spacedBy(18.dp),
     ) {
         when {
-            file.name.endsWith(".md", true) && kind != "graph" -> MarkdownView(stripFrontmatter(file.content), onWikiLink = onWikiLink)
+            kind == "graph" || isGraph(file) -> GraphReader(file.content, json, onWikiLink)
+            file.name.endsWith(".md", true) -> MarkdownView(stripFrontmatter(file.content), onWikiLink = onWikiLink)
             kind == "questionnaire" -> QuestionnaireReader(json, onWikiLink)
             kind == "definitions" -> DefinitionsReader(json, onWikiLink)
             kind == "actor_network" -> ActorNetworkReader(json, onWikiLink)
             kind == "spreadsheet" || file.name.endsWith(".xlsx", true) -> SpreadsheetReader(json)
-            kind == "graph" || file.content.contains("```philoweek-graph") -> GraphReader(file.content, json, onWikiLink)
             json != null -> GenericJsonReader(json)
             else -> MarkdownView(file.content, onWikiLink = onWikiLink)
         }
         Spacer(Modifier.height(24.dp))
     }
 }
+
+private fun isGraph(file: FileDetail): Boolean =
+    file.content.contains("```philoweek-graph") || Regex("(?m)^philoweek_type:\\s*graph\\s*$").containsMatchIn(file.content)
+
+private fun usesStructuredReader(file: FileDetail): Boolean =
+    file.name.endsWith(".json", true) || file.name.endsWith(".xlsx", true) || isGraph(file)
 
 @Composable
 private fun QuestionnaireReader(json: JSONObject, onWikiLink: (String) -> Unit) {
@@ -407,7 +430,8 @@ private fun SpreadsheetReader(json: JSONObject?) {
             val cells = sheet.optJSONObject("cells")
             if (cells == null || cells.length() == 0) Text("Feuille vide", color = Muted, modifier = Modifier.padding(bottom = 11.dp))
             else cells.keys().asSequence().take(8).forEach { key ->
-                val value = cells.optJSONObject(key)?.opt("value") ?: cells.opt(key)
+                val cell = cells.optJSONObject(key)
+                val value = cell?.opt("value") ?: cell?.opt("input") ?: cells.opt(key)
                 Row(Modifier.fillMaxWidth().padding(vertical = 7.dp)) {
                     Text(key, Modifier.width(60.dp), color = Muted, style = MaterialTheme.typography.labelMedium)
                     Text(value?.toString().orEmpty(), style = MaterialTheme.typography.bodyMedium, maxLines = 2)
@@ -461,40 +485,36 @@ private fun ReaderTitle(title: String, description: String, icon: ImageVector) {
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun NewNoteDialog(dismiss: () -> Unit, create: (String, String) -> Unit) {
-    var title by remember { mutableStateOf("") }
-    var content by remember { mutableStateOf("") }
-    ModalBottomSheet(
-        onDismissRequest = dismiss,
-        containerColor = ReadingPaper,
-    ) {
-        Column(
-            Modifier.fillMaxWidth().navigationBarsPadding().imePadding().verticalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp, vertical = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
-        ) {
-            Text("Nouvelle note", style = MaterialTheme.typography.headlineMedium)
-            Text("Commencez simplement. La structure viendra ensuite.", color = Muted)
-            OpusculeField(title, { title = it }, "Titre")
-            OpusculeField(content, { content = it }, "Premières lignes", minLines = 5)
-            PrimaryButton("Créer la note", { create(title.trim(), content) }, Modifier.fillMaxWidth(), title.isNotBlank())
-            Spacer(Modifier.height(14.dp))
+private fun FileCreationMenu(expanded: Boolean, dismiss: () -> Unit, create: (FileCreationKind) -> Unit) {
+    DropdownMenu(expanded = expanded, onDismissRequest = dismiss) {
+        FileCreationKind.entries.forEach { kind ->
+            DropdownMenuItem(text = { Text(kind.label) }, onClick = { dismiss(); create(kind) })
         }
     }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun NewNotebookDialog(dismiss: () -> Unit, create: (String) -> Unit) {
-    var title by remember { mutableStateOf("") }
-    ModalBottomSheet(onDismissRequest = dismiss, containerColor = ReadingPaper) {
-        Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            Text("Nouveau carnet", style = MaterialTheme.typography.headlineMedium)
-            Text("Texte, photos et dessin dans un même fichier.", color = Muted)
-            OpusculeField(title, { title = it }, "Titre")
-            PrimaryButton("Créer le carnet", { create(title.trim()) }, Modifier.fillMaxWidth(), title.isNotBlank())
+private fun FileNameDialog(kind: FileCreationKind, parent: String?, dismiss: () -> Unit, create: suspend (String) -> Unit) {
+    var name by remember { mutableStateOf("") }
+    var creating by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+    ModalBottomSheet(onDismissRequest = { if (!creating) dismiss() }, containerColor = ReadingPaper) {
+        Column(
+            Modifier.fillMaxWidth().navigationBarsPadding().imePadding().padding(20.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            Text(kind.label, style = MaterialTheme.typography.headlineMedium)
+            if (parent != null) Text("Dans $parent", color = Muted)
+            OpusculeField(name, { name = it }, "Nom")
+            PrimaryButton(if (creating) "Création…" else "Créer", {
+                if (creating) return@PrimaryButton
+                creating = true
+                scope.launch {
+                    try { create(name.trim()) } finally { creating = false }
+                }
+            }, Modifier.fillMaxWidth(), name.isNotBlank() && !creating)
         }
     }
 }

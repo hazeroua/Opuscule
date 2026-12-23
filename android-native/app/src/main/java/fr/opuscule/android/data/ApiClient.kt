@@ -132,29 +132,14 @@ class ApiClient {
         )
     }
 
-    suspend fun createNote(token: String, title: String, content: String, parentId: String? = null): FileDetail {
-        val name = if (title.endsWith(".md", true)) title else "$title.md"
-        val payload = JSONObject().put("name", name).put("type", "file").put("content", content)
+    internal suspend fun createFile(token: String, name: String, kind: FileCreationKind, parentId: String?): String {
+        val filename = kind.name(name.trim())
+        val title = filename.dropLast(kind.extension.length)
+        val isFolder = kind == FileCreationKind.FOLDER
+        val payload = JSONObject().put("name", filename).put("type", if (isFolder) "folder" else "file")
+        if (!isFolder) payload.put("content", kind.initialContent(title))
         if (parentId != null) payload.put("parent_id", parentId)
-        val row = call("/files", "POST", payload, token)
-        return FileDetail(
-            row.getString("id"),
-            row.nullable("parent_id"),
-            row.optString("name"),
-            row.optString("type", "file"),
-            row.optString("content"),
-            row.optInt("content_version"),
-            true,
-            row.optBoolean("is_encrypted"),
-        )
-    }
-
-    suspend fun createNotebook(token: String, title: String, parentId: String? = null): FileDetail {
-        val content = newNotebook(title)
-        val payload = JSONObject().put("name", "$title.json").put("type", "file").put("content", content.toString(2))
-        if (parentId != null) payload.put("parent_id", parentId)
-        val row = call("/files", "POST", payload, token)
-        return FileDetail(row.getString("id"), row.nullable("parent_id"), row.optString("name"), row.optString("type", "file"), row.optString("content", content.toString()), row.optInt("content_version"), true, row.optBoolean("is_encrypted"))
+        return call("/files", "POST", payload, token).getString("id")
     }
 
     suspend fun addQuickDefinition(

@@ -169,7 +169,7 @@ fun AuthScreen(state: AppState) {
 @Composable
 fun OpusculeApp(state: AppState) {
     androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) {
-        if (maxWidth >= 720.dp) TabletWorkspace(state)
+        if (maxWidth >= 600.dp) TabletWorkspace(state)
         else PhoneWorkspace(state)
     }
 }

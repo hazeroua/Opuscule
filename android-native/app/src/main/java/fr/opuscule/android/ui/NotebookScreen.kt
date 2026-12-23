@@ -45,6 +45,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.RequestDisallowInterceptTouchEvent
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.pointerInteropFilter
@@ -62,6 +63,7 @@ import fr.opuscule.android.data.NotebookWidth
 import fr.opuscule.android.data.notebookPage
 import fr.opuscule.android.data.parseNotebook
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
@@ -104,6 +106,7 @@ internal fun NotebookScreen(
     var saving by remember { mutableStateOf(false) }
     var mode by remember { mutableStateOf("text") }
     var pageIndex by remember { mutableIntStateOf(0) }
+    var renderedHeight by remember { mutableFloatStateOf(NotebookHeight) }
     var tool by remember { mutableStateOf("pen") }
     var color by remember { mutableStateOf(inkColors.first()) }
     var width by remember { mutableIntStateOf(4) }
@@ -117,6 +120,7 @@ internal fun NotebookScreen(
     val page = pages.getJSONObject(pageIndex)
     val pageId = page.getString("id")
     val paper = book.getJSONObject("paper")
+    val continuous = paper.optString("layout") == "continuous"
     val editable = file.canEdit
 
     fun change(action: (JSONObject) -> Unit) {
@@ -127,6 +131,15 @@ internal fun NotebookScreen(
 
     fun editPage(id: String = pageId, action: (JSONObject) -> Unit) = change { copy ->
         copy.getJSONArray("pages").objects().find { it.optString("id") == id }?.let(action)
+    }
+
+    fun extendSheet() = editPage { it.put("height", renderedHeight.roundToInt() + 650) }
+    val extend by rememberUpdatedState(::extendSheet)
+    LaunchedEffect(continuous, editable, pageId) {
+        if (continuous && editable) {
+            snapshotFlow { scroll.value > 0 && scroll.maxValue - scroll.value < 60 }
+                .distinctUntilChanged().collect { atEnd -> if (atEnd) extend() }
+        }
     }
 
     fun save(after: (() -> Unit)? = null) {
@@ -160,6 +173,7 @@ internal fun NotebookScreen(
         photoId = null
         undo = emptyList()
         redo = emptyList()
+        renderedHeight = NotebookHeight
         pageIndex = index
         scope.launch { scroll.scrollTo(0) }
     }
@@ -280,20 +294,29 @@ internal fun NotebookScreen(
                     "photo" -> {
                         val selected = page.getJSONArray("photos").objects().find { it.optString("id") == photoId }
                         NotebookButton("Importer") { photoPicker.launch("image/*") }
-                        NotebookButton("Retirer", enabled = selected != null) {
+                        NotebookButton("Supprimer", enabled = selected != null) {
                             editPage { target ->
                                 val photos = target.getJSONArray("photos").objects().filterNot { it.optString("id") == photoId }
                                 target.put("photos", JSONArray(photos))
                             }
                             photoId = null
                         }
-                        NotebookMenu("Taille", listOf("Petite", "Moyenne", "Grande"), enabled = selected != null) { index ->
+                        fun updatePhoto(update: (JSONObject) -> Unit) {
                             editPage { target ->
-                                target.getJSONArray("photos").objects().find { it.optString("id") == photoId }?.let { item ->
-                                    val size = listOf(280, 580, 850)[index]
-                                    item.put("width", size).put("x", item.optInt("x").coerceAtMost(1000 - size))
-                                }
+                                target.getJSONArray("photos").objects().find { it.optString("id") == photoId }?.let(update)
                             }
+                        }
+                        fun resizePhoto(delta: Int) = updatePhoto { item ->
+                            val size = (item.optInt("width", 580) + delta).coerceIn(100, 920)
+                            item.put("width", size).put("x", item.optInt("x").coerceAtMost(1000 - size))
+                        }
+                        fun rotatePhoto(delta: Int) = updatePhoto { item ->
+                            item.put("rotation", (item.optInt("rotation") + delta + 360) % 360)
+                        }
+                        NotebookButton("Réduire", enabled = selected != null) { resizePhoto(-80) }
+                        NotebookButton("Agrandir", enabled = selected != null) { resizePhoto(80) }
+                        NotebookMenu("Pivoter", listOf("90° à gauche", "90° à droite"), enabled = selected != null) { index ->
+                            rotatePhoto(if (index == 0) -90 else 90)
                         }
                     }
                 }
@@ -313,11 +336,19 @@ internal fun NotebookScreen(
                         change { it.getJSONObject("paper").put("spacing", spacings[index]) }
                     }
                 }
+                NotebookMenu(if (continuous) "Feuille continue" else "Pages", listOf("Pages", "Feuille continue")) { index ->
+                    change { it.getJSONObject("paper").put("layout", if (index == 0) "pages" else "continuous") }
+                }
             }
-            NotebookButton("‹", enabled = pageIndex > 0) { openPage(pageIndex - 1) }
-            Text("${pageIndex + 1} / ${pages.length()}", style = MaterialTheme.typography.labelSmall)
-            NotebookButton("›", enabled = pageIndex + 1 < pages.length()) { openPage(pageIndex + 1) }
-            if (editable) NotebookButton("+ Page") {
+            if (!continuous || pages.length() > 1) {
+                NotebookButton("‹", enabled = pageIndex > 0) { openPage(pageIndex - 1) }
+                Text("${pageIndex + 1} / ${pages.length()}", style = MaterialTheme.typography.labelSmall)
+                NotebookButton("›", enabled = pageIndex + 1 < pages.length()) { openPage(pageIndex + 1) }
+            }
+            if (editable && continuous) NotebookButton("+ Espace") {
+                extendSheet()
+            }
+            if (editable && !continuous) NotebookButton("+ Page") {
                 val index = pages.length()
                 change { it.getJSONArray("pages").put(notebookPage()) }
                 openPage(index)
@@ -328,7 +359,7 @@ internal fun NotebookScreen(
         }
         HorizontalDivider(color = Divider)
         Column(
-            Modifier.fillMaxSize().verticalScroll(scroll, enabled = mode != "ink" || penOnly)
+            Modifier.fillMaxSize().verticalScroll(scroll, enabled = mode != "ink")
                 .padding(horizontal = 16.dp, vertical = 14.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
@@ -337,6 +368,7 @@ internal fun NotebookScreen(
                     page, paper, if (editable) mode else "read", tool, color, width, penOnly, photoId,
                     onEditor = { editText = it },
                     onText = { html -> editPage { it.put("html", html) } },
+                    onHeight = { renderedHeight = it },
                     selectPhoto = { photoId = it },
                     movePhoto = { id, position ->
                         editPage { target ->
@@ -344,10 +376,13 @@ internal fun NotebookScreen(
                                 ?.put("x", position.x.roundToInt())?.put("y", position.y.roundToInt())
                         }
                     },
-                    onInk = { next ->
+                    onInk = { next, growTo ->
                         undo = undo.takeLast(39) + page.getJSONArray("strokes")
                         redo = emptyList()
-                        putInk(next)
+                        editPage {
+                            it.put("strokes", next)
+                            if (growTo != null) it.put("height", growTo)
+                        }
                     },
                 )
             }
@@ -405,15 +440,20 @@ private fun NotebookSheet(
     photoId: String?,
     onEditor: (EditText) -> Unit,
     onText: (String) -> Unit,
+    onHeight: (Float) -> Unit,
     selectPhoto: (String) -> Unit,
     movePhoto: (String, Offset) -> Unit,
-    onInk: (JSONArray) -> Unit,
+    onInk: (JSONArray, Int?) -> Unit,
 ) {
     val photos = page.getJSONArray("photos").objects()
     var textBottom by remember { mutableFloatStateOf(0f) }
-    val pageHeight = maxOf(NotebookHeight, textBottom, photos.maxOfOrNull {
-        (it.optDouble("y", 0.0) + it.optDouble("width", 580.0) / it.optDouble("ratio", 1.0).coerceAtLeast(.1) + 60).toFloat()
+    val pageHeight = maxOf(NotebookHeight, page.optDouble("height", 0.0).toFloat(), textBottom, photos.maxOfOrNull {
+        val width = it.optDouble("width", 580.0)
+        val height = width / it.optDouble("ratio", 1.0).coerceAtLeast(.1)
+        val extent = if (it.optInt("rotation") % 180 != 0) (height + width) / 2 else height
+        (it.optDouble("y", 0.0) + extent + 60).toFloat()
     } ?: 0f)
+    LaunchedEffect(pageHeight) { onHeight(pageHeight) }
     BoxWithConstraints(Modifier.widthIn(max = 900.dp).fillMaxWidth()) {
         val ratio = maxWidth.value / NotebookWidth
         val spacing = paper.optInt("spacing", 28).coerceIn(12, 80)
@@ -448,7 +488,12 @@ private fun NotebookSheet(
                     NotebookPhoto(photo, ratio, mode == "photo", photoId, selectPhoto, movePhoto)
                 }
             }
-            NotebookInk(page.getJSONArray("strokes"), mode == "ink", tool, color, width, penOnly, onInk)
+            NotebookInk(page.getJSONArray("strokes"), mode == "ink", tool, color, width, penOnly) { strokes ->
+                val newest = strokes.optJSONObject(strokes.length() - 1)?.optJSONArray("points")
+                val nearBottom = newest?.objects()?.any { it.optInt("y") > pageHeight - 100 } == true
+                val grow = paper.optString("layout") == "continuous" && strokes.length() > page.getJSONArray("strokes").length() && nearBottom
+                onInk(strokes, if (grow) pageHeight.roundToInt() + 650 else null)
+            }
         }
     }
 }
@@ -505,6 +550,7 @@ private fun NotebookTextView(
             editor.isLongClickable = editable
             editor.isCursorVisible = editable
             editor.showSoftInputOnFocus = editable
+            if (android.os.Build.VERSION.SDK_INT >= 33) editor.isAutoHandwritingEnabled = editable
         },
         modifier = Modifier.fillMaxSize(),
     )
@@ -538,6 +584,7 @@ private fun NotebookPhoto(
     Column(
         Modifier.offset((position.x * ratio).dp, (position.y * ratio).dp)
             .width((width * ratio).dp)
+            .graphicsLayer { rotationZ = photo.optInt("rotation").toFloat() }
             .then(if (placing && selected == id) Modifier.border(2.dp, Opuscule) else Modifier)
             .then(if (placing) Modifier.clickable { select(id) }.pointerInput(original, width, ratio) {
                 detectDragGestures(
