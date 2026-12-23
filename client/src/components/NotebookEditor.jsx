@@ -2,6 +2,7 @@ import { memo, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import DOMPurify from 'dompurify'
 import { useApp } from '../context/useApp'
 import { newPage, PAGE_HEIGHT, PAGE_WIDTH, parseNotebook } from '../utils/notebookFile'
+import { pressureOutline, smoothCenterline, smoothInkPoints, useNotebookScroll } from '../utils/notebookInk'
 import './NotebookEditor.css'
 
 const pens = { pen: 'Stylo', highlighter: 'Fluo', pencil: 'Crayon', eraser: 'Gomme' }
@@ -40,6 +41,7 @@ function NotebookSession({ file, saveFile, toast, readOnly }) {
   const [status, setStatus] = useState('saved')
   const [photoId, setPhotoId] = useState(null)
   const [inkHistory, setInkHistory] = useState({ undo: [], redo: [] })
+  const [activeZone, setActiveZone] = useState(null)
   const pending = useRef(null)
   const failed = useRef(false)
   const timer = useRef()
@@ -47,6 +49,7 @@ function NotebookSession({ file, saveFile, toast, readOnly }) {
   const latest = useRef(book)
   const save = useRef(saveFile)
   const editor = useRef(null)
+  const desk = useRef(null)
   const sheetHeight = useRef(PAGE_HEIGHT)
   const selection = useRef(null)
   const input = useRef(null)
@@ -124,6 +127,7 @@ function NotebookSession({ file, saveFile, toast, readOnly }) {
   function switchPage(index) {
     selection.current = null
     setPhotoId(null)
+    setActiveZone(null)
     setInkHistory({ undo: [], redo: [] })
     setPageIndex(index)
   }
@@ -189,12 +193,23 @@ function NotebookSession({ file, saveFile, toast, readOnly }) {
     updatePage(target => { target.height = Math.ceil(sheetHeight.current) + 650 })
   }
 
+  function placeText(x, y) {
+    const id = crypto.randomUUID()
+    updatePage(target => {
+      (target.textBoxes ||= []).push({ id, x, y, width: 360, html: '' })
+    })
+    selection.current = null
+    setActiveZone(id)
+    setMode('text')
+  }
+
   return <div className="notebook-shell">
     <div className="notebook-toolbar" role="toolbar" aria-label="Outils du carnet">
       {!readOnly && <>
         <button aria-pressed={mode === 'text'} onClick={() => setMode('text')}>Clavier</button>
         <button aria-pressed={mode === 'ink'} onClick={() => { editor.current?.blur(); setMode('ink') }}>Stylet</button>
         {mode === 'text' && <>
+          <button onClick={() => setMode('place-text')}>+ Zone de texte</button>
           <select aria-label="Police" defaultValue="" onChange={event => format('fontName', event.target.value)}>
             <option value="" disabled>Police</option><option value="sans-serif">Sans</option><option value="serif">Serif</option><option value="monospace">Mono</option>
           </select>
@@ -208,6 +223,7 @@ function NotebookSession({ file, saveFile, toast, readOnly }) {
             <option value="" disabled>Paragraphe</option><option value="justifyLeft">Gauche</option><option value="justifyCenter">Centré</option><option value="justifyRight">Droite</option><option value="insertUnorderedList">À puces</option><option value="insertOrderedList">Numéroté</option><option value="strikeThrough">Barré</option><option value="removeFormat">Effacer le format</option>
           </select>
         </>}
+        {mode === 'place-text' && <button onClick={() => setMode('text')}>Annuler le placement</button>}
         {mode === 'ink' && <>
           <select aria-label="Outil de dessin" value={tool} onChange={event => { setTool(event.target.value); if (event.target.value === 'highlighter') setColor('#ffd334'); else if (tool === 'highlighter') setColor('#25232d') }}>
             {Object.entries(pens).map(([value, name]) => <option key={value} value={value}>{name}</option>)}
@@ -225,7 +241,7 @@ function NotebookSession({ file, saveFile, toast, readOnly }) {
           <button disabled={!photo} onClick={() => { updatePage(target => { target.photos = target.photos.filter(item => item.id !== photoId) }); setPhotoId(null) }}>Supprimer</button>
           <input type="range" aria-label="Largeur de la photo" disabled={!photo} min="100" max="920" value={photo?.width || 580} onChange={event => updatePhoto(item => {
             item.width = Number(event.target.value)
-            item.x = Math.min(item.x, PAGE_WIDTH - item.width)
+            item.x = Math.min(item.x, Math.max(PAGE_WIDTH, page.width || 0) - item.width)
           })} />
           <button disabled={!photo} aria-label="Pivoter à gauche" onClick={() => updatePhoto(item => { item.rotation = ((item.rotation || 0) + 270) % 360 })}>↶ 90°</button>
           <button disabled={!photo} aria-label="Pivoter à droite" onClick={() => updatePhoto(item => { item.rotation = ((item.rotation || 0) + 90) % 360 })}>↷ 90°</button>
@@ -237,9 +253,13 @@ function NotebookSession({ file, saveFile, toast, readOnly }) {
           {Object.entries(paperKinds).map(([value, name]) => <option key={value} value={value}>{name}</option>)}
         </select>
         <input type="color" aria-label="Couleur du papier" value={book.paper.color} onChange={event => change(next => { next.paper.color = event.target.value })} />
-        {book.paper.kind !== 'plain' && <select aria-label="Espacement du papier" value={book.paper.spacing} onChange={event => change(next => { next.paper.spacing = Number(event.target.value) })}>
-          {[16, 22, 28, 36, 48, book.paper.spacing].filter((value, index, list) => list.indexOf(value) === index).map(value => <option key={value} value={value}>{value} px</option>)}
-        </select>}
+        {book.paper.kind !== 'plain' && [['X', 'horizontal'], ['Y', 'vertical']].map(([axis, label]) => {
+          const field = `spacing${axis}`
+          const spacing = book.paper[field] || book.paper.spacing || 28
+          return <select key={axis} aria-label={`Espacement ${label}`} value={spacing} onChange={event => change(next => { next.paper[field] = Number(event.target.value) })}>
+            {[...new Set([16, 22, 28, 36, 48, spacing])].sort((a, b) => a - b).map(value => <option key={value} value={value}>{axis} · {value}</option>)}
+          </select>
+        })}
       </>}
       <span className="notebook-divider" />
       {(!continuous || book.pages.length > 1) && <>
@@ -248,17 +268,27 @@ function NotebookSession({ file, saveFile, toast, readOnly }) {
         <button aria-label="Page suivante" disabled={pageIndex + 1 >= book.pages.length} onClick={() => switchPage(pageIndex + 1)}>›</button>
       </>}
       {!readOnly && (continuous
-        ? <button onClick={extendSheet}>+ Espace</button>
+        ? <>
+          <button onClick={extendSheet}>+ Hauteur</button>
+          <button onClick={() => updatePage(target => { target.width = Math.max(PAGE_WIDTH, target.width || 0) + 500 })}>+ Largeur</button>
+        </>
         : <button onClick={() => { change(next => next.pages.push(newPage())); switchPage(book.pages.length) }}>+ Page</button>)}
       {!readOnly && status === 'error' && <button onClick={flush}>Réessayer l’enregistrement</button>}
     </div>
-    <div className="notebook-desk" onScroll={event => {
+    <div ref={desk} className="notebook-desk" onScroll={event => {
       if (!continuous || readOnly || performance.now() - lastGrowth.current < 450) return
       const { scrollHeight, scrollTop, clientHeight } = event.currentTarget
       if (scrollTop > 0 && scrollHeight - scrollTop - clientHeight < 70) extendSheet()
     }}>
-      <NotebookPage key={page.id} page={page} paper={book.paper} mode={readOnly ? 'read' : mode} editor={editor} sheetHeight={sheetHeight}
+      <NotebookPage key={page.id} page={page} paper={book.paper} mode={readOnly ? 'read' : mode} editor={editor} sheetHeight={sheetHeight} desk={desk}
         onText={html => updatePage(target => { target.html = cleanHtml(html) })}
+        placeText={placeText} activeZone={activeZone}
+        selectZone={id => { setActiveZone(id); selection.current = null }}
+        updateZone={(id, patch) => updatePage(target => {
+          const zone = target.textBoxes?.find(item => item.id === id)
+          if (zone) Object.assign(zone, patch)
+        })}
+        removeZone={id => updatePage(target => { target.textBoxes = target.textBoxes.filter(item => item.id !== id) })}
         photoId={photoId} selectPhoto={setPhotoId}
         movePhoto={(id, x, y) => updatePage(target => Object.assign(target.photos.find(item => item.id === id), { x, y }))}
         tool={tool} color={color} width={width} replaceInk={replaceInk} />
@@ -266,25 +296,30 @@ function NotebookSession({ file, saveFile, toast, readOnly }) {
   </div>
 }
 
-function NotebookPage({ page, paper, mode, editor, sheetHeight, onText, photoId, selectPhoto, movePhoto, tool, color, width, replaceInk }) {
+function NotebookPage({ page, paper, mode, editor, sheetHeight, desk, onText, placeText, activeZone, selectZone, updateZone, removeZone, photoId, selectPhoto, movePhoto, tool, color, width, replaceInk }) {
   const paperRef = useRef(null)
+  const mainText = useRef(null)
   const drag = useRef(null)
   const [live, setLive] = useState(null)
   const [previewPhoto, setPreviewPhoto] = useState(null)
   const [height, setHeight] = useState(PAGE_HEIGHT)
   const [scale, setScale] = useState(1)
+  const gestures = useNotebookScroll(mode === 'ink', desk)
+  const pageWidth = Math.max(PAGE_WIDTH, page.width || 0)
 
   useLayoutEffect(() => {
-    editor.current.innerHTML = cleanHtml(page.html)
-    const pageElement = paperRef.current
-    const text = editor.current
+    const text = mainText.current
+    text.innerHTML = cleanHtml(page.html)
+    editor.current = text
+    const viewport = paperRef.current.parentElement
     const measure = () => {
-      const factor = Math.max(.1, pageElement.clientWidth / PAGE_WIDTH)
+      const { paddingLeft, paddingRight } = getComputedStyle(viewport)
+      const factor = Math.max(.1, Math.min(900, viewport.clientWidth - parseFloat(paddingLeft) - parseFloat(paddingRight)) / PAGE_WIDTH)
       setScale(factor)
       setHeight(Math.max(PAGE_HEIGHT, (text.offsetHeight + 112 * factor) / factor))
     }
     const observer = new ResizeObserver(measure)
-    observer.observe(pageElement)
+    observer.observe(viewport)
     observer.observe(text)
     measure()
     return () => observer.disconnect()
@@ -293,34 +328,48 @@ function NotebookPage({ page, paper, mode, editor, sheetHeight, onText, photoId,
   const pageHeight = Math.max(height, page.height || 0, ...page.photos.map(item => {
     const h = item.width / (item.ratio || 1)
     return item.y + (item.rotation % 180 ? (h + item.width) / 2 : h) + 60
-  }))
+  }), ...(page.textBoxes || []).map(zone => zone.y + 180))
   useLayoutEffect(() => { sheetHeight.current = pageHeight }, [pageHeight, sheetHeight])
   function position(event) {
     const rect = paperRef.current.getBoundingClientRect()
-    const factor = PAGE_WIDTH / rect.width
+    const factor = pageWidth / rect.width
     return {
-      x: Math.round(Math.max(0, Math.min(PAGE_WIDTH, (event.clientX - rect.left) * factor))),
-      y: Math.round(Math.max(0, Math.min(pageHeight, (event.clientY - rect.top) * factor))),
+      x: Math.round(Math.max(0, Math.min(pageWidth, (event.clientX - rect.left) * factor)) * 10) / 10,
+      y: Math.round(Math.max(0, Math.min(pageHeight, (event.clientY - rect.top) * factor)) * 10) / 10,
       p: event.pointerType === 'pen' && event.pressure ? Math.round(event.pressure * 100) / 100 : .5,
     }
   }
 
   function startInk(event) {
+    if (mode === 'place-text') {
+      if (event.isPrimary) {
+        const { x, y } = position(event)
+        placeText(Math.min(x, pageWidth - 360), y)
+      }
+      return
+    }
+    if (event.pointerType === 'touch' && drag.current?.pointerType === 'pen') return
+    if (gestures.down(event, () => finishInk(false))) return
     if (!event.isPrimary || (event.button > 0 && !(event.pointerType === 'pen' && event.button === 5))) return
     event.preventDefault()
     event.currentTarget.setPointerCapture(event.pointerId)
     const point = position(event)
     const effectiveTool = event.button === 5 || event.buttons === 32 ? 'eraser' : tool
     const stroke = { id: crypto.randomUUID(), tool: effectiveTool, color, width: width * (effectiveTool === 'highlighter' ? 5 : 1), points: [point] }
-    drag.current = { stroke }
+    drag.current = { stroke, pointerId: event.pointerId, pointerType: event.pointerType }
     setLive(stroke)
   }
 
   function moveInk(event) {
-    if (!drag.current?.stroke) return
+    if (gestures.move(event)) return
+    if (!drag.current?.stroke || event.pointerId !== drag.current.pointerId) return
     const { stroke } = drag.current
     const events = event.nativeEvent.getCoalescedEvents?.() || []
-    stroke.points.push(...(events.length ? events : [event]).map(position))
+    for (const sample of events.length ? events : [event]) {
+      const p = position(sample)
+      const previous = stroke.points.at(-1)
+      if (Math.hypot(previous.x - p.x, previous.y - p.y) >= .9) stroke.points.push(p)
+    }
     setLive({ ...stroke })
   }
 
@@ -337,10 +386,13 @@ function NotebookPage({ page, paper, mode, editor, sheetHeight, onText, photoId,
     if (remaining.length !== page.strokes.length) replaceInk(remaining)
   }
 
-  return <div className="notebook-paper" ref={paperRef} data-pattern={paper.kind}
-    style={{ '--paper-color': paper.color, '--paper-spacing': `${paper.spacing * scale}px`, '--page-unit': `${scale}px`, minHeight: pageHeight * scale }}>
-    <div ref={editor} className="notebook-rich" contentEditable={mode === 'text'} suppressContentEditableWarning
+  const spacingX = (paper.spacingX || paper.spacing || 28) * scale
+  const spacingY = (paper.spacingY || paper.spacing || 28) * scale
+  return <div className="notebook-paper" ref={paperRef} data-pattern={paper.kind} data-wide={pageWidth > PAGE_WIDTH}
+    style={{ '--paper-color': paper.color, '--paper-x': `${spacingX}px`, '--paper-y': `${spacingY}px`, '--page-unit': `${scale}px`, width: pageWidth * scale, minHeight: pageHeight * scale }}>
+    <div ref={mainText} className="notebook-rich" contentEditable={mode === 'text'} suppressContentEditableWarning
       aria-label="Texte du carnet" role="textbox" aria-multiline="true"
+      onFocus={() => { editor.current = mainText.current; if (activeZone) selectZone(null) }}
       onInput={event => onText(event.currentTarget.innerHTML)}
       onPaste={event => { event.preventDefault(); document.execCommand('insertText', false, event.clipboardData.getData('text/plain')) }} />
     <div className={`notebook-photos ${mode === 'photo' ? 'placing' : ''}`}>
@@ -358,7 +410,7 @@ function NotebookPage({ page, paper, mode, editor, sheetHeight, onText, photoId,
             const active = drag.current
             if (active?.photo?.id !== item.id) return
             const point = position(event)
-            active.current = { id: item.id, x: Math.max(0, Math.min(PAGE_WIDTH - item.width, item.x + point.x - active.origin.x)), y: Math.max(0, item.y + point.y - active.origin.y) }
+            active.current = { id: item.id, x: Math.max(0, Math.min(pageWidth - item.width, item.x + point.x - active.origin.x)), y: Math.max(0, item.y + point.y - active.origin.y) }
             setPreviewPhoto(active.current)
           }}
           onPointerUp={() => {
@@ -374,35 +426,75 @@ function NotebookPage({ page, paper, mode, editor, sheetHeight, onText, photoId,
         </figure>
       })}
     </div>
-    <svg aria-hidden="true" className={`notebook-ink ${mode === 'ink' ? 'drawing' : ''}`} viewBox={`0 0 ${PAGE_WIDTH} ${pageHeight}`}
+    {(page.textBoxes || []).map(zone => <NotebookTextZone key={zone.id} zone={zone} editable={mode === 'text'} selected={activeZone === zone.id}
+      scale={scale} onFocus={element => { editor.current = element; if (activeZone !== zone.id) selectZone(zone.id) }}
+      onChange={html => updateZone(zone.id, { html: cleanHtml(html) })}
+      onDelete={() => { if (window.confirm('Supprimer cette zone de texte ?')) removeZone(zone.id) }}
+      onMove={(x, y) => updateZone(zone.id, { x: Math.max(0, Math.min(pageWidth - zone.width, x)), y: Math.max(0, y) })} />)}
+    <svg aria-hidden="true" className={`notebook-ink ${mode === 'ink' ? 'drawing' : mode === 'place-text' ? 'placing-text' : ''}`} viewBox={`0 0 ${pageWidth} ${pageHeight}`}
       onContextMenu={event => mode === 'ink' && event.preventDefault()}
-      onPointerDown={startInk} onPointerMove={moveInk} onPointerUp={() => finishInk(true)} onPointerCancel={() => finishInk(false)}>
+      onPointerDown={startInk} onPointerMove={moveInk}
+      onPointerUp={event => { if (!gestures.up(event) && drag.current?.pointerId === event.pointerId) finishInk(true) }}
+      onPointerCancel={event => { gestures.up(event); if (drag.current?.pointerId === event.pointerId) finishInk(false) }}>
       {page.strokes.map(stroke => <InkPath key={stroke.id} stroke={stroke} />)}
       {live && <InkPath stroke={live} />}
     </svg>
   </div>
 }
 
+function NotebookTextZone({ zone, editable, selected, scale, onFocus, onChange, onDelete, onMove }) {
+  const field = useRef(null)
+  const grip = useRef(null)
+  const [offset, setOffset] = useState(null)
+  useLayoutEffect(() => { field.current.innerHTML = cleanHtml(zone.html) }, [])
+  useEffect(() => {
+    if (selected && editable) field.current?.focus({ preventScroll: true })
+  }, [selected, editable])
+
+  return <section className={`notebook-text-zone ${editable && selected ? 'selected' : ''}`}
+    style={{ left: (offset?.x ?? zone.x) * scale, top: (offset?.y ?? zone.y) * scale, width: zone.width * scale }}>
+    <div ref={field} contentEditable={editable} suppressContentEditableWarning role="textbox"
+      aria-multiline="true" aria-label="Zone de texte" onFocus={event => onFocus(event.currentTarget)}
+      onInput={event => onChange(event.currentTarget.innerHTML)}
+      onPaste={event => { event.preventDefault(); document.execCommand('insertText', false, event.clipboardData.getData('text/plain')) }} />
+    {editable && selected && <div className="notebook-zone-actions">
+      <button aria-label="Déplacer la zone de texte" onPointerDown={event => {
+        event.preventDefault()
+        event.currentTarget.setPointerCapture(event.pointerId)
+        grip.current = { x: event.clientX, y: event.clientY }
+      }} onPointerMove={event => {
+        if (grip.current) setOffset({ x: zone.x + (event.clientX - grip.current.x) / scale, y: zone.y + (event.clientY - grip.current.y) / scale })
+      }} onPointerUp={() => {
+        if (offset) onMove(offset.x, offset.y)
+        grip.current = null
+        setOffset(null)
+      }} onPointerCancel={() => { grip.current = null; setOffset(null) }}>↕</button>
+      <button aria-label="Supprimer la zone de texte" onMouseDown={event => event.preventDefault()} onClick={onDelete}>×</button>
+    </div>}
+  </section>
+}
+
 const InkPath = memo(function InkPath({ stroke }) {
-  const points = stroke.points
+  const points = smoothInkPoints(stroke.points || [])
   if (!points?.length) return null
   const opacity = { highlighter: .33, pencil: .62, eraser: .24 }[stroke.tool] || 1
   if (stroke.tool === 'highlighter' || stroke.tool === 'eraser') {
-    const path = points.length === 1 ? [points[0], { ...points[0], x: points[0].x + .1 }] : points
-    return <polyline points={path.map(point => `${point.x},${point.y}`).join(' ')} stroke={stroke.color} strokeWidth={stroke.tool === 'eraser' ? 34 : stroke.width} strokeLinecap="round" strokeLinejoin="round" opacity={opacity} fill="none" />
+    const thickness = stroke.tool === 'eraser' ? 34 : stroke.width
+    if (points.length === 1) return <circle cx={points[0].x} cy={points[0].y} r={thickness / 2} fill={stroke.color} opacity={opacity} />
+    return <path d={smoothCenterline(points)} stroke={stroke.color} strokeWidth={thickness} strokeLinecap="round" strokeLinejoin="round" opacity={opacity} fill="none" />
   }
-  return <g opacity={opacity} stroke={stroke.color} fill={stroke.color} strokeLinecap="round">
-    {points.length === 1 && <circle cx={points[0].x} cy={points[0].y} r={stroke.width / 2} />}
-    {points.slice(1).map((point, index) => {
-      const from = points[index]
-      return <line key={index} x1={from.x} y1={from.y} x2={point.x} y2={point.y} strokeWidth={stroke.width * (.45 + (point.p ?? .5) * 1.1)} />
-    })}
+  const { path, radii } = pressureOutline(points, stroke.width)
+  return <g opacity={opacity} fill={stroke.color}>
+    {points.length > 1 && <path d={path} />}
+    {[0, points.length - 1].filter((i, index, list) => list.indexOf(i) === index).map(i =>
+      <circle key={i} cx={points[i].x} cy={points[i].y} r={radii[i]} />)}
   </g>
 })
 
 function hitsStroke(point, stroke) {
-  return stroke.points?.some((end, index) => {
-    const start = stroke.points[Math.max(0, index - 1)]
+  const points = smoothInkPoints(stroke.points || [])
+  return points.some((end, index) => {
+    const start = points[Math.max(0, index - 1)]
     const dx = end.x - start.x, dy = end.y - start.y
     const t = Math.max(0, Math.min(1, ((point.x - start.x) * dx + (point.y - start.y) * dy) / (dx * dx + dy * dy || 1)))
     return Math.hypot(point.x - start.x - t * dx, point.y - start.y - t * dy) <= 16 + stroke.width / 2

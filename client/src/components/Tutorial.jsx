@@ -92,12 +92,12 @@ const SECTIONS = [
       {
         icon: 'edit',
         title: 'Texte et stylet',
-        text: 'Clavier permet de mettre le texte en forme. Stylet permet d’écrire sur toute la feuille, y compris au-dessus du texte et des photos. En mode Photo, sélectionne une image pour la déplacer, l’agrandir, la pivoter ou la supprimer.',
+        text: 'Clavier permet de mettre le texte en forme et de poser une zone de texte à l’endroit choisi. Stylet écrit sur toute la feuille. Deux doigts déplacent la feuille sans écrire. En mode Photo, sélectionne une image pour la déplacer, l’agrandir, la pivoter ou la supprimer.',
       },
       {
         icon: 'file',
         title: 'Fond de page',
-        text: 'Choisis des pages séparées ou une feuille continue qui s’allonge vers le bas. Le fond peut être blanc, coloré, ligné, à points ou quadrillé. Sur Android, quitter le carnet enregistre les modifications.',
+        text: 'Choisis des pages séparées ou une feuille continue, extensible en largeur et en hauteur. Les fonds à points et quadrillés ont deux réglages d’espacement indépendants.',
       },
       {
         icon: 'download',

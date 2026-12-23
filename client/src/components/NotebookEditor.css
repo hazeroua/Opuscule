@@ -10,9 +10,10 @@
 .notebook-page-count { font-size: 12px; }
 .notebook-desk { flex: 1; min-height: 0; overflow: auto; padding: 20px; }
 .notebook-paper { position: relative; isolation: isolate; width: min(100%, 900px); margin: 0 auto 30px; background-color: var(--paper-color); color: #24232b; box-shadow: 0 2px 12px #0002; }
-.notebook-paper[data-pattern=lined] { background-image: linear-gradient(#81809655 1px, transparent 1px); background-size: 100% var(--paper-spacing); }
-.notebook-paper[data-pattern=dots] { background-image: radial-gradient(#81809677 1px, transparent 1px); background-size: var(--paper-spacing) var(--paper-spacing); }
-.notebook-paper[data-pattern=grid] { background-image: linear-gradient(#81809655 1px, transparent 1px), linear-gradient(90deg, #81809655 1px, transparent 1px); background-size: var(--paper-spacing) var(--paper-spacing); }
+.notebook-paper[data-wide=true] { margin-left: 0; margin-right: 0; }
+.notebook-paper[data-pattern=lined] { background-image: linear-gradient(#81809655 1px, transparent 1px); background-size: 100% var(--paper-y); }
+.notebook-paper[data-pattern=dots] { background-image: radial-gradient(#81809677 1px, transparent 1px); background-size: var(--paper-x) var(--paper-y); }
+.notebook-paper[data-pattern=grid] { background-image: linear-gradient(#81809655 1px, transparent 1px), linear-gradient(90deg, #81809655 1px, transparent 1px); background-size: var(--paper-x) var(--paper-y); }
 .notebook-rich { position: relative; padding: calc(60 * var(--page-unit)) calc(65 * var(--page-unit)) 0; min-height: 120px; outline: none; line-height: 1.5; font: calc(21 * var(--page-unit))/1.5 Arial, sans-serif; overflow-wrap: anywhere; }
 .notebook-rich[contenteditable=true] { cursor: text; }
 .notebook-rich p { margin: 0; }
@@ -23,5 +24,13 @@
 .notebook-photos.placing figure { pointer-events: auto; touch-action: none; cursor: grab; }
 .notebook-photos .selected { outline: 2px solid #7652d2; }
 .notebook-ink.drawing { pointer-events: auto; touch-action: none; cursor: crosshair; }
+.notebook-ink.placing-text { pointer-events: auto; cursor: text; }
+.notebook-text-zone { position: absolute; min-height: calc(44 * var(--page-unit)); color: #24232b; font: calc(21 * var(--page-unit))/1.5 Arial, sans-serif; overflow-wrap: anywhere; pointer-events: none; }
+.notebook-text-zone [contenteditable=true] { min-height: calc(44 * var(--page-unit)); outline: none; cursor: text; pointer-events: auto; }
+.notebook-text-zone [contenteditable=true]:empty::before { content: 'Zone de texte'; color: #6b677a; }
+.notebook-text-zone p { margin: 0; }
+.notebook-text-zone.selected { outline: 1px solid #7652d2; }
+.notebook-zone-actions { position: absolute; right: 0; bottom: 100%; display: flex; pointer-events: auto; }
+.notebook-zone-actions button { background: white; border: 1px solid #d3c9e8; color: #51416f; touch-action: none; border-radius: 4px; padding: 2px 6px; cursor: pointer; }
 .notebook-error { padding: 24px; }
 @media (max-width: 767px) { .notebook-desk { padding: 8px; } }

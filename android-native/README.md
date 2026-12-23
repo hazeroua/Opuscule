@@ -75,8 +75,10 @@ Le bouton sur le bord de l’arbre ouvre ou ferme la barre latérale.
 pivote une image et `Stylet`
 écrit par-dessus les deux, sur la même feuille. Les stylets passifs et le doigt
 fonctionnent également dans ce mode. `Stylet seul` réserve l’encre aux stylets
-reconnus par Android. `Défiler` déplace la feuille. Choisis des pages ou une
-feuille continue qui s’allonge vers le bas.
+reconnus par Android. Deux doigts déplacent la feuille pendant le dessin.
+En mode `Clavier`, `+ Zone` insère du texte à l’endroit touché. La feuille
+continue s’étend avec `+ Largeur` et `+ Hauteur`. Les motifs à points et
+quadrillés disposent d’un réglage d’espacement par axe.
 Les carnets enregistrent automatiquement. Les notes Markdown disposent aussi
 d’un enregistrement automatique et des modes `Éditer`, `Split` et `Aperçu`.
 Retour ou changer de fichier enregistre les modifications en attente.
