@@ -83,6 +83,7 @@ export default function Sidebar() {
     e.preventDefault()
     showContextMenu(e.clientX, e.clientY, [
       { label: 'Nouveau fichier', action: () => showModal('new-file', {}) },
+      { label: 'Nouveau carnet', action: () => showModal('new-notebook', {}) },
       { label: 'Nouveau graphe', action: () => showModal('new-graph', {}) },
       { label: 'Nouveau réseau d’acteurs', action: () => showModal('new-actor-network', {}) },
       { label: 'Nouveau questionnaire', action: () => showModal('new-questionnaire', {}) },
@@ -101,6 +102,7 @@ export default function Sidebar() {
 
   const createActions = [
     { icon: 'file', label: 'Note', action: () => showModal('new-file', {}) },
+    { icon: 'file', label: 'Carnet', action: () => showModal('new-notebook', {}) },
     { icon: 'graph', label: 'Graphe d’idées', action: () => showModal('new-graph', {}) },
     { icon: 'graph', label: 'Réseau d’acteurs', action: () => showModal('new-actor-network', {}) },
     { icon: 'question', label: 'Questionnaire', action: () => showModal('new-questionnaire', {}) },
@@ -133,6 +135,7 @@ export default function Sidebar() {
     { icon: 'edit', label: 'À modifier', active: view === 'required-changes', action: () => dispatch({ type: 'SET_VIEW', payload: 'required-changes' }) },
     { icon: 'copy', label: 'Copier notes', action: () => dispatch({ type: 'TOGGLE_FILE_PICKER' }) },
     { icon: 'download', label: 'Exporter', action: () => showModal('export-vault', {}) },
+    { icon: 'download', label: 'Télécharger l’APK Android', action: () => { window.location.href = '/download/android' } },
     { icon: 'upload', label: importing ? 'Import...' : 'Importer', action: () => importInputRef.current?.click() },
     { icon: theme === 'dark' ? 'sun' : 'moon', label: theme === 'dark' ? 'Clair' : 'Sombre', action: () => dispatch({ type: 'SET_THEME', payload: theme === 'dark' ? 'light' : 'dark' }) },
     { icon: 'compass', label: 'Compte', action: () => showModal('account', {}) },

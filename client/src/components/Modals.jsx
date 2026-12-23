@@ -5,6 +5,7 @@ import { createQuestionnaireJson } from '../utils/questionnaireFile'
 import { createDefinitionsJson } from '../utils/definitionsFile'
 import { createSpreadsheetJson } from '../utils/spreadsheetFile'
 import { createActorNetworkJson } from '../utils/actorNetworkFile'
+import { createNotebookJson } from '../utils/notebookFile'
 import * as api from '../api'
 import ShareModal from './ShareModal'
 import Icon from './Icons'
@@ -31,6 +32,7 @@ export default function Modals() {
   return (
     <div className="modal-overlay" data-focus-layer onClick={e => e.target === e.currentTarget && hideModal()}>
       {modal.type === 'new-file' && <NewFileModal {...props} />}
+      {modal.type === 'new-notebook' && <NewNotebookModal {...props} />}
       {modal.type === 'new-graph' && <NewGraphModal {...props} />}
       {modal.type === 'new-actor-network' && <NewActorNetworkModal {...props} />}
       {modal.type === 'new-questionnaire' && <NewQuestionnaireModal {...props} />}
@@ -44,6 +46,27 @@ export default function Modals() {
       {modal.type === 'share-file' && <ShareModal {...props} />}
     </div>
   )
+}
+
+function NewNotebookModal({ modal, hideModal }) {
+  const { loadTree, openFile, toast } = useApp()
+  const [name, setName] = useState('')
+  const [submitting, setSubmitting] = useState(false)
+  const inputRef = useModalFocus()
+  async function submit(event) {
+    event.preventDefault()
+    const title = name.trim().replace(/\.json$/i, '')
+    if (!title || submitting) return
+    setSubmitting(true)
+    try {
+      const file = await api.createFile({ parent_id: modal.data?.parent_id || null, name: `${title}.json`, type: 'file', content: createNotebookJson(title) })
+      await loadTree()
+      await openFile(file.id)
+      hideModal()
+      toast(`Carnet « ${title} » créé`)
+    } catch (error) { toast(error.message, 'error'); setSubmitting(false) }
+  }
+  return <div className="modal"><div className="modal-header"><h3>Nouveau carnet</h3><button className="icon-btn" onClick={hideModal}>×</button></div><form className="modal-body" onSubmit={submit}><input ref={inputRef} className="modal-input" value={name} onChange={event => setName(event.target.value)} placeholder="Nom du carnet" /><p className="modal-hint">Texte, photos et dessin au stylet dans un même fichier.</p><div className="modal-actions"><button className="btn-primary" disabled={!name.trim() || submitting}>Créer</button><button type="button" className="btn-ghost" onClick={hideModal}>Annuler</button></div></form></div>
 }
 
 function NewActorNetworkModal({ modal, hideModal }) {

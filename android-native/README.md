@@ -42,10 +42,11 @@ Dans PowerShell, depuis ce dossier :
 powershell -ExecutionPolicy Bypass -File .\build-debug.ps1
 ```
 
-L'APK est généré ici :
+L'APK est généré ici et copié pour le téléchargement depuis le site :
 
 ```text
 app\build\outputs\apk\debug\app-debug.apk
+..\server\downloads\opuscule-android.apk
 ```
 
 ## Installer sur un téléphone USB
@@ -63,3 +64,11 @@ l'ouvrir depuis l'application Fichiers et autoriser ponctuellement
 
 Le build `debug` sert aux essais personnels. Une diffusion Play Store doit
 utiliser un bundle `release` signé avec une clé privée conservée hors du dépôt.
+
+## Carnets pour tablette
+
+Dans Bibliothèque, touche `Carnet` pour créer un fichier partagé avec le web.
+Ajoute des blocs Texte, Photo et Dessin. Sélectionne du texte pour le mettre en
+forme, choisis le fond de page et trace avec le stylet dans un bloc Dessin.
+L'icône Enregistrer et le bouton Retour synchronisent les changements. Sur le
+site, l'APK se télécharge depuis `Fonctions > Outils > Télécharger l’APK Android`.

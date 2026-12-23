@@ -17,7 +17,7 @@ const SECTIONS = [
       {
         icon: 'plus',
         title: 'Clic droit = menu contextuel',
-        text: "Clic droit sur un dossier/fichier : nouvelle note, graphe d’idées, réseau d’acteurs, questionnaire, définitions ou tableur Excel ici, puis partager, renommer, chiffrer ou supprimer. Clic droit sur une zone vide : créer à la racine, importer ou exporter.",
+        text: "Clic droit sur un dossier/fichier : nouvelle note, carnet, graphe d’idées, réseau d’acteurs, questionnaire, définitions ou tableur Excel ici, puis partager, renommer, chiffrer ou supprimer. Clic droit sur une zone vide : créer à la racine, importer ou exporter.",
       },
       {
         icon: 'folder',
@@ -78,6 +78,31 @@ const SECTIONS = [
         icon: 'graph',
         title: 'Diagrammes Mermaid',
         text: 'Écris un bloc de code balisé mermaid dans une note ou un article pour afficher automatiquement un organigramme, une séquence, une chronologie, un Gantt ou un autre diagramme Mermaid. Un diagramme invalide reste visible sous forme de code avec son erreur.',
+      },
+    ],
+  },
+  {
+    title: 'Carnet et application Android',
+    items: [
+      {
+        icon: 'file',
+        title: 'Un fichier commun à la tablette et au web',
+        text: 'Crée un Carnet depuis Fonctions > Créer ou le clic droit. Il rassemble des blocs de texte, des photos importées et des dessins. Chaque carnet est un fichier JSON synchronisé avec tes autres fichiers.',
+      },
+      {
+        icon: 'edit',
+        title: 'Texte et stylet',
+        text: 'Sélectionne du texte pour changer sa police, sa taille, sa couleur ou appliquer gras, italique et souligné. Ajoute un bloc Dessin pour tracer au stylo, au fluo ou au crayon; la gomme retire un trait et le bouton Annuler retire le dernier.',
+      },
+      {
+        icon: 'file',
+        title: 'Fond de page',
+        text: 'Choisis un fond blanc ou coloré, avec lignes, points ou quadrillage. Sur Android, enregistre avec l’icône du header; quitter le carnet enregistre aussi les modifications.',
+      },
+      {
+        icon: 'download',
+        title: 'Installer l’APK',
+        text: 'Depuis Fonctions > Outils > Télécharger l’APK Android, télécharge puis installe l’application native sur ta tablette. Le même lien est visible sur la page d’accueil.',
       },
     ],
   },

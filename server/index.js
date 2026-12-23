@@ -105,6 +105,11 @@ app.use((err, req, res, _next) => {
 
 // Serve built React app
 const clientBuild = path.join(__dirname, 'public')
+app.get('/download/android', (_req, res) => {
+  const apk = path.join(__dirname, 'downloads', 'opuscule-android.apk')
+  if (!require('fs').existsSync(apk)) return res.status(404).send('APK indisponible')
+  res.download(apk, 'Opuscule-Android.apk')
+})
 // L'espace de travail authentifié a une URL d'entrée stable. Les articles
 // publics restent accessibles séparément via /articles/:id.
 app.get('/', (_req, res) => res.redirect('/app'))

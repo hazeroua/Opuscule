@@ -91,6 +91,7 @@ fun FilesScreen(state: AppState, openOverlay: (String) -> Unit, openArticles: ((
     var loading by remember { mutableStateOf(true) }
     var error by remember { mutableStateOf<String?>(null) }
     var newNote by remember { mutableStateOf(false) }
+    var newNotebook by remember { mutableStateOf(false) }
     var unlock by remember { mutableStateOf<FileNode?>(null) }
     val scope = rememberCoroutineScope()
     val focusManager = LocalFocusManager.current
@@ -111,8 +112,11 @@ fun FilesScreen(state: AppState, openOverlay: (String) -> Unit, openArticles: ((
     Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize()) {
             ScreenHeader("Bibliothèque", subtitle = "Vos notes et vos lectures") {
-                IconButton(onClick = { newNote = true }, modifier = Modifier.clip(CircleShape).background(Surface)) {
-                    Icon(Icons.Rounded.Add, "Nouvelle note", tint = Ink)
+                Row {
+                    TextButton(onClick = { newNotebook = true }) { Text("Carnet") }
+                    IconButton(onClick = { newNote = true }, modifier = Modifier.clip(CircleShape).background(Surface)) {
+                        Icon(Icons.Rounded.Add, "Nouvelle note", tint = Ink)
+                    }
                 }
             }
             openArticles?.let {
@@ -167,6 +171,14 @@ fun FilesScreen(state: AppState, openOverlay: (String) -> Unit, openArticles: ((
                     .onFailure(state::handle)
             }
         },
+    )
+    if (newNotebook) NewNotebookDialog(
+        dismiss = { newNotebook = false },
+        create = { title -> scope.launch {
+            runCatching { state.api.createNotebook(token, title) }
+                .onSuccess { newNotebook = false; load(); openOverlay(it.id) }
+                .onFailure(state::handle)
+        } },
     )
     unlock?.let { folder ->
         UnlockDialog(folder.name, { unlock = null }) { password ->
@@ -229,6 +241,11 @@ fun FileViewerScreen(state: AppState, id: String, onBack: () -> Unit, openLinked
                 else openLinkedFile(linkedId)
             }
             .onFailure(state::handle)
+    }
+
+    if (detail?.name?.endsWith(".json", true) == true && runCatching { JSONObject(detail!!.content).optString("philoweek_type") == "notebook" }.getOrDefault(false)) {
+        NotebookScreen(state, detail!!, onBack) { detail = it }
+        return
     }
 
     DetailScaffold(
@@ -439,6 +456,20 @@ private fun NewNoteDialog(dismiss: () -> Unit, create: (String, String) -> Unit)
             OpusculeField(content, { content = it }, "Premières lignes", minLines = 5)
             PrimaryButton("Créer la note", { create(title.trim(), content) }, Modifier.fillMaxWidth(), title.isNotBlank())
             Spacer(Modifier.height(14.dp))
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun NewNotebookDialog(dismiss: () -> Unit, create: (String) -> Unit) {
+    var title by remember { mutableStateOf("") }
+    ModalBottomSheet(onDismissRequest = dismiss, containerColor = ReadingPaper) {
+        Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            Text("Nouveau carnet", style = MaterialTheme.typography.headlineMedium)
+            Text("Texte, photos et dessin dans un même fichier.", color = Muted)
+            OpusculeField(title, { title = it }, "Titre")
+            PrimaryButton("Créer le carnet", { create(title.trim()) }, Modifier.fillMaxWidth(), title.isNotBlank())
         }
     }
 }

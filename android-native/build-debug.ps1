@@ -40,5 +40,8 @@ try {
 
 $apk = Join-Path $projectDir 'app\build\outputs\apk\debug\app-debug.apk'
 if (-not (Test-Path $apk)) { throw "APK attendu mais introuvable : $apk" }
+$downloadDir = Join-Path (Split-Path -Parent $projectDir) 'server\downloads'
+New-Item -ItemType Directory -Force -Path $downloadDir | Out-Null
+Copy-Item -LiteralPath $apk -Destination (Join-Path $downloadDir 'opuscule-android.apk') -Force
 Write-Host ''
 Write-Host "APK prêt : $apk" -ForegroundColor Green

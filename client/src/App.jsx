@@ -362,6 +362,7 @@ function formatTabName(name) {
 }
 
 function getTabIcon(tab) {
+  if (tab.kind === 'notebook') return 'file'
   if (tab.kind === 'spreadsheet' || /\.xlsx$/i.test(tab.name || '')) return 'spreadsheet'
   if (tab.kind === 'actor-network') return 'graph'
   if (tab.kind === 'graph') return 'graph'
@@ -427,6 +428,7 @@ function Welcome() {
           <button className="btn-ghost" onClick={openJournalToday}>
             Journal d'aujourd'hui
           </button>
+          <a className="btn-ghost" href="/download/android">Télécharger l’application Android</a>
           <button className="btn-ghost welcome-tutorial-btn" onClick={() => dispatch({ type: 'SET_VIEW', payload: 'tutorial' })}>
             <Icon name="thought" size={16} /> Découvrir les fonctionnalités
           </button>

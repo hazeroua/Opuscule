@@ -7,6 +7,7 @@ import QuestionnaireEditor from './QuestionnaireEditor'
 import DefinitionsEditor from './DefinitionsEditor'
 import SpreadsheetEditor from './SpreadsheetEditor'
 import ActorNetworkEditor from './ActorNetworkEditor'
+import NotebookEditor from './NotebookEditor'
 import FileHistoryControls, { useFileHistoryActions } from './FileHistoryControls'
 import Icon from './Icons'
 import { isGraphFile } from '../utils/graphFile'
@@ -14,6 +15,7 @@ import { isQuestionnaireFile } from '../utils/questionnaireFile'
 import { isDefinitionsFile } from '../utils/definitionsFile'
 import { isSpreadsheetFile } from '../utils/spreadsheetFile'
 import { isActorNetworkFile } from '../utils/actorNetworkFile'
+import { isNotebookFile } from '../utils/notebookFile'
 import { useFileScrollRestoration } from '../utils/useFileScrollRestoration'
 import { loadReviewSession, saveReviewSession } from '../utils/reviewSessionMemory'
 import * as api from '../api'
@@ -28,7 +30,8 @@ function initialMode() {
 export default function Editor() {
   const { currentFile } = useApp()
   let editor
-  if (isSpreadsheetFile(currentFile)) editor = <SpreadsheetEditor readOnly={currentFile?.access?.can_edit === false} />
+  if (isNotebookFile(currentFile)) editor = <NotebookEditor readOnly={currentFile?.access?.can_edit === false} />
+  else if (isSpreadsheetFile(currentFile)) editor = <SpreadsheetEditor readOnly={currentFile?.access?.can_edit === false} />
   else if (currentFile?.access?.can_edit === false) editor = <SharedFileViewer file={currentFile} />
   else if (isActorNetworkFile(currentFile)) editor = <ActorNetworkEditor />
   else if (isGraphFile(currentFile)) editor = <GraphEditor />

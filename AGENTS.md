@@ -700,3 +700,12 @@ Contenu Markdown avec [[liens-wiki]] et #tags inline...
 - Les questionnaires, reseaux d'acteurs et tableurs affichent un resume adapte a leur format. Un lien non resolu ne declenche aucune requete ni carte.
 - Le contenu est charge uniquement a la demande via la route de fichier deja protegee par les droits d'acces, puis garde dans un cache client court. La carte rend uniquement du texte, jamais le HTML brut du fichier.
 - Le clic conserve son comportement d'ouverture et de centrage. Les liens de l'apercu Markdown sont aussi accessibles au clavier avec Tab puis Entree ou Espace.
+
+## Carnets tactiles web et Android
+
+- `Fonctions > Créer > Carnet`, le clic droit dans l'arbre et le bouton Carnet de la bibliothèque Android créent un fichier `.json` ordinaire avec `philoweek_type: notebook`, `version: 1`, `title`, `paper` et `blocks`. Aucun nouveau champ SQLite n'est nécessaire.
+- `paper` contient `kind` (`plain`, `lined`, `dots`, `grid`), `color` et `spacing`. Les blocs ordonnés sont `text` (`html` nettoyé), `image` (`src` JPEG en data URI et `caption`) et `drawing` (`strokes` avec outil, couleur, largeur et points normalisés sur 1000 × 450).
+- Le web et l'APK Android ouvrent et modifient le même carnet. Le texte permet gras, italique, souligné, taille, police et couleur; les photos sont importées depuis l'appareil et compressées; les dessins acceptent stylo, fluo, crayon, gomme et annulation du dernier trait. Les blocs peuvent être réordonnés.
+- Le dessin se fait dans un bloc dédié. Sur web, l'enregistrement est automatique; sur Android, l'icône Enregistrer ou le retour du carnet enregistrent. Une erreur de synchronisation garde l'écran ouvert.
+- L'export ZIP Obsidian transporte le carnet JSON tel quel et l'import le restaure comme les autres fichiers JSON. Garder les images en data URI et les traits dans le JSON pour préserver la compatibilité entre versions.
+- L'APK natif est construit par `android-native/build-debug.ps1`, qui copie le résultat dans `server/downloads/opuscule-android.apk`. Le site le sert publiquement à `/download/android`; le lien est visible sur l'accueil et dans `Fonctions > Outils`. Recompiler et inclure cet APK avec chaque livraison de nouvelles fonctions Android.

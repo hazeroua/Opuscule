@@ -159,6 +159,7 @@ function FileNode({
     const items = isFolder
       ? [
           canEdit && !isLocked && { icon: '📄', label: 'Nouveau fichier ici', action: () => showModal('new-file', { parent_id: node.id }) },
+          canEdit && !isLocked && { icon: '📓', label: 'Nouveau carnet ici', action: () => showModal('new-notebook', { parent_id: node.id }) },
           canEdit && !isLocked && { icon: '◎', label: 'Nouveau graphe ici', action: () => showModal('new-graph', { parent_id: node.id }) },
           canEdit && !isLocked && { icon: '◉', label: 'Nouveau réseau d’acteurs ici', action: () => showModal('new-actor-network', { parent_id: node.id }) },
           canEdit && !isLocked && { icon: '?', label: 'Nouveau questionnaire ici', action: () => showModal('new-questionnaire', { parent_id: node.id }) },
@@ -177,6 +178,7 @@ function FileNode({
         ].filter(Boolean)
       : [
           isOwner && { icon: 'doc', label: 'Nouveau fichier a cote', action: () => showModal('new-file', { parent_id: node.parent_id || null }) },
+          isOwner && { icon: '📓', label: 'Nouveau carnet à côté', action: () => showModal('new-notebook', { parent_id: node.parent_id || null }) },
           isOwner && { icon: 'graph', label: 'Nouveau graphe a cote', action: () => showModal('new-graph', { parent_id: node.parent_id || null }) },
           isOwner && { icon: '◉', label: 'Nouveau réseau d’acteurs a cote', action: () => showModal('new-actor-network', { parent_id: node.parent_id || null }) },
           isOwner && { icon: '?', label: 'Nouveau questionnaire a cote', action: () => showModal('new-questionnaire', { parent_id: node.parent_id || null }) },
