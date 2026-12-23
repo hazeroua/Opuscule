@@ -67,8 +67,10 @@ utiliser un bundle `release` signé avec une clé privée conservée hors du dé
 
 ## Carnets pour tablette
 
-Dans Bibliothèque, touche `Carnet` pour créer un fichier partagé avec le web.
-Ajoute des blocs Texte, Photo et Dessin. Sélectionne du texte pour le mettre en
-forme, choisis le fond de page et trace avec le stylet dans un bloc Dessin.
-L'icône Enregistrer et le bouton Retour synchronisent les changements. Sur le
-site, l'APK se télécharge depuis `Fonctions > Outils > Télécharger l’APK Android`.
+Sur tablette, l’arbre de fichiers reste à gauche et les fichiers ouverts sont
+accessibles en haut. Touche `+ Carnet` pour créer un fichier partagé avec le web.
+`Clavier` met le texte en forme, `Photo` importe et place une image et `Stylet`
+écrit par-dessus les deux, sur la même feuille. L’option `Doigt` autorise aussi
+les tracés tactiles dans ce mode. `+ Page` prolonge le carnet.
+Enregistrer, Retour ou changer de fichier synchronisent les modifications.
+Sur le site, retrouve l’APK dans `Fonctions > Outils > Télécharger l’APK Android`.

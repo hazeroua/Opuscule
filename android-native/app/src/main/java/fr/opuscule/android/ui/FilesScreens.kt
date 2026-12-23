@@ -83,7 +83,14 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 @Composable
-fun FilesScreen(state: AppState, openOverlay: (String) -> Unit, openArticles: (() -> Unit)? = null) {
+fun FilesScreen(
+    state: AppState,
+    openOverlay: (String) -> Unit,
+    openArticles: (() -> Unit)? = null,
+    workspace: Boolean = false,
+    selectedFile: String? = null,
+    openFunctions: (() -> Unit)? = null,
+) {
     val token = state.token ?: return
     var roots by remember { mutableStateOf<List<FileNode>>(emptyList()) }
     var expanded by remember { mutableStateOf<Set<String>>(emptySet()) }
@@ -111,7 +118,16 @@ fun FilesScreen(state: AppState, openOverlay: (String) -> Unit, openArticles: ((
 
     Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize()) {
-            ScreenHeader("Bibliothèque", subtitle = "Vos notes et vos lectures") {
+            if (workspace) {
+                Row(Modifier.fillMaxWidth().height(46.dp).padding(horizontal = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text("Opuscule", Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
+                    TextButton(onClick = { openFunctions?.invoke() }) { Text("Fonctions") }
+                }
+                Row(Modifier.fillMaxWidth().padding(horizontal = 5.dp)) {
+                    TextButton(onClick = { newNote = true }) { Text("+ Note") }
+                    TextButton(onClick = { newNotebook = true }) { Text("+ Carnet") }
+                }
+            } else ScreenHeader("Bibliothèque", subtitle = "Vos notes et vos lectures") {
                 Row {
                     TextButton(onClick = { newNotebook = true }) { Text("Carnet") }
                     IconButton(onClick = { newNote = true }, modifier = Modifier.clip(CircleShape).background(Surface)) {
@@ -143,6 +159,8 @@ fun FilesScreen(state: AppState, openOverlay: (String) -> Unit, openArticles: ((
                             FileRow(
                                 file,
                                 expanded.contains(file.id),
+                                workspace = workspace,
+                                selected = selectedFile == file.id,
                                 onClick = {
                                     when {
                                         file.isFolder && file.locked -> unlock = file
@@ -175,7 +193,7 @@ fun FilesScreen(state: AppState, openOverlay: (String) -> Unit, openArticles: ((
     if (newNotebook) NewNotebookDialog(
         dismiss = { newNotebook = false },
         create = { title -> scope.launch {
-            runCatching { state.api.createNotebook(token, title) }
+                runCatching { state.api.createNotebook(token, title.removeSuffix(".json")) }
                 .onSuccess { newNotebook = false; load(); openOverlay(it.id) }
                 .onFailure(state::handle)
         } },
@@ -192,19 +210,19 @@ fun FilesScreen(state: AppState, openOverlay: (String) -> Unit, openArticles: ((
 }
 
 @Composable
-private fun FileRow(file: FileNode, expanded: Boolean, onClick: () -> Unit) {
+private fun FileRow(file: FileNode, expanded: Boolean, workspace: Boolean, selected: Boolean, onClick: () -> Unit) {
     Row(
-        Modifier.fillMaxWidth().clickable(onClick = onClick)
-            .padding(start = (file.depth * 18).dp, top = 12.dp, bottom = 12.dp),
+        Modifier.fillMaxWidth().background(if (selected) OpusculeSoft else Color.Transparent).clickable(onClick = onClick)
+            .padding(start = (file.depth * if (workspace) 12 else 18).dp, top = if (workspace) 5.dp else 12.dp, bottom = if (workspace) 5.dp else 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(Modifier.size(38.dp).clip(RoundedCornerShape(11.dp)).background(fileAccentSoft(file)), contentAlignment = Alignment.Center) {
+        Box(Modifier.size(if (workspace) 26.dp else 38.dp).clip(RoundedCornerShape(8.dp)).background(fileAccentSoft(file)), contentAlignment = Alignment.Center) {
             Icon(fileIcon(file), null, tint = fileAccent(file), modifier = Modifier.size(20.dp))
         }
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
             Text(file.name.removeSuffix(".md").removeSuffix(".json"), style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            if (!file.isFolder) Text(fileKind(file), style = MaterialTheme.typography.bodyMedium, color = Muted)
+            if (!workspace && !file.isFolder) Text(fileKind(file), style = MaterialTheme.typography.bodyMedium, color = Muted)
         }
         if (file.locked) Icon(Icons.Rounded.Lock, "Verrouillé", tint = Muted, modifier = Modifier.size(19.dp))
         else if (file.isFolder) Icon(if (expanded) Icons.Rounded.ExpandMore else Icons.Rounded.ChevronRight, null, tint = Muted)
@@ -213,7 +231,14 @@ private fun FileRow(file: FileNode, expanded: Boolean, onClick: () -> Unit) {
 }
 
 @Composable
-fun FileViewerScreen(state: AppState, id: String, onBack: () -> Unit, openLinkedFile: (String) -> Unit = {}) {
+internal fun FileViewerScreen(
+    state: AppState,
+    id: String,
+    onBack: () -> Unit,
+    openLinkedFile: (String) -> Unit = {},
+    navigation: NotebookNavigation? = null,
+    onFileLoaded: (FileDetail) -> Unit = {},
+) {
     val token = state.token ?: return
     var detail by remember(id) { mutableStateOf<FileDetail?>(null) }
     var loading by remember(id) { mutableStateOf(true) }
@@ -226,7 +251,7 @@ fun FileViewerScreen(state: AppState, id: String, onBack: () -> Unit, openLinked
         loading = true
         error = null
         runCatching { state.api.file(token, id) }
-            .onSuccess { detail = it; draft = it.content }
+            .onSuccess { detail = it; draft = it.content; onFileLoaded(it) }
             .onFailure { error = it.message }
         loading = false
     }
@@ -244,7 +269,7 @@ fun FileViewerScreen(state: AppState, id: String, onBack: () -> Unit, openLinked
     }
 
     if (detail?.name?.endsWith(".json", true) == true && runCatching { JSONObject(detail!!.content).optString("philoweek_type") == "notebook" }.getOrDefault(false)) {
-        NotebookScreen(state, detail!!, onBack) { detail = it }
+        NotebookScreen(state, detail!!, onBack, navigation)
         return
     }
 
@@ -268,7 +293,7 @@ fun FileViewerScreen(state: AppState, id: String, onBack: () -> Unit, openLinked
                 }
             }
         },
-        applyStatusInset = true,
+        applyStatusInset = navigation == null,
         floatingAction = { if (!editing && detail?.name?.endsWith(".md", true) == true) ReadingFontSizeControl(state) },
     ) { padding ->
         when {

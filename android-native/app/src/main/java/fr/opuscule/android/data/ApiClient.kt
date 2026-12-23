@@ -150,12 +150,7 @@ class ApiClient {
     }
 
     suspend fun createNotebook(token: String, title: String, parentId: String? = null): FileDetail {
-        val content = JSONObject()
-            .put("philoweek_type", "notebook")
-            .put("version", 1)
-            .put("title", title)
-            .put("paper", JSONObject().put("kind", "plain").put("color", "#ffffff").put("spacing", 28))
-            .put("blocks", JSONArray().put(JSONObject().put("id", java.util.UUID.randomUUID().toString()).put("type", "text").put("html", "<p></p>")))
+        val content = newNotebook(title)
         val payload = JSONObject().put("name", "$title.json").put("type", "file").put("content", content.toString(2))
         if (parentId != null) payload.put("parent_id", parentId)
         val row = call("/files", "POST", payload, token)

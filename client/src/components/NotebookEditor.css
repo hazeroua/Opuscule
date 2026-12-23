@@ -1,12 +1,27 @@
-.notebook-shell{height:100%;overflow:auto;background:var(--bg-secondary,#e9e9ee);color:var(--text-primary,#24242a)}
-.notebook-header{padding:16px 24px;display:flex;align-items:center;justify-content:space-between}.notebook-header h2{margin:0}.notebook-header small{opacity:.65}
-.notebook-toolbar{display:flex;flex-wrap:wrap;align-items:center;gap:7px;padding:8px 18px;background:var(--bg-primary,#fff);border-bottom:1px solid var(--border-color,#ddd);position:sticky;top:0;z-index:3}
-.notebook-toolbar+ .notebook-toolbar{top:48px}.notebook-toolbar button,.notebook-toolbar select,.notebook-upload{border:1px solid #aaa8b5;border-radius:8px;background:transparent;color:inherit;padding:7px 10px;font:inherit;cursor:pointer}.notebook-toolbar button.active{background:#65469a;color:white}.notebook-toolbar input[type=color]{height:32px;width:36px;border:0;background:transparent;cursor:pointer}.notebook-toolbar input[type=range]{width:75px;vertical-align:middle}.notebook-toolbar label{font-size:13px}.notebook-upload input{display:none}.notebook-separator{height:25px;border-left:1px solid #aaa;margin:0 6px}
-.notebook-paper{background-color:var(--paper-color);width:min(100% - 24px,900px);min-height:1100px;margin:18px auto 50px;padding:28px 36px 80px;box-shadow:0 4px 24px #0002;color:#222;box-sizing:border-box}
-.notebook-paper[data-pattern=lined]{background-image:linear-gradient(to bottom,transparent calc(var(--paper-spacing) - 1px),#a1a1bd70 1px);background-size:100% var(--paper-spacing)}
-.notebook-paper[data-pattern=dots]{background-image:radial-gradient(#8d8ba688 1.2px,transparent 1.2px);background-size:var(--paper-spacing) var(--paper-spacing)}
-.notebook-paper[data-pattern=grid]{background-image:linear-gradient(#aaa6b866 1px,transparent 1px),linear-gradient(90deg,#aaa6b866 1px,transparent 1px);background-size:var(--paper-spacing) var(--paper-spacing)}
-.notebook-block{margin:0 0 24px;position:relative}.notebook-block-actions{display:flex;align-items:center;gap:4px;padding:3px 0;color:#575167;font-size:12px}.notebook-block-actions span{margin-right:auto}.notebook-block-actions button,.notebook-ink button{border:1px solid #999;background:#fff;border-radius:6px;cursor:pointer;padding:2px 8px}
-.notebook-rich{min-height:80px;padding:8px 10px;outline:1px dashed transparent;line-height:1.55;overflow-wrap:anywhere}.notebook-rich:focus{outline-color:#7458a1}.notebook-rich p:first-child{margin-top:0}.notebook-block figure{margin:0}.notebook-block figure img{display:block;max-width:100%;max-height:650px;object-fit:contain;margin:auto}.notebook-block figcaption{text-align:center;padding:6px}.notebook-block figcaption input{width:min(100%,400px);background:#fff;border:1px solid #bbb;padding:6px;border-radius:6px}
-.notebook-ink canvas{display:block;width:100%;height:auto;aspect-ratio:1000/450;border:1px solid #bcb8c0aa;cursor:crosshair}.notebook-ink button{margin-top:5px;padding:6px 10px}.notebook-error{padding:24px}
-@media(max-width:768px){.notebook-paper{width:100%;margin:0;padding:16px 12px 50px;box-shadow:none}.notebook-toolbar{position:static}.notebook-toolbar+ .notebook-toolbar{position:static}}
+.notebook-shell { display: flex; flex: 1; min-height: 0; min-width: 0; flex-direction: column; background: var(--bg-elevated); }
+.notebook-toolbar { display: flex; align-items: center; flex: none; flex-wrap: nowrap; gap: 5px; min-height: 46px; padding: 4px 10px; white-space: nowrap; overflow-x: auto; background: var(--bg); border-bottom: 1px solid var(--border); }
+.notebook-toolbar button, .notebook-toolbar select { flex: none; min-height: 34px; padding: 4px 8px; border: 1px solid transparent; border-radius: 6px; background: var(--bg); color: var(--text); font: inherit; font-size: 13px; }
+.notebook-toolbar button:not(:disabled), .notebook-toolbar select { cursor: pointer; }
+.notebook-toolbar button:hover:not(:disabled), .notebook-toolbar button[aria-pressed=true] { background: var(--accent-dim); color: var(--accent); }
+.notebook-toolbar button:disabled { opacity: .35; }
+.notebook-toolbar [type=color] { flex: none; width: 30px; height: 30px; border: none; background: transparent; padding: 2px; }
+.notebook-toolbar [type=range] { width: 72px; flex: none; accent-color: var(--accent); }
+.notebook-divider { flex: none; height: 23px; border-left: 1px solid var(--border); }
+.notebook-page-count { font-size: 12px; }
+.notebook-desk { flex: 1; min-height: 0; overflow: auto; padding: 20px; }
+.notebook-paper { position: relative; isolation: isolate; width: min(100%, 900px); margin: 0 auto 30px; background-color: var(--paper-color); color: #24232b; box-shadow: 0 2px 12px #0002; }
+.notebook-paper[data-pattern=lined] { background-image: linear-gradient(#81809655 1px, transparent 1px); background-size: 100% var(--paper-spacing); }
+.notebook-paper[data-pattern=dots] { background-image: radial-gradient(#81809677 1px, transparent 1px); background-size: var(--paper-spacing) var(--paper-spacing); }
+.notebook-paper[data-pattern=grid] { background-image: linear-gradient(#81809655 1px, transparent 1px), linear-gradient(90deg, #81809655 1px, transparent 1px); background-size: var(--paper-spacing) var(--paper-spacing); }
+.notebook-rich { position: relative; padding: calc(60 * var(--page-unit)) calc(65 * var(--page-unit)) 0; min-height: 120px; outline: none; line-height: 1.5; font: calc(21 * var(--page-unit))/1.5 Arial, sans-serif; overflow-wrap: anywhere; }
+.notebook-rich[contenteditable=true] { cursor: text; }
+.notebook-rich p { margin: 0; }
+.notebook-photos, .notebook-ink { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.notebook-photos figure { position: absolute; margin: 0; }
+.notebook-photos img { display: block; width: 100%; }
+.notebook-photos figcaption { padding: 4px; background: var(--paper-color); }
+.notebook-photos.placing figure { pointer-events: auto; touch-action: none; cursor: grab; }
+.notebook-photos .selected { outline: 2px solid #7652d2; }
+.notebook-ink.drawing { pointer-events: auto; touch-action: none; cursor: crosshair; }
+.notebook-error { padding: 24px; }
+@media (max-width: 767px) { .notebook-desk { padding: 8px; } }

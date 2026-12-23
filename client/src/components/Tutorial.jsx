@@ -87,12 +87,12 @@ const SECTIONS = [
       {
         icon: 'file',
         title: 'Un fichier commun à la tablette et au web',
-        text: 'Crée un Carnet depuis Fonctions > Créer ou le clic droit. Il rassemble des blocs de texte, des photos importées et des dessins. Chaque carnet est un fichier JSON synchronisé avec tes autres fichiers.',
+        text: 'Crée un Carnet depuis Fonctions > Créer ou le clic droit. Le texte, les photos importées et l’encre partagent la même feuille. Ajoute autant de carnets que nécessaire et utilise + Page pour continuer dans le même carnet.',
       },
       {
         icon: 'edit',
         title: 'Texte et stylet',
-        text: 'Sélectionne du texte pour changer sa police, sa taille, sa couleur ou appliquer gras, italique et souligné. Ajoute un bloc Dessin pour tracer au stylo, au fluo ou au crayon; la gomme retire un trait et le bouton Annuler retire le dernier.',
+        text: 'Clavier permet de mettre le texte en forme. Stylet permet d’écrire sur toute la feuille, y compris au-dessus du texte et des photos, avec le stylo, le fluo, le crayon ou la gomme. Photo permet de déplacer ou redimensionner une image.',
       },
       {
         icon: 'file',

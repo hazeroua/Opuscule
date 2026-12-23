@@ -168,6 +168,14 @@ fun AuthScreen(state: AppState) {
 
 @Composable
 fun OpusculeApp(state: AppState) {
+    androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) {
+        if (maxWidth >= 720.dp) TabletWorkspace(state)
+        else PhoneWorkspace(state)
+    }
+}
+
+@Composable
+private fun PhoneWorkspace(state: AppState) {
     var tabName by rememberSaveable { mutableStateOf(RootTab.TODAY.name) }
     var fileStack by remember { mutableStateOf<List<String>>(emptyList()) }
     var settingsVisible by remember { mutableStateOf(false) }
@@ -372,7 +380,7 @@ private fun OpusculeBottomBar(selected: RootTab, select: (RootTab) -> Unit) {
 }
 
 @Composable
-private fun UsageTracker(state: AppState) {
+internal fun UsageTracker(state: AppState) {
     val token = state.token ?: return
     val scope = rememberCoroutineScope()
     LifecycleResumeEffect(token) {
@@ -456,7 +464,7 @@ private fun QuickAction(label: String, icon: ImageVector, accent: Color, accentS
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun SettingsScreen(state: AppState, onBack: () -> Unit) {
+internal fun SettingsScreen(state: AppState, onBack: () -> Unit) {
     var appearanceVisible by remember { mutableStateOf(false) }
     var readingVisible by remember { mutableStateOf(false) }
     val themeLabel = when (state.themeMode) {
