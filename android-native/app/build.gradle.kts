@@ -12,8 +12,8 @@ android {
         applicationId = "fr.opuscule.android"
         minSdk = 26
         targetSdk = 35
-        versionCode = 19
-        versionName = "1.8.0"
+        versionCode = 20
+        versionName = "1.8.1"
         buildConfigField("String", "API_BASE_URL", "\"https://opuscule-production.up.railway.app/api\"")
     }
 

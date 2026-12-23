@@ -28,8 +28,6 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.awaitEachGesture
-import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
@@ -39,6 +37,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
@@ -46,13 +45,14 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.input.pointer.PointerType
+import androidx.compose.ui.input.pointer.RequestDisallowInterceptTouchEvent
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.input.pointer.isSecondaryPressed
-import androidx.compose.ui.input.pointer.isTertiaryPressed
+import androidx.compose.ui.input.pointer.pointerInteropFilter
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import fr.opuscule.android.AppState
@@ -77,7 +77,6 @@ internal class NotebookNavigation {
     fun leave(action: () -> Unit) = beforeLeaving?.invoke(action) ?: action()
 }
 
-private data class InkPoint(val position: Offset, val pressure: Float)
 private val inkColors = listOf("#25232d", "#7248bc", "#2860b1", "#bd3651", "#208351", "#ffd334", "#ffffff")
 private val paperColors = listOf("#ffffff", "#fff4d9", "#edf6ff", "#f4edff", "#edf8ed", "#fae9e9")
 private val tools = linkedMapOf("pen" to "Stylo", "highlighter" to "Fluo", "pencil" to "Crayon", "eraser" to "Gomme")
@@ -108,7 +107,7 @@ internal fun NotebookScreen(
     var tool by remember { mutableStateOf("pen") }
     var color by remember { mutableStateOf(inkColors.first()) }
     var width by remember { mutableIntStateOf(4) }
-    var fingerInk by remember { mutableStateOf(false) }
+    var penOnly by remember { mutableStateOf(false) }
     var photoId by remember { mutableStateOf<String?>(null) }
     var editText by remember { mutableStateOf<EditText?>(null) }
     var undo by remember { mutableStateOf<List<JSONArray>>(emptyList()) }
@@ -275,7 +274,8 @@ internal fun NotebookScreen(
                             putInk(redo.last())
                             redo = redo.dropLast(1)
                         }
-                        NotebookButton("Doigt", selected = fingerInk) { fingerInk = !fingerInk }
+                        NotebookButton("Stylet seul", selected = penOnly) { penOnly = !penOnly }
+                        NotebookButton("Défiler") { mode = "pan" }
                     }
                     "photo" -> {
                         val selected = page.getJSONArray("photos").objects().find { it.optString("id") == photoId }
@@ -328,12 +328,13 @@ internal fun NotebookScreen(
         }
         HorizontalDivider(color = Divider)
         Column(
-            Modifier.fillMaxSize().verticalScroll(scroll).padding(horizontal = 16.dp, vertical = 14.dp),
+            Modifier.fillMaxSize().verticalScroll(scroll, enabled = mode != "ink" || penOnly)
+                .padding(horizontal = 16.dp, vertical = 14.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             key(pageId) {
                 NotebookSheet(
-                    page, paper, if (editable) mode else "read", tool, color, width, fingerInk, photoId,
+                    page, paper, if (editable) mode else "read", tool, color, width, penOnly, photoId,
                     onEditor = { editText = it },
                     onText = { html -> editPage { it.put("html", html) } },
                     selectPhoto = { photoId = it },
@@ -400,7 +401,7 @@ private fun NotebookSheet(
     tool: String,
     color: String,
     width: Int,
-    fingerInk: Boolean,
+    penOnly: Boolean,
     photoId: String?,
     onEditor: (EditText) -> Unit,
     onText: (String) -> Unit,
@@ -447,7 +448,7 @@ private fun NotebookSheet(
                     NotebookPhoto(photo, ratio, mode == "photo", photoId, selectPhoto, movePhoto)
                 }
             }
-            NotebookInk(page.getJSONArray("strokes"), mode == "ink", tool, color, width, fingerInk, onInk)
+            NotebookInk(page.getJSONArray("strokes"), mode == "ink", tool, color, width, penOnly, onInk)
         }
     }
 }
@@ -499,6 +500,7 @@ private fun NotebookTextView(
             if (!editable && editor.hasFocus()) editor.clearFocus()
             editor.isFocusableInTouchMode = editable
             editor.isFocusable = editable
+            editor.isEnabled = editable
             editor.isClickable = editable
             editor.isLongClickable = editable
             editor.isCursorVisible = editable
@@ -556,19 +558,26 @@ private fun NotebookPhoto(
 }
 
 @Composable
+@OptIn(ExperimentalComposeUiApi::class)
 private fun BoxScope.NotebookInk(
     strokes: JSONArray,
     enabled: Boolean,
     tool: String,
     color: String,
     width: Int,
-    fingerInk: Boolean,
+    penOnly: Boolean,
     onChange: (JSONArray) -> Unit,
 ) {
-    var live by remember { mutableStateOf<List<InkPoint>>(emptyList()) }
-    var activeTool by remember { mutableStateOf(tool) }
-    val changeInk by rememberUpdatedState(onChange)
-    val currentStrokes by rememberUpdatedState(strokes)
+    var live by remember { mutableStateOf<NotebookPenStroke?>(null) }
+    var inkSize by remember { mutableStateOf(IntSize.Zero) }
+    val input = remember { NotebookPenInput() }
+    val capture = remember { RequestDisallowInterceptTouchEvent() }
+    LaunchedEffect(enabled) {
+        if (!enabled) {
+            input.reset()
+            live = null
+        }
+    }
     val existing = remember(strokes.toString()) {
         strokes.objects().map { stroke ->
             val points = stroke.getJSONArray("points").objects().map {
@@ -577,57 +586,38 @@ private fun BoxScope.NotebookInk(
             Triple(stroke, points, stroke.optDouble("width", 4.0).toFloat())
         }
     }
-    InkCanvas(
-        Modifier.matchParentSize().then(if (enabled) Modifier.pointerInput(tool, color, width, fingerInk) {
-            awaitEachGesture {
-                val down = awaitFirstDown(requireUnconsumed = false)
-                if (down.type == PointerType.Touch && !fingerInk) return@awaitEachGesture
-                down.consume()
-                activeTool = if (currentEvent.buttons.isTertiaryPressed || currentEvent.buttons.isSecondaryPressed) "eraser" else tool
-                val factor = NotebookWidth / size.width
-                val points = mutableListOf(InkPoint(down.position * factor, down.pressure.coerceIn(.05f, 1f)))
-                live = points.toList()
-                var finished = false
-                try {
-                    while (true) {
-                        val event = awaitPointerEvent()
-                        val action = event.changes.find { it.id == down.id } ?: break
-                        if (!action.pressed) { finished = true; break }
-                        action.consume()
-                        points.add(InkPoint(action.position * factor, action.pressure.coerceIn(.05f, 1f)))
-                        live = points.toList()
+    fun commit(stroke: NotebookPenStroke) {
+        if (stroke.tool == "eraser") {
+            val remaining = existing.filterNot { (_, targets, thickness) ->
+                stroke.points.any { sample ->
+                    targets.indices.any { index ->
+                        val start = targets[(index - 1).coerceAtLeast(0)].position
+                        val delta = targets[index].position - start
+                        val origin = sample.position - start
+                        val t = ((origin.x * delta.x + origin.y * delta.y) / delta.getDistanceSquared().coerceAtLeast(1f)).coerceIn(0f, 1f)
+                        val offset = origin - delta * t
+                        hypot(offset.x, offset.y) <= 16 + thickness / 2
                     }
-                    if (!finished) return@awaitEachGesture
-                    if (activeTool == "eraser") {
-                        val remaining = currentStrokes.objects().filterNot { stroke ->
-                            val targets = stroke.getJSONArray("points").objects().map { Offset(it.optDouble("x").toFloat(), it.optDouble("y").toFloat()) }
-                            points.any { sample ->
-                                targets.indices.any { index ->
-                                    val a = targets[(index - 1).coerceAtLeast(0)]
-                                    val delta = targets[index] - a
-                                    val origin = sample.position - a
-                                    val t = ((origin.x * delta.x + origin.y * delta.y) / (delta.getDistanceSquared().coerceAtLeast(1f))).coerceIn(0f, 1f)
-                                    val offset = origin - delta * t
-                                    hypot(offset.x, offset.y) <= 16 + stroke.optDouble("width", 4.0) / 2
-                                }
-                            }
-                        }
-                        if (remaining.size != currentStrokes.length()) changeInk(JSONArray(remaining))
-                    } else {
-                        val serialized = JSONArray(points.map { point ->
-                            JSONObject().put("x", point.position.x.coerceIn(0f, NotebookWidth).roundToInt())
-                                .put("y", point.position.y.coerceIn(0f, size.height * factor).roundToInt()).put("p", point.pressure)
-                        })
-                        val stroke = JSONObject().put("id", UUID.randomUUID().toString()).put("tool", activeTool)
-                            .put("color", color).put("width", if (activeTool == "highlighter") width * 5 else width).put("points", serialized)
-                        changeInk(JSONArray(currentStrokes.objects()).put(stroke))
-                    }
-                } finally {
-                    live = emptyList()
                 }
             }
-        } else Modifier)
-    ) {
+            if (remaining.size != strokes.length()) onChange(JSONArray(remaining.map { it.first }))
+            return
+        }
+        val points = JSONArray(stroke.points.map { point ->
+            JSONObject().put("x", point.position.x.roundToInt()).put("y", point.position.y.roundToInt()).put("p", point.pressure)
+        })
+        val saved = JSONObject().put("id", UUID.randomUUID().toString()).put("tool", stroke.tool)
+            .put("color", stroke.color).put("width", if (stroke.tool == "highlighter") stroke.width * 5 else stroke.width)
+            .put("points", points)
+        onChange(JSONArray(strokes.objects()).put(saved))
+    }
+    val inputModifier = if (enabled) {
+        Modifier.pointerInteropFilter(requestDisallowInterceptTouchEvent = capture) { event ->
+            input.onMotionEvent(event, inkSize.width, inkSize.height, tool, color, width, penOnly,
+                capture = { capture(it) }, preview = { live = it }, commit = ::commit)
+        }
+    } else Modifier
+    InkCanvas(Modifier.matchParentSize().onSizeChanged { inkSize = it }.then(inputModifier)) {
         val scale = size.width / NotebookWidth
         fun render(points: List<InkPoint>, style: String, ink: Color, strokeWidth: Float) {
             val opacity = when (style) { "highlighter" -> .33f; "pencil" -> .62f; "eraser" -> .24f; else -> 1f }
@@ -648,7 +638,10 @@ private fun BoxScope.NotebookInk(
             }
         }
         existing.forEach { (stroke, points, strokeWidth) -> render(points, stroke.optString("tool"), colorOf(stroke.optString("color")), strokeWidth) }
-        render(live, activeTool, colorOf(color), width.toFloat() * if (activeTool == "highlighter") 5f else 1f)
+        live?.let { stroke ->
+            val thickness = stroke.width.toFloat() * if (stroke.tool == "highlighter") 5f else 1f
+            render(stroke.points, stroke.tool, colorOf(stroke.color), thickness)
+        }
     }
 }
 

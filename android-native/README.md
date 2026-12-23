@@ -70,7 +70,8 @@ utiliser un bundle `release` signé avec une clé privée conservée hors du dé
 Sur tablette, l’arbre de fichiers reste à gauche et les fichiers ouverts sont
 accessibles en haut. Touche `+ Carnet` pour créer un fichier partagé avec le web.
 `Clavier` met le texte en forme, `Photo` importe et place une image et `Stylet`
-écrit par-dessus les deux, sur la même feuille. L’option `Doigt` autorise aussi
-les tracés tactiles dans ce mode. `+ Page` prolonge le carnet.
+écrit par-dessus les deux, sur la même feuille. Les stylets passifs et le doigt
+fonctionnent également dans ce mode. `Stylet seul` réserve l’encre aux stylets
+reconnus par Android. `Défiler` déplace la feuille et `+ Page` prolonge le carnet.
 Enregistrer, Retour ou changer de fichier synchronisent les modifications.
 Sur le site, retrouve l’APK dans `Fonctions > Outils > Télécharger l’APK Android`.
