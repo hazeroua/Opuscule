@@ -33,6 +33,9 @@ class MainActivity : ComponentActivity() {
                 themeMode = state.themeMode,
                 compactInterface = state.compactInterface,
                 readingFontSize = state.readingFontSize,
+                interfaceZoom = state.interfaceZoom,
+                interfaceTextScale = state.interfaceTextScale,
+                fontFamily = state.fontFamily,
             ) {
                 Surface(Modifier.fillMaxSize()) {
                     Root(state)

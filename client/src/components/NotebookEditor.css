@@ -8,7 +8,8 @@
 .notebook-toolbar [type=range] { width: 72px; flex: none; accent-color: var(--accent); }
 .notebook-divider { flex: none; height: 23px; border-left: 1px solid var(--border); }
 .notebook-page-count { font-size: 12px; }
-.notebook-desk { flex: 1; min-height: 0; overflow: auto; padding: 20px; }
+.notebook-desk { flex: 1; min-height: 0; overflow: auto; padding: 20px; touch-action: none; }
+.notebook-opacity { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; }
 .notebook-paper { position: relative; isolation: isolate; width: min(100%, 900px); margin: 0 auto 30px; background-color: var(--paper-color); color: #24232b; box-shadow: 0 2px 12px #0002; }
 .notebook-paper[data-wide=true] { margin-left: 0; margin-right: 0; }
 .notebook-paper[data-pattern=lined] { background-image: linear-gradient(#81809655 1px, transparent 1px); background-size: 100% var(--paper-y); }

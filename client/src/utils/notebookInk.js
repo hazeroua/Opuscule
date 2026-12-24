@@ -1,25 +1,41 @@
 import { useLayoutEffect, useRef } from 'react'
 
-export function useNotebookScroll(ink, desk) {
-  const gestures = useRef({ touches: new Map(), center: null, blocked: false })
+export function useNotebookScroll(ink, transform) {
+  const gestures = useRef({ touches: new Map(), lastPair: null, blocked: false, frame: 0 })
+  const apply = useRef(transform)
+  apply.current = transform
   useLayoutEffect(() => {
-    gestures.current = { touches: new Map(), center: null, blocked: false }
+    return () => {
+      cancelAnimationFrame(gestures.current.frame)
+      gestures.current = { touches: new Map(), lastPair: null, blocked: false, frame: 0 }
+    }
   }, [ink])
 
-  function center(points) {
-    const fingers = [...points.values()].slice(0, 2)
-    return { x: (fingers[0].x + fingers[1].x) / 2, y: (fingers[0].y + fingers[1].y) / 2 }
+  function pair(points) {
+    const [a, b] = points.values()
+    return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, span: Math.hypot(a.x - b.x, a.y - b.y) }
+  }
+
+  function flush() {
+    const state = gestures.current
+    state.frame = 0
+    if (state.touches.size < 2 || !state.lastPair) return
+    const next = pair(state.touches)
+    const previous = state.lastPair
+    state.lastPair = next
+    const ratio = previous.span > 12 && next.span > 12 ? next.span / previous.span : 1
+    apply.current({ x: previous.x - next.x, y: previous.y - next.y, ratio, clientX: previous.x, clientY: previous.y })
   }
 
   return {
-    down(event, cancelInk) {
+    down(event, cancelInk, capture = true, allowSinglePan = false) {
       if (event.pointerType !== 'touch') return false
       const state = gestures.current
-      event.currentTarget.setPointerCapture(event.pointerId)
-      state.touches.set(event.pointerId, { x: event.clientX, y: event.clientY })
+      if (capture) event.currentTarget.setPointerCapture(event.pointerId)
+      state.touches.set(event.pointerId, { x: event.clientX, y: event.clientY, allowSinglePan })
       if (state.touches.size >= 2) {
         state.blocked = true
-        state.center = center(state.touches)
+        state.lastPair = pair(state.touches)
         cancelInk()
       }
       return state.blocked
@@ -27,11 +43,16 @@ export function useNotebookScroll(ink, desk) {
     move(event) {
       if (event.pointerType !== 'touch') return false
       const state = gestures.current
-      if (state.touches.has(event.pointerId)) state.touches.set(event.pointerId, { x: event.clientX, y: event.clientY })
-      if (state.touches.size >= 2 && state.center) {
-        const next = center(state.touches)
-        desk.current?.scrollBy(state.center.x - next.x, state.center.y - next.y)
-        state.center = next
+      const previous = state.touches.get(event.pointerId)
+      if (previous) state.touches.set(event.pointerId, { ...previous, x: event.clientX, y: event.clientY })
+      if (state.touches.size >= 2 && !state.frame) state.frame = requestAnimationFrame(flush)
+      if (state.touches.size === 1 && previous?.allowSinglePan && !state.lastPair) {
+        const x = previous.x - event.clientX, y = previous.y - event.clientY
+        if (state.blocked || Math.hypot(x, y) >= 3) {
+          state.blocked = true
+          event.currentTarget.setPointerCapture(event.pointerId)
+          apply.current({ x, y, ratio: 1 })
+        }
       }
       return state.blocked
     },
@@ -39,12 +60,31 @@ export function useNotebookScroll(ink, desk) {
       if (event.pointerType !== 'touch') return false
       const state = gestures.current
       const blocked = state.blocked
+      if (state.frame) {
+        cancelAnimationFrame(state.frame)
+        flush()
+      }
       state.touches.delete(event.pointerId)
-      state.center = state.touches.size >= 2 ? center(state.touches) : null
+      state.lastPair = state.touches.size >= 2 ? pair(state.touches) : null
       if (!state.touches.size) state.blocked = false
       return blocked
     },
   }
+}
+
+export const isShapeTool = tool => tool === 'line' || tool === 'circle' || tool === 'rectangle'
+export const defaultInkOpacity = tool => ({ highlighter: .33, pencil: .62, eraser: .24 })[tool] ?? 1
+
+export function shapeSamples(tool, points) {
+  if (!isShapeTool(tool) || points.length < 2) return points
+  const a = points[0], b = points.at(-1)
+  if (tool === 'line') return [a, b]
+  if (tool === 'rectangle') return [a, { x: b.x, y: a.y }, b, { x: a.x, y: b.y }, a]
+  const radius = Math.hypot(b.x - a.x, b.y - a.y)
+  return Array.from({ length: 65 }, (_, i) => {
+    const angle = i * Math.PI / 32
+    return { x: a.x + Math.cos(angle) * radius, y: a.y + Math.sin(angle) * radius }
+  })
 }
 
 export function smoothInkPoints(points) {

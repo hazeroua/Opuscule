@@ -169,7 +169,7 @@ fun AuthScreen(state: AppState) {
 @Composable
 fun OpusculeApp(state: AppState) {
     androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) {
-        if (maxWidth >= 600.dp) TabletWorkspace(state)
+        if (maxWidth.value * LocalInterfaceZoom.current >= 600f) TabletWorkspace(state)
         else PhoneWorkspace(state)
     }
 }
@@ -493,7 +493,7 @@ internal fun SettingsScreen(state: AppState, onBack: () -> Unit) {
             SurfaceGroup {
                 ActionRow(
                     "Apparence",
-                    "$themeLabel · ${if (state.compactInterface) "compacte" else "confortable"}",
+                    "$themeLabel · ${(state.interfaceZoom * 100).toInt()} % · Police et densité",
                     Icons.Rounded.TipsAndUpdates,
                     onClick = { appearanceVisible = true },
                 )
@@ -505,7 +505,7 @@ internal fun SettingsScreen(state: AppState, onBack: () -> Unit) {
                     onClick = { readingVisible = true },
                 )
                 HorizontalDivider(color = Divider)
-                ActionRow("Version", "1.4.6 · Android natif", Icons.Rounded.Description, onClick = {}, trailing = {})
+                ActionRow("Version", "${fr.opuscule.android.BuildConfig.VERSION_NAME} · Android natif", Icons.Rounded.Description, onClick = {}, trailing = {})
             }
             SurfaceGroup {
                 ActionRow("Se déconnecter", "Retirer la session de cet appareil", Icons.AutoMirrored.Rounded.Logout, state::logout, destructive = true, trailing = {})
@@ -523,7 +523,19 @@ internal fun SettingsScreen(state: AppState, onBack: () -> Unit) {
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 Text("Apparence", style = MaterialTheme.typography.headlineMedium)
-                Text("Une interface lisible, cohérente avec votre façon de travailler.", color = Muted)
+                SectionLabel("Zoom de l’application · ${(state.interfaceZoom * 100).toInt()} %")
+                Slider(value = state.interfaceZoom, onValueChange = state::updateInterfaceZoom, valueRange = .8f..1.3f, steps = 9)
+                SectionLabel("Taille du texte · ${(state.interfaceTextScale * 100).toInt()} %")
+                Slider(value = state.interfaceTextScale, onValueChange = state::updateInterfaceTextScale, valueRange = .85f..1.3f, steps = 8)
+                SectionLabel("Police d’écriture")
+                listOf("sans" to "Sans empattement", "serif" to "Avec empattements", "mono" to "Chasse fixe").forEach { (font, label) ->
+                    SettingsChoice(label, state.fontFamily == font) { state.updateFontFamily(font) }
+                }
+                TextButton(onClick = {
+                    state.updateInterfaceZoom(1f)
+                    state.updateInterfaceTextScale(1f)
+                    state.updateFontFamily("sans")
+                }) { Text("Réinitialiser la taille et la police") }
                 SectionLabel("Thème")
                 listOf(
                     "system" to "Suivre le téléphone",

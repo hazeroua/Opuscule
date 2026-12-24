@@ -3,6 +3,25 @@ package fr.opuscule.android.ui
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Path
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.sin
+
+internal fun shapeSamples(tool: String, points: List<InkPoint>): List<InkPoint> {
+    if (!isShapeTool(tool) || points.size < 2) return points
+    val start = points.first()
+    val end = points.last()
+    if (tool == "line") return listOf(start, end)
+    if (tool == "rectangle") {
+        return listOf(start, start.copy(position = Offset(end.position.x, start.position.y)), end,
+            end.copy(position = Offset(start.position.x, end.position.y)), start)
+    }
+    val radius = (end.position - start.position).getDistance()
+    return (0..64).map { index ->
+        val angle = index * 2 * PI / 64
+        start.copy(position = start.position + Offset(cos(angle).toFloat() * radius, sin(angle).toFloat() * radius))
+    }
+}
 
 internal fun smoothInkPoints(points: List<InkPoint>): List<InkPoint> =
     if (points.size < 3) points else points.mapIndexed { index, point ->

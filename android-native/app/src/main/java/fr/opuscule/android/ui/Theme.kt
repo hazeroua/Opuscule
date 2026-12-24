@@ -12,13 +12,16 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.unit.Density
 import androidx.core.view.WindowCompat
 
 data class OpusculePalette(
@@ -41,13 +44,13 @@ data class OpusculePalette(
 private val LightPalette = OpusculePalette(
     canvas = Color(0xFFFFFFFF),
     surface = Color(0xFFF7F7F8),
-    surfacePressed = Color(0xFFEDEAFB),
+    surfacePressed = Color(0xFFEAEAEA),
     readingPaper = Color(0xFFFFFFFF),
     ink = Color(0xFF111113),
     muted = Color(0xFF6F6F75),
     divider = Color(0xFFE8E8EC),
-    accent = Color(0xFF6750D8),
-    accentSoft = Color(0xFFEDE9FF),
+    accent = Color(0xFF171719),
+    accentSoft = Color(0xFFECECEE),
     danger = Color(0xFFD92D3A),
     dangerSoft = Color(0xFFFFE7E9),
     success = Color(0xFF1E7A4D),
@@ -56,15 +59,15 @@ private val LightPalette = OpusculePalette(
 )
 
 private val DarkPalette = OpusculePalette(
-    canvas = Color(0xFF000000),
-    surface = Color(0xFF111111),
-    surfacePressed = Color(0xFF1C1C1C),
-    readingPaper = Color(0xFF080808),
-    ink = Color(0xFFF7F3EA),
-    muted = Color(0xFFAAA49A),
-    divider = Color(0xFF292929),
-    accent = Color(0xFFC6A15B),
-    accentSoft = Color(0xFF2A2112),
+    canvas = Color(0xFF0E0E10),
+    surface = Color(0xFF131315),
+    surfacePressed = Color(0xFF222226),
+    readingPaper = Color(0xFF0E0E10),
+    ink = Color(0xFFE8E8EA),
+    muted = Color(0xFF9B9B9F),
+    divider = Color(0xFF29292C),
+    accent = Color(0xFFEEEEEF),
+    accentSoft = Color(0xFF29292D),
     danger = Color(0xFFFF716B),
     dangerSoft = Color(0xFF351615),
     success = Color(0xFF78C59A),
@@ -76,6 +79,8 @@ private val LocalOpusculePalette = compositionLocalOf { LightPalette }
 val LocalCompactInterface = compositionLocalOf { true }
 val LocalReadingFontSize = compositionLocalOf { 17.5f }
 val LocalIsDarkTheme = compositionLocalOf { false }
+val LocalInterfaceZoom = compositionLocalOf { 1f }
+val LocalAppFont = compositionLocalOf { "sans" }
 
 val Canvas: Color @Composable @ReadOnlyComposable get() = LocalOpusculePalette.current.canvas
 val Surface: Color @Composable @ReadOnlyComposable get() = LocalOpusculePalette.current.surface
@@ -114,9 +119,12 @@ private val AppTypography = Typography(
 
 @Composable
 fun OpusculeTheme(
-    themeMode: String = "system",
+    themeMode: String = "dark",
     compactInterface: Boolean = true,
     readingFontSize: Float = 17.5f,
+    interfaceZoom: Float = 1f,
+    interfaceTextScale: Float = 1f,
+    fontFamily: String = "sans",
     content: @Composable () -> Unit,
 ) {
     val systemDark = isSystemInDarkTheme()
@@ -126,12 +134,40 @@ fun OpusculeTheme(
         else -> systemDark
     }
     val palette = if (dark) DarkPalette else LightPalette
+    val baseDensity = LocalDensity.current
+    val scaledDensity = remember(baseDensity, interfaceZoom, interfaceTextScale) {
+        Density(baseDensity.density * interfaceZoom, baseDensity.fontScale * interfaceTextScale)
+    }
+    val typography = remember(fontFamily) {
+        val family = when (fontFamily) {
+            "serif" -> FontFamily.Serif
+            "mono" -> FontFamily.Monospace
+            else -> FontFamily.SansSerif
+        }
+        fun TextStyle.withFont() = copy(fontFamily = family)
+        AppTypography.copy(
+            displayLarge = AppTypography.displayLarge.withFont(), displayMedium = AppTypography.displayMedium.withFont(),
+            displaySmall = AppTypography.displaySmall.withFont(), headlineLarge = AppTypography.headlineLarge.withFont(),
+            headlineMedium = AppTypography.headlineMedium.withFont(), headlineSmall = AppTypography.headlineSmall.withFont(),
+            titleLarge = AppTypography.titleLarge.withFont(), titleMedium = AppTypography.titleMedium.withFont(),
+            titleSmall = AppTypography.titleSmall.withFont(), bodyLarge = AppTypography.bodyLarge.withFont(),
+            bodyMedium = AppTypography.bodyMedium.withFont(), bodySmall = AppTypography.bodySmall.withFont(),
+            labelLarge = AppTypography.labelLarge.withFont(), labelMedium = AppTypography.labelMedium.withFont(),
+            labelSmall = AppTypography.labelSmall.withFont(),
+        )
+    }
     val colors = if (dark) {
         darkColorScheme(
             primary = palette.accent,
-            onPrimary = Color(0xFF160F04),
+            onPrimary = palette.canvas,
             primaryContainer = palette.accentSoft,
             onPrimaryContainer = palette.ink,
+            secondary = palette.accent,
+            onSecondary = palette.canvas,
+            secondaryContainer = palette.accentSoft,
+            onSecondaryContainer = palette.ink,
+            tertiary = palette.accent,
+            onTertiary = palette.canvas,
             background = palette.canvas,
             onBackground = palette.ink,
             surface = palette.readingPaper,
@@ -139,6 +175,7 @@ fun OpusculeTheme(
             surfaceVariant = palette.surface,
             onSurfaceVariant = palette.muted,
             outline = palette.divider,
+            surfaceTint = palette.surfacePressed,
             error = palette.danger,
             errorContainer = palette.dangerSoft,
         )
@@ -148,6 +185,12 @@ fun OpusculeTheme(
             onPrimary = Color.White,
             primaryContainer = palette.accentSoft,
             onPrimaryContainer = palette.accent,
+            secondary = palette.accent,
+            onSecondary = palette.canvas,
+            secondaryContainer = palette.accentSoft,
+            onSecondaryContainer = palette.ink,
+            tertiary = palette.accent,
+            onTertiary = palette.canvas,
             background = palette.canvas,
             onBackground = palette.ink,
             surface = palette.readingPaper,
@@ -155,6 +198,7 @@ fun OpusculeTheme(
             surfaceVariant = palette.surface,
             onSurfaceVariant = palette.muted,
             outline = palette.divider,
+            surfaceTint = palette.surfacePressed,
             error = palette.danger,
             errorContainer = palette.dangerSoft,
         )
@@ -182,7 +226,10 @@ fun OpusculeTheme(
         LocalCompactInterface provides compactInterface,
         LocalReadingFontSize provides readingFontSize,
         LocalIsDarkTheme provides dark,
+        LocalInterfaceZoom provides interfaceZoom,
+        LocalAppFont provides fontFamily,
+        LocalDensity provides scaledDensity,
     ) {
-        MaterialTheme(colorScheme = colors, typography = AppTypography, content = content)
+        MaterialTheme(colorScheme = colors, typography = typography, content = content)
     }
 }

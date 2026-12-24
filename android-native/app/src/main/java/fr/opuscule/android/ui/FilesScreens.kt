@@ -228,7 +228,6 @@ private fun FileRow(file: FileNode, expanded: Boolean, workspace: Boolean, selec
             }
             if (file.locked) Icon(Icons.Rounded.Lock, "Verrouillé", tint = Muted, modifier = Modifier.size(19.dp))
             else if (file.isFolder) Icon(if (expanded) Icons.Rounded.ExpandMore else Icons.Rounded.ChevronRight, null, tint = Muted)
-            else Icon(Icons.Rounded.ChevronRight, null, tint = Muted)
         }
         FileCreationMenu(createMenu, { createMenu = false }, create)
     }

@@ -19,7 +19,7 @@ routes mobiles et conserve le jeton de session chiffré par Android Keystore.
   semaines ou mois et statistiques d'utilisation.
 - `Articles` : fil publié, lecture, réactions, commentaires et réponses, partage
   public, suppression de ses propres articles et commentaires.
-- Thème clair permanent, navigation à cinq racines, détails immersifs, icônes
+- Thème noir, clair ou système, navigation à cinq racines, détails immersifs, icônes
   cohérentes et jeton de session chiffré par Android Keystore.
 
 ## Ouvrir le projet
@@ -75,11 +75,14 @@ Le bouton sur le bord de l’arbre ouvre ou ferme la barre latérale.
 pivote une image et `Stylet`
 écrit par-dessus les deux, sur la même feuille. Les stylets passifs et le doigt
 fonctionnent également dans ce mode. `Stylet seul` réserve l’encre aux stylets
-reconnus par Android. Deux doigts déplacent la feuille pendant le dessin.
+reconnus par Android. Deux doigts déplacent ou zooment la feuille pendant le
+dessin. Le menu du stylet propose aussi l’opacité et trois formes.
 En mode `Clavier`, `+ Zone` insère du texte à l’endroit touché. La feuille
-continue s’étend avec `+ Largeur` et `+ Hauteur`. Les motifs à points et
+continue s’étend aux bords ou avec `+ Largeur` et `+ Hauteur`. Les motifs à points et
 quadrillés disposent d’un réglage d’espacement par axe.
 Les carnets enregistrent automatiquement. Les notes Markdown disposent aussi
 d’un enregistrement automatique et des modes `Éditer`, `Split` et `Aperçu`.
 Retour ou changer de fichier enregistre les modifications en attente.
+Dans `Réglages > Apparence`, tu peux modifier le zoom de l’application, la
+taille du texte et la police.
 Sur le site, retrouve l’APK dans `Fonctions > Outils > Télécharger l’APK Android`.

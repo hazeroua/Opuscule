@@ -92,12 +92,12 @@ const SECTIONS = [
       {
         icon: 'edit',
         title: 'Texte et stylet',
-        text: 'Clavier permet de mettre le texte en forme et de poser une zone de texte à l’endroit choisi. Stylet écrit sur toute la feuille. Deux doigts déplacent la feuille sans écrire. En mode Photo, sélectionne une image pour la déplacer, l’agrandir, la pivoter ou la supprimer.',
+        text: 'Clavier permet de poser une zone de texte à l’endroit choisi. Stylet permet de régler l’opacité et de tracer à main levée ou de dessiner un trait droit, un cercle ou un rectangle. Deux doigts déplacent la feuille, et les pincer ou les écarter règle le zoom.',
       },
       {
         icon: 'file',
         title: 'Fond de page',
-        text: 'Choisis des pages séparées ou une feuille continue, extensible en largeur et en hauteur. Les fonds à points et quadrillés ont deux réglages d’espacement indépendants.',
+        text: 'Choisis des pages séparées ou une feuille continue. La feuille continue grandit à droite ou en bas lorsque tu approches du bord. Tu peux aussi l’agrandir avec + Largeur et + Hauteur.',
       },
       {
         icon: 'download',

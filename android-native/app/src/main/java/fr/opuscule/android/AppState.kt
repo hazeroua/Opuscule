@@ -33,7 +33,13 @@ class AppState(application: Application) : AndroidViewModel(application) {
         private set
     var compactInterface by mutableStateOf(appearancePreferences.getBoolean("compact_interface", true))
         private set
-    var themeMode by mutableStateOf(appearancePreferences.getString("theme_mode", "system") ?: "system")
+    var themeMode by mutableStateOf(appearancePreferences.getString("theme_mode", "dark") ?: "dark")
+        private set
+    var interfaceZoom by mutableStateOf(appearancePreferences.getFloat("interface_zoom", 1f).coerceIn(.8f, 1.3f))
+        private set
+    var interfaceTextScale by mutableStateOf(appearancePreferences.getFloat("interface_text_scale", 1f).coerceIn(.85f, 1.3f))
+        private set
+    var fontFamily by mutableStateOf(appearancePreferences.getString("interface_font", "sans") ?: "sans")
         private set
     var readingFontSize by mutableStateOf(
         appearancePreferences.getFloat("reading_font_size", 17.5f).coerceIn(14f, 25f)
@@ -101,6 +107,21 @@ class AppState(application: Application) : AndroidViewModel(application) {
     fun updateReadingFontSize(size: Float) {
         readingFontSize = size.coerceIn(14f, 25f)
         appearancePreferences.edit().putFloat("reading_font_size", readingFontSize).apply()
+    }
+
+    fun updateInterfaceZoom(value: Float) {
+        interfaceZoom = value.coerceIn(.8f, 1.3f)
+        appearancePreferences.edit().putFloat("interface_zoom", interfaceZoom).apply()
+    }
+
+    fun updateInterfaceTextScale(value: Float) {
+        interfaceTextScale = value.coerceIn(.85f, 1.3f)
+        appearancePreferences.edit().putFloat("interface_text_scale", interfaceTextScale).apply()
+    }
+
+    fun updateFontFamily(value: String) {
+        fontFamily = if (value in listOf("serif", "mono")) value else "sans"
+        appearancePreferences.edit().putString("interface_font", fontFamily).apply()
     }
 
     fun selectDefinitionTarget(source: ReviewSource) {

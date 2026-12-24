@@ -15,7 +15,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import fr.opuscule.android.AppState
 import fr.opuscule.android.data.FileDetail
@@ -90,7 +89,7 @@ internal fun MarkdownFileEditor(
                             value = draft,
                             onValueChange = { draft = it },
                             modifier = Modifier.fillMaxWidth().heightIn(min = 260.dp),
-                            textStyle = MaterialTheme.typography.bodyLarge.copy(color = Ink, fontFamily = FontFamily.Monospace),
+                            textStyle = MaterialTheme.typography.bodyLarge.copy(color = Ink),
                             cursorBrush = SolidColor(Opuscule),
                             decorationBox = { field ->
                                 Box {

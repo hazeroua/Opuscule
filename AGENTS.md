@@ -250,13 +250,13 @@ Contenu Markdown avec [[liens-wiki]] et #tags inline...
   `POST /api/auth/mobile/register`, puis `Authorization: Bearer`. Le jeton est
   chiffré localement avec une clé AES-GCM non exportable d'Android Keystore;
   les sauvegardes Android sont désactivées.
-- Le client Kotlin propose `Système`, `Clair` et `Sombre`. Les deux palettes
-  utilisent un bleu Opuscule, des surfaces froides et des cartes fortement
-  contrastées; le choix est mémorisé localement. Le backend Railway par défaut
+- Le client Kotlin propose `Système`, `Clair` et `Sombre`. Le thème sombre
+  reprend les surfaces noires et gris neutres du web. Le choix est mémorisé
+  localement. Le backend Railway par défaut
   est défini via `API_BASE_URL` dans `android-native/app/build.gradle.kts`.
-- L'interface Android utilise une seule couleur d'accent Opuscule; rouge, vert et
-  orange restent réservés aux états. Le réglage `Apparence` permet de choisir une
-  densité compacte ou confortable et mémorise ce choix localement.
+- L'interface Android utilise un accent neutre. Rouge, vert et orange restent
+  réservés aux états. Le réglage `Apparence` mémorise la densité, le zoom de
+  l’interface, la taille du texte et la famille de police.
 - Les headers Android respectent les zones système mais restent compacts. Le bouton
   Retour ferme d'abord un détail, un réglage ou une session, puis revient à
   `Accueil` depuis un onglet racine avant de pouvoir quitter l'application.
@@ -366,8 +366,7 @@ Contenu Markdown avec [[liens-wiki]] et #tags inline...
   historiques d’Aujourd’hui conservent aussi leur suppression confirmée.
 - Tous les headers de la frise Android, y compris le détail et l’éditeur de
   repère, appliquent les insets de la barre d’état en mode edge-to-edge.
-- En thème sombre Android, le fond est noir franc et l’accent principal est doré;
-  les surfaces ne doivent pas dériver vers le bleu Android.
+- En thème sombre Android, les surfaces reprennent les noirs et gris du web.
 - Le changement vertical de catégorie dans Aujourd’hui exige un geste volontaire
   afin d’éviter de faire défiler plusieurs cartes trop rapidement.
 
@@ -407,11 +406,9 @@ Contenu Markdown avec [[liens-wiki]] et #tags inline...
   naissance et la date exacte d'horizon, affiche vécu, restant et pourcentage,
   refuse une naissance future et dessine tous les points sur un `Canvas` léger
   sans grille défilante imbriquée ni plafond artificiel.
-- La direction visuelle Android utilise un fond papier chaud et une palette
-  éditoriale stable : violet Opuscule, bleu connaissance, vert sauge, ambre et
-  corail. Les couleurs identifient les familles de contenu, les captures,
-  l'organisation et la révision; les longs textes restent sur une surface de
-  lecture claire et fortement lisible.
+- Les longs textes utilisent une surface de lecture très contrastée. Les
+  couleurs explicites des contenus, comme les repères et les traits du carnet,
+  restent propres à ces contenus.
 - Les sections Android d'organisation ne partagent pas une liste générique.
   `Idées` est un jardin de graines colorées invitant à relier et développer les
   pensées; `Citations` est une bibliothèque éditoriale centrée sur le texte,
@@ -707,10 +704,14 @@ Contenu Markdown avec [[liens-wiki]] et #tags inline...
 - Une feuille partage le texte HTML, les photos intégrées et l’encre. Les photos et les traits se placent dans un repère de largeur initiale 1000 et de hauteur minimale 1300, avec la pression par point. `paper` garde la couleur, le motif et l’espacement.
 - Une barre sur une ligne bascule entre `Clavier`, `Stylet` et la disposition des photos. Le stylet annote aussi le texte et les photos. La gomme retire les traits, avec annulation et rétablissement. `+ Page` ajoute une feuille au carnet.
 - Le mode `Stylet` accepte aussi les stylets passifs signalés comme des contacts tactiles. Un geste à deux doigts déplace la feuille horizontalement et verticalement au lieu de créer un trait. Sur Android, `Stylet seul` réserve l’encre aux stylets reconnus, et `Défiler` déplace la feuille sans écrire. Un contact annulé ne laisse pas de trait.
+- Pincer ou écarter deux doigts zoome la feuille autour du geste. Le menu de zoom couvre 50 à 300 % et ne change ni les coordonnées ni la taille enregistrée du carnet.
+- La feuille continue s’étend automatiquement vers la droite ou le bas à l’approche d’un bord en dessinant ou en défilant. Les boutons `+ Largeur` et `+ Hauteur` ajoutent aussi de l’espace à la demande. Les pages séparées gardent leur fonctionnement.
+- Le menu du stylet propose un trait droit, un cercle tracé depuis son centre et un rectangle tracé entre deux coins. La forme est visible pendant le geste. Les formes sont stockées comme des traits avec leur outil et deux points. `opacity` est une valeur facultative de 0 à 1. Les anciens traits conservent leur opacité habituelle.
 - Le rendu lisse les trajectoires et garde la largeur liée à la pression des points. Les traces restent des coordonnées éditables dans le fichier, avec une précision sous le pixel de référence.
 - `+ Zone de texte` sur le web et `+ Zone` sur Android insèrent à l’endroit touché un texte mis en forme et déplaçable. Chaque feuille peut conserver `textBoxes` avec `id`, `x`, `y`, `width` et `html`. Le repère reste ancré au coin supérieur gauche quand la feuille est élargie.
 - `paper.spacingX` et `paper.spacingY` règlent indépendamment les guides horizontaux et verticaux. Les anciens carnets reprennent `paper.spacing` sur chaque axe. En feuille continue, `+ Largeur` et `+ Hauteur` prolongent la surface sans déplacer les contenus en place.
 - La version Android large à partir de 600 dp affiche l’arbre à gauche, avec le bouton d’ouverture et de fermeture sur son bord. Retour revient à l’arbre sans fermer l’onglet du fichier. La croix de l’onglet ferme le fichier.
+- Dans `Réglages > Apparence`, Android mémorise le zoom global de l’interface, la taille du texte et la famille de police. Son thème sombre utilise des surfaces proches du noir du web et des accents neutres. Dans l’arbre, seuls les dossiers ont un chevron.
 - Sur Android, maintenir un dossier modifiable ouvre le menu pour créer une note Markdown, un carnet, un graphe, un réseau d’acteurs, un questionnaire, des définitions, un tableur Excel ou un sous-dossier. Les formats structurés ont un aperçu natif et un lien vers leur éditeur web complet.
 - Les photos du carnet se déplacent, se redimensionnent, pivotent par quarts de tour et se suppriment depuis le mode Photo. La rotation en degrés et la largeur restent dans la photo du JSON partagé.
 - Le choix de papier `Pages` / `Feuille continue` est enregistré dans `paper.layout`. La feuille continue s’allonge vers le bas quand on s’en approche et dispose de `+ Espace`. Les autres feuilles déjà présentes restent accessibles si on change la disposition d’un carnet à plusieurs pages.

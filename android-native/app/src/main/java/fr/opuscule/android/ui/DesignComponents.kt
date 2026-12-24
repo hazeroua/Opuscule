@@ -82,6 +82,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -557,13 +558,19 @@ private fun NativeMarkdownText(markdown: String, modifier: Modifier, onWikiLink:
     val context = LocalContext.current
     val state: AppState = viewModel()
     val readingFontSize = LocalReadingFontSize.current
+    val readingPixels = with(LocalDensity.current) { readingFontSize.sp.toPx() }
+    val font = when (LocalAppFont.current) {
+        "serif" -> "serif"
+        "mono" -> "monospace"
+        else -> "sans-serif"
+    }
     val ink = Ink
     val accent = Opuscule
     val accentSoft = OpusculeSoft
     val surface = Surface
     val divider = Divider
     var selectedWord by remember { mutableStateOf<String?>(null) }
-    val markwon = remember(context, ink, accent, surface, divider) {
+    val markwon = remember(context, ink, accent, surface, divider, font) {
         Markwon.builder(context)
             .usePlugin(object : AbstractMarkwonPlugin() {
                 override fun configureTheme(builder: MarkwonTheme.Builder) {
@@ -578,7 +585,7 @@ private fun NativeMarkdownText(markdown: String, modifier: Modifier, onWikiLink:
                         .codeBlockBackgroundColor(surface.toArgbCompat())
                         .headingBreakColor(divider.toArgbCompat())
                         .thematicBreakColor(divider.toArgbCompat())
-                        .headingTypeface(Typeface.create(Typeface.DEFAULT, Typeface.BOLD))
+                        .headingTypeface(Typeface.create(font, Typeface.BOLD))
                         .headingTextSizeMultipliers(floatArrayOf(1.75f, 1.42f, 1.22f, 1.08f, 1f, .96f))
                 }
             })
@@ -591,7 +598,7 @@ private fun NativeMarkdownText(markdown: String, modifier: Modifier, onWikiLink:
             TextView(it).apply {
                 setTextColor(ink.toArgbCompat())
                 setLinkTextColor(accent.toArgbCompat())
-                setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, readingFontSize)
+                setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, readingPixels)
                 setLineSpacing(2f, 1.5f)
                 justificationMode = android.text.Layout.JUSTIFICATION_MODE_INTER_WORD
                 hyphenationFrequency = android.text.Layout.HYPHENATION_FREQUENCY_NORMAL
@@ -631,7 +638,8 @@ private fun NativeMarkdownText(markdown: String, modifier: Modifier, onWikiLink:
         update = {
             it.setTextColor(ink.toArgbCompat())
             it.setLinkTextColor(accent.toArgbCompat())
-            it.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, readingFontSize)
+            it.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, readingPixels)
+            it.typeface = Typeface.create(font, Typeface.NORMAL)
             it.highlightColor = accentSoft.toArgbCompat()
             it.movementMethod = if (onWikiLink == null) LinkMovementMethod.getInstance() else WikiLinkMovementMethod(onWikiLink)
             val rendered = SpannableStringBuilder(markwon.toMarkdown(expandWikiLinks(markdown)))
