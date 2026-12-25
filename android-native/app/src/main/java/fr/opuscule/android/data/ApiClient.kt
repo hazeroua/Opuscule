@@ -13,10 +13,12 @@ import okhttp3.Request
 import okhttp3.RequestBody.Companion.asRequestBody
 import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONArray
+import org.json.JSONException
 import org.json.JSONObject
 import java.time.Instant
 import java.time.LocalDate
 import java.io.File
+import java.io.IOException
 import java.util.concurrent.TimeUnit
 
 class ApiClient {
@@ -102,6 +104,25 @@ class ApiClient {
     }
 
     suspend fun file(token: String, id: String): FileDetail {
+        fun retryable(error: Exception): Boolean = error is IOException || error is JSONException ||
+            (error is ApiException && error.status in listOf(502, 503, 504))
+        return try {
+            readFile(token, id)
+        } catch (error: Exception) {
+            if (!retryable(error)) throw error
+            try {
+                readFile(token, id)
+            } catch (retry: Exception) {
+                when (retry) {
+                    is JSONException -> throw ApiException(502, "La réponse du serveur est illisible ou incomplète. Réessayez.")
+                    is IOException -> throw ApiException(503, "Impossible de charger le fichier. Vérifiez la connexion puis réessayez.")
+                    else -> throw retry
+                }
+            }
+        }
+    }
+
+    private suspend fun readFile(token: String, id: String): FileDetail {
         val row = call("/files/$id", token = token)
         if (row.optBoolean("is_locked") || row.optBoolean("locked")) {
             throw ApiException(423, "Ce dossier est verrouillé.")
@@ -111,13 +132,18 @@ class ApiClient {
             parentId = row.nullable("parent_id"),
             name = row.optString("name"),
             type = row.optString("type", "file"),
-            content = row.optString("content"),
+            content = row.getString("content"),
             contentVersion = row.optInt("content_version"),
             canEdit = row.optJSONObject("access")?.optBoolean("can_edit")
                 ?: row.optBoolean("can_edit", false),
             encrypted = row.optBoolean("is_encrypted") || row.nullable("encrypted_folder_id") != null,
         )
     }
+
+    internal suspend fun notebookRecovery(token: String, id: String): NotebookRevision? =
+        call("/files/$id/notebook-recovery", token = token).optJSONObject("revision")?.let {
+            NotebookRevision(it.getString("content"), it.getString("created_at"), it.getInt("base_version"))
+        }
 
     suspend fun updateFile(token: String, file: FileDetail, content: String): FileDetail {
         val row = call(

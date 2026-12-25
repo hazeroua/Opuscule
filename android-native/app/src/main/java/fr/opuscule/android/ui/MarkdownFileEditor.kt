@@ -7,6 +7,9 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.ZoomIn
+import androidx.compose.material.icons.rounded.ZoomOut
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -19,6 +22,8 @@ import androidx.compose.ui.unit.dp
 import fr.opuscule.android.AppState
 import fr.opuscule.android.data.FileDetail
 import kotlinx.coroutines.delay
+import kotlin.math.abs
+import kotlin.math.roundToInt
 
 private enum class MarkdownMode(val label: String) {
     EDIT("Éditer"), SPLIT("Split"), PREVIEW("Aperçu"),
@@ -37,10 +42,15 @@ internal fun MarkdownFileEditor(
         mutableStateOf(if (file.canEdit && stripFrontmatter(file.content).isBlank()) MarkdownMode.SPLIT else MarkdownMode.PREVIEW)
     }
     var preview by remember(file.id) { mutableStateOf(draft) }
+    var zoom by rememberSaveable(file.id) { mutableFloatStateOf(1f) }
     val focus = LocalFocusManager.current
     val keyboard = LocalSoftwareKeyboardController.current
     val writing = rememberScrollState()
     val reading = rememberScrollState()
+    val readingSize = LocalReadingFontSize.current
+    val body = MaterialTheme.typography.bodyLarge
+    val zoomBy: (Float) -> Unit = { zoom = (zoom * it).coerceIn(.65f, 2.1f) }
+    val currentZoomBy by rememberUpdatedState(zoomBy)
     val autosave = rememberFileAutosave(state, file, draft)
     RegisterFileNavigation(navigation, file.id, autosave)
     val close = { autosave.save(onBack) }
@@ -54,7 +64,20 @@ internal fun MarkdownFileEditor(
         title = file.name.substringBeforeLast('.'),
         onBack = close,
         applyStatusInset = navigation == null,
-        floatingAction = { if (mode == MarkdownMode.PREVIEW) ReadingFontSizeControl(state) },
+        action = {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                IconButton(onClick = { zoomBy(1f / 1.15f) }, enabled = zoom > .65f, modifier = Modifier.size(36.dp)) {
+                    Icon(Icons.Rounded.ZoomOut, "Dézoomer le Markdown", modifier = Modifier.size(20.dp))
+                }
+                TextButton(onClick = { zoom = 1f }, contentPadding = PaddingValues(horizontal = 3.dp),
+                    modifier = Modifier.widthIn(min = 45.dp)) {
+                    Text("${(zoom * 100).roundToInt()} %", style = MaterialTheme.typography.labelSmall)
+                }
+                IconButton(onClick = { zoomBy(1.15f) }, enabled = zoom < 2.1f, modifier = Modifier.size(36.dp)) {
+                    Icon(Icons.Rounded.ZoomIn, "Zoomer le Markdown", modifier = Modifier.size(20.dp))
+                }
+            }
+        },
     ) { padding ->
         Column(Modifier.fillMaxSize().padding(padding).imePadding()) {
             if (file.canEdit) {
@@ -84,12 +107,14 @@ internal fun MarkdownFileEditor(
             }
             BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
                 val editPane: @Composable (Modifier) -> Unit = { pane ->
-                    Column(pane.background(Surface).verticalScroll(writing).padding(18.dp)) {
+                    Column(pane.background(Surface).notebookPinch(true) {
+                        if (abs(it.zoom - 1f) > .001f) currentZoomBy(it.zoom)
+                    }.verticalScroll(writing).padding(18.dp)) {
                         BasicTextField(
                             value = draft,
                             onValueChange = { draft = it },
                             modifier = Modifier.fillMaxWidth().heightIn(min = 260.dp),
-                            textStyle = MaterialTheme.typography.bodyLarge.copy(color = Ink),
+                            textStyle = body.copy(color = Ink, fontSize = body.fontSize * zoom, lineHeight = body.lineHeight * zoom),
                             cursorBrush = SolidColor(Opuscule),
                             decorationBox = { field ->
                                 Box {
@@ -101,10 +126,12 @@ internal fun MarkdownFileEditor(
                     }
                 }
                 val previewPane: @Composable (Modifier) -> Unit = { pane ->
-                    Column(pane.background(ReadingPaper).verticalScroll(reading).padding(horizontal = 20.dp, vertical = 18.dp)) {
-                        MarkdownView(stripFrontmatter(preview), onWikiLink = { target ->
-                            autosave.save { onWikiLink(target) }
-                        })
+                    Column(pane.background(ReadingPaper).notebookPinch(true) {
+                        if (abs(it.zoom - 1f) > .001f) currentZoomBy(it.zoom)
+                    }.verticalScroll(reading).padding(horizontal = 20.dp, vertical = 18.dp)) {
+                        CompositionLocalProvider(LocalReadingFontSize provides (readingSize * zoom)) {
+                            MarkdownView(stripFrontmatter(preview), onWikiLink = { target -> autosave.save { onWikiLink(target) } })
+                        }
                         Spacer(Modifier.height(24.dp))
                     }
                 }

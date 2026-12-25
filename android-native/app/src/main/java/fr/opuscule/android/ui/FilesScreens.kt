@@ -24,12 +24,14 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowForward
 import androidx.compose.material.icons.automirrored.rounded.MenuBook
 import androidx.compose.material.icons.rounded.AccountTree
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Calculate
+import androidx.compose.material.icons.rounded.DataObject
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.Description
 import androidx.compose.material.icons.rounded.ExpandMore
@@ -40,6 +42,7 @@ import androidx.compose.material.icons.rounded.Key
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Quiz
 import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.Apps
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -66,6 +69,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalUriHandler
@@ -78,6 +82,10 @@ import fr.opuscule.android.AppState
 import fr.opuscule.android.data.FileDetail
 import fr.opuscule.android.data.FileCreationKind
 import fr.opuscule.android.data.FileNode
+import fr.opuscule.android.data.NotebookRevision
+import fr.opuscule.android.data.decodeNotebookJson
+import fr.opuscule.android.data.looksLikeNotebook
+import fr.opuscule.android.data.parseNotebook
 import kotlinx.coroutines.launch
 import org.json.JSONArray
 import org.json.JSONObject
@@ -90,6 +98,7 @@ fun FilesScreen(
     workspace: Boolean = false,
     selectedFile: String? = null,
     openFunctions: (() -> Unit)? = null,
+    functionsContent: (@Composable () -> Unit)? = null,
 ) {
     val token = state.token ?: return
     var roots by remember { mutableStateOf<List<FileNode>>(emptyList()) }
@@ -119,13 +128,44 @@ fun FilesScreen(
     Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize()) {
             if (workspace) {
-                Row(Modifier.fillMaxWidth().height(46.dp).padding(horizontal = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text("Opuscule", Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
-                    TextButton(onClick = { openFunctions?.invoke() }) { Text("Fonctions") }
+                val accent = if (LocalIsDarkTheme.current) Color(0xFFD8CCFF) else Color(0xFF5C3BA7)
+                Row(Modifier.fillMaxWidth().height(54.dp).padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.size(26.dp).background(accent.copy(alpha = .13f), RoundedCornerShape(7.dp)), contentAlignment = Alignment.Center) {
+                        Icon(Icons.AutoMirrored.Rounded.MenuBook, null, tint = accent, modifier = Modifier.size(16.dp))
+                    }
+                    Text("Opuscule", Modifier.weight(1f).padding(start = 9.dp), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                    IconButton(onClick = { openFunctions?.invoke() }, modifier = Modifier.size(36.dp)) {
+                        Icon(Icons.Rounded.Apps, "Fonctions", tint = Muted, modifier = Modifier.size(21.dp))
+                    }
                 }
-                Box(Modifier.padding(horizontal = 5.dp)) {
-                    TextButton(onClick = { creationMenu = true }) { Text("+ Créer") }
-                    FileCreationMenu(creationMenu, { creationMenu = false }) { creation = it to null }
+                functionsContent?.invoke()
+                BasicTextField(
+                    query, { query = it },
+                    Modifier.fillMaxWidth().padding(horizontal = 13.dp),
+                    singleLine = true,
+                    textStyle = MaterialTheme.typography.bodyMedium.copy(color = Ink),
+                    cursorBrush = SolidColor(accent),
+                    decorationBox = { field ->
+                        Row(Modifier.fillMaxWidth().height(38.dp).background(SurfacePressed, RoundedCornerShape(7.dp)).padding(horizontal = 9.dp),
+                            verticalAlignment = Alignment.CenterVertically) {
+                            Icon(Icons.Rounded.Search, null, tint = Muted, modifier = Modifier.size(17.dp))
+                            Box(Modifier.weight(1f).padding(start = 7.dp)) {
+                                if (query.isEmpty()) Text("Rechercher un fichier", style = MaterialTheme.typography.bodyMedium, color = Muted, maxLines = 1)
+                                field()
+                            }
+                        }
+                    },
+                )
+                Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 9.dp, top = 5.dp),
+                    verticalAlignment = Alignment.CenterVertically) {
+                    Text("FICHIERS", Modifier.weight(1f), style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.SemiBold, color = Muted)
+                    Box {
+                        IconButton(onClick = { creationMenu = true }, modifier = Modifier.size(36.dp)) {
+                            Icon(Icons.Rounded.Add, "Créer un fichier", tint = Muted, modifier = Modifier.size(19.dp))
+                        }
+                        FileCreationMenu(creationMenu, { creationMenu = false }) { creation = it to null }
+                    }
                 }
             } else ScreenHeader("Bibliothèque", subtitle = "Vos notes et vos lectures") {
                 Box {
@@ -138,7 +178,7 @@ fun FilesScreen(
             openArticles?.let {
                 LibraryModeSwitch(false, selectFiles = {}, selectArticles = it)
             }
-            OutlinedTextField(
+            if (!workspace) OutlinedTextField(
                 query,
                 { query = it },
                 Modifier.fillMaxWidth().padding(horizontal = 20.dp),
@@ -147,14 +187,15 @@ fun FilesScreen(
                 singleLine = true,
                 shape = RoundedCornerShape(15.dp),
             )
-            Spacer(Modifier.height(10.dp))
+            if (!workspace) Spacer(Modifier.height(10.dp))
             when {
                 loading -> LoadingPane()
                 error != null -> ErrorPane(error.orEmpty(), ::load)
                 roots.isEmpty() -> EmptyPane("Aucun fichier", "Créez votre premier fichier.", Icons.Rounded.Description, "Créer") { creationMenu = true }
                 else -> {
                     val rows = visibleFiles(roots, expanded.toSet(), query)
-                    LazyColumn(Modifier.fillMaxSize(), contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 20.dp, vertical = 8.dp)) {
+                    LazyColumn(Modifier.fillMaxSize(), contentPadding = androidx.compose.foundation.layout.PaddingValues(
+                        horizontal = if (workspace) 8.dp else 20.dp, vertical = if (workspace) 2.dp else 8.dp)) {
                         items(rows, key = { it.id }) { file ->
                             FileRow(
                                 file,
@@ -174,7 +215,7 @@ fun FilesScreen(
                                     }
                                 },
                             )
-                            HorizontalDivider(color = Divider, modifier = Modifier.padding(start = (52 + file.depth * 18).dp))
+                            if (!workspace) HorizontalDivider(color = Divider, modifier = Modifier.padding(start = (52 + file.depth * 18).dp))
                         }
                     }
                 }
@@ -208,26 +249,40 @@ fun FilesScreen(
 private fun FileRow(file: FileNode, expanded: Boolean, workspace: Boolean, selected: Boolean, create: (FileCreationKind) -> Unit, onClick: () -> Unit) {
     val canCreate = file.isFolder && file.canEdit && !file.locked
     var createMenu by remember { mutableStateOf(false) }
+    val accent = if (LocalIsDarkTheme.current) Color(0xFFD8CCFF) else Color(0xFF5C3BA7)
+    val rowColor = if (workspace && selected) accent.copy(alpha = .13f) else if (selected) OpusculeSoft else Color.Transparent
     Box {
         Row(
-            Modifier.fillMaxWidth().background(if (selected) OpusculeSoft else Color.Transparent).combinedClickable(
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(if (workspace) 6.dp else 0.dp)).background(rowColor).combinedClickable(
                 onClick = onClick,
                 onLongClickLabel = if (canCreate) "Créer dans ce dossier" else null,
                 onLongClick = if (canCreate) ({ createMenu = true }) else null,
             )
-                .padding(start = (file.depth * if (workspace) 12 else 18).dp, top = if (workspace) 5.dp else 12.dp, bottom = if (workspace) 5.dp else 12.dp),
+                .padding(start = if (workspace) (8 + file.depth * 11).dp else (file.depth * 18).dp,
+                    end = if (workspace) 6.dp else 0.dp, top = if (workspace) 7.dp else 12.dp, bottom = if (workspace) 7.dp else 12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Box(Modifier.size(if (workspace) 26.dp else 38.dp).clip(RoundedCornerShape(8.dp)).background(fileAccentSoft(file)), contentAlignment = Alignment.Center) {
-                Icon(fileIcon(file), null, tint = fileAccent(file), modifier = Modifier.size(20.dp))
+            Box(Modifier.size(if (workspace) 19.dp else 38.dp).clip(RoundedCornerShape(8.dp))
+                .background(if (workspace) Color.Transparent else fileAccentSoft(file)), contentAlignment = Alignment.Center) {
+                val icon = when {
+                    file.isFolder && expanded && !file.locked -> Icons.Rounded.FolderOpen
+                    workspace && file.name.endsWith(".json", true) -> Icons.Rounded.DataObject
+                    else -> fileIcon(file)
+                }
+                val tint = if (!workspace) fileAccent(file) else if (file.isFolder || selected) accent else Muted
+                Icon(icon, null, tint = tint, modifier = Modifier.size(if (workspace) 17.dp else 20.dp))
             }
-            Spacer(Modifier.width(12.dp))
+            Spacer(Modifier.width(if (workspace) 8.dp else 12.dp))
             Column(Modifier.weight(1f)) {
-            Text(file.name.replace(Regex("\\.(md|json|xlsx)$", RegexOption.IGNORE_CASE), ""), style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(file.name.replace(Regex("\\.(md|json|xlsx)$", RegexOption.IGNORE_CASE), ""),
+                    style = if (workspace) MaterialTheme.typography.bodyMedium else MaterialTheme.typography.titleMedium,
+                    color = if (selected) accent else Ink, fontWeight = if (selected || file.isFolder) FontWeight.SemiBold else FontWeight.Normal,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis)
                 if (!workspace && !file.isFolder) Text(fileKind(file), style = MaterialTheme.typography.bodyMedium, color = Muted)
             }
             if (file.locked) Icon(Icons.Rounded.Lock, "Verrouillé", tint = Muted, modifier = Modifier.size(19.dp))
-            else if (file.isFolder) Icon(if (expanded) Icons.Rounded.ExpandMore else Icons.Rounded.ChevronRight, null, tint = Muted)
+            else if (file.isFolder) Icon(if (expanded) Icons.Rounded.ExpandMore else Icons.Rounded.ChevronRight, null,
+                tint = Muted, modifier = Modifier.size(if (workspace) 16.dp else 24.dp))
         }
         FileCreationMenu(createMenu, { createMenu = false }, create)
     }
@@ -267,9 +322,19 @@ internal fun FileViewerScreen(
             .onFailure(state::handle)
     }
 
-    if (detail?.name?.endsWith(".json", true) == true && runCatching { JSONObject(detail!!.content).optString("philoweek_type") == "notebook" }.getOrDefault(false)) {
-        NotebookScreen(state, detail!!, onBack, navigation)
-        return
+    detail?.takeIf { !loading && error == null && it.name.endsWith(".json", true) }?.let { file ->
+        val decoded = remember(file.content) { decodeNotebookJson(file.content) }
+        val notebook = remember(file.content) { looksLikeNotebook(file.content, decoded) }
+        if (notebook) {
+            val parsed = remember(file.content) { parseNotebook(file.content) }
+            if (parsed != null) NotebookScreen(state, file, parsed, onBack, navigation)
+            else NotebookRecoveryScreen(state, file, true, onBack, navigation == null, ::load)
+            return
+        }
+        if (decoded == null && file.content.trimStart().removePrefix("\uFEFF").trimStart().startsWith("{")) {
+            NotebookRecoveryScreen(state, file, false, onBack, navigation == null, ::load)
+            return
+        }
     }
     val markdown = detail
     if (markdown != null && markdown.name.endsWith(".md", true) && !isGraph(markdown)) {
@@ -295,6 +360,53 @@ internal fun FileViewerScreen(
             loading -> Box(Modifier.fillMaxSize().padding(padding)) { LoadingPane() }
             error != null -> Box(Modifier.fillMaxSize().padding(padding)) { ErrorPane(error.orEmpty(), ::load) }
             detail != null -> Box(Modifier.fillMaxSize().padding(padding)) { FileReader(detail!!, ::openWikiLink) }
+        }
+    }
+}
+
+@Composable
+private fun NotebookRecoveryScreen(
+    state: AppState, file: FileDetail, notebook: Boolean, onBack: () -> Unit, statusInset: Boolean, reload: () -> Unit,
+) {
+    val token = state.token ?: return
+    val scope = rememberCoroutineScope()
+    var revision by remember(file.contentVersion) { mutableStateOf<NotebookRevision?>(null) }
+    var message by remember(file.contentVersion) { mutableStateOf<String?>(null) }
+    var saving by remember { mutableStateOf(false) }
+    fun recover(restore: NotebookRevision? = null) = scope.launch {
+        saving = true
+        message = null
+        runCatching {
+            if (restore == null) {
+                revision = state.api.notebookRecovery(token, file.id)
+                if (revision == null) message = "Aucune version de carnet lisible n’a été trouvée dans l’historique."
+            } else {
+                state.api.updateFile(token, file.copy(contentVersion = restore.baseVersion), restore.content)
+                reload()
+            }
+        }.onFailure {
+            message = it.message ?: "Impossible de consulter l’historique."
+            revision = null
+        }
+        saving = false
+    }
+    DetailScaffold(file.name.removeSuffix(".json"), onBack, applyStatusInset = statusInset) { padding ->
+        Column(
+            Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(24.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Text(if (notebook) "Le contenu de ce carnet est illisible." else "Le contenu de ce fichier JSON est illisible.",
+                style = MaterialTheme.typography.titleMedium)
+            TextButton(onClick = reload, enabled = !saving) { Text("Recharger") }
+            if (file.canEdit) {
+                val candidate = revision
+                if (candidate == null) TextButton(onClick = { recover() }, enabled = !saving) { Text("Chercher une version précédente") }
+                else {
+                    Text("Version du ${candidate.createdAt.replace('T', ' ').take(16)}", style = MaterialTheme.typography.bodyMedium)
+                    TextButton(onClick = { recover(candidate) }, enabled = !saving) { Text("Restaurer cette version") }
+                }
+            }
+            message?.let { Text(it, color = Muted, style = MaterialTheme.typography.bodyMedium) }
         }
     }
 }

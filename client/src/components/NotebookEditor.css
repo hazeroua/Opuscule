@@ -1,21 +1,27 @@
 .notebook-shell { display: flex; flex: 1; min-height: 0; min-width: 0; flex-direction: column; background: var(--bg-elevated); }
-.notebook-toolbar { display: flex; align-items: center; flex: none; flex-wrap: nowrap; gap: 5px; min-height: 46px; padding: 4px 10px; white-space: nowrap; overflow-x: auto; background: var(--bg); border-bottom: 1px solid var(--border); }
+.notebook-toolbar { display: flex; align-items: center; flex: none; flex-wrap: nowrap; gap: 5px; min-height: 46px; padding: 4px 10px; white-space: nowrap; background: var(--bg); border-bottom: 1px solid var(--border); }
+.notebook-mode-tools { display: flex; align-items: center; gap: 4px; flex: 1; min-width: 0; overflow-x: auto; scrollbar-width: none; }
 .notebook-toolbar button, .notebook-toolbar select { flex: none; min-height: 34px; padding: 4px 8px; border: 1px solid transparent; border-radius: 6px; background: var(--bg); color: var(--text); font: inherit; font-size: 13px; }
 .notebook-toolbar button:not(:disabled), .notebook-toolbar select { cursor: pointer; }
 .notebook-toolbar button:hover:not(:disabled), .notebook-toolbar button[aria-pressed=true] { background: var(--accent-dim); color: var(--accent); }
 .notebook-toolbar button:disabled { opacity: .35; }
+.notebook-toolbar .notebook-tool { display: inline-flex; align-items: center; justify-content: center; width: 36px; padding: 0; background: transparent; }
+.notebook-modes { display: flex; flex: none; gap: 2px; padding: 2px; margin-right: 5px; border: 1px solid var(--border); border-radius: 9px; background: var(--bg-elevated); }
+.notebook-settings-panel { inset: auto; margin: 0; width: 238px; padding: 10px; border: 1px solid var(--border); border-radius: 10px; box-shadow: 0 8px 26px #0002; background: var(--bg); color: var(--text); white-space: normal; }
+.notebook-settings-panel:popover-open { display: grid; gap: 6px; }
+.notebook-settings-panel label { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-left: 4px; font-size: 13px; }
 .notebook-toolbar [type=color] { flex: none; width: 30px; height: 30px; border: none; background: transparent; padding: 2px; }
 .notebook-toolbar [type=range] { width: 72px; flex: none; accent-color: var(--accent); }
 .notebook-divider { flex: none; height: 23px; border-left: 1px solid var(--border); }
 .notebook-page-count { font-size: 12px; }
-.notebook-desk { flex: 1; min-height: 0; overflow: auto; padding: 20px; touch-action: none; }
+.notebook-desk { flex: 1; min-height: 0; overflow: auto; overflow-anchor: none; padding: 20px; touch-action: none; }
 .notebook-opacity { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; }
 .notebook-paper { position: relative; isolation: isolate; width: min(100%, 900px); margin: 0 auto 30px; background-color: var(--paper-color); color: #24232b; box-shadow: 0 2px 12px #0002; }
-.notebook-paper[data-wide=true] { margin-left: 0; margin-right: 0; }
 .notebook-paper[data-pattern=lined] { background-image: linear-gradient(#81809655 1px, transparent 1px); background-size: 100% var(--paper-y); }
 .notebook-paper[data-pattern=dots] { background-image: radial-gradient(#81809677 1px, transparent 1px); background-size: var(--paper-x) var(--paper-y); }
 .notebook-paper[data-pattern=grid] { background-image: linear-gradient(#81809655 1px, transparent 1px), linear-gradient(90deg, #81809655 1px, transparent 1px); background-size: var(--paper-x) var(--paper-y); }
-.notebook-rich { position: relative; padding: calc(60 * var(--page-unit)) calc(65 * var(--page-unit)) 0; min-height: 120px; outline: none; line-height: 1.5; font: calc(21 * var(--page-unit))/1.5 Arial, sans-serif; overflow-wrap: anywhere; }
+.notebook-rich { position: relative; z-index: 1; padding: calc(60 * var(--page-unit)) calc(65 * var(--page-unit)) 0; min-height: 120px; outline: none; line-height: 1.5; font: calc(21 * var(--page-unit))/1.5 Arial, sans-serif; overflow-wrap: anywhere; }
+.notebook-paper:has(.notebook-photos.placing) .notebook-rich { pointer-events: none; }
 .notebook-rich[contenteditable=true] { cursor: text; }
 .notebook-rich p { margin: 0; }
 .notebook-photos, .notebook-ink { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
@@ -24,14 +30,21 @@
 .notebook-photos figcaption { padding: 4px; background: var(--paper-color); }
 .notebook-photos.placing figure { pointer-events: auto; touch-action: none; cursor: grab; }
 .notebook-photos .selected { outline: 2px solid #7652d2; }
+.notebook-photo-grip { position: absolute; right: 0; bottom: 0; translate: 50% 50%; display: grid; place-items: center; width: 24px; height: 24px; border: 1px solid #7652d2; border-radius: 6px; background: white; color: #5b39a9; cursor: nwse-resize; }
+.notebook-ink { z-index: 3; }
 .notebook-ink.drawing { pointer-events: auto; touch-action: none; cursor: crosshair; }
 .notebook-ink.placing-text { pointer-events: auto; cursor: text; }
-.notebook-text-zone { position: absolute; min-height: calc(44 * var(--page-unit)); color: #24232b; font: calc(21 * var(--page-unit))/1.5 Arial, sans-serif; overflow-wrap: anywhere; pointer-events: none; }
+.notebook-text-zone { position: absolute; z-index: 1; min-height: calc(44 * var(--page-unit)); color: #24232b; font: calc(21 * var(--page-unit))/1.5 Arial, sans-serif; overflow-wrap: anywhere; pointer-events: none; }
 .notebook-text-zone [contenteditable=true] { min-height: calc(44 * var(--page-unit)); outline: none; cursor: text; pointer-events: auto; }
 .notebook-text-zone [contenteditable=true]:empty::before { content: 'Zone de texte'; color: #6b677a; }
 .notebook-text-zone p { margin: 0; }
 .notebook-text-zone.selected { outline: 1px solid #7652d2; }
 .notebook-zone-actions { position: absolute; right: 0; bottom: 100%; display: flex; pointer-events: auto; }
 .notebook-zone-actions button { background: white; border: 1px solid #d3c9e8; color: #51416f; touch-action: none; border-radius: 4px; padding: 2px 6px; cursor: pointer; }
-.notebook-error { padding: 24px; }
-@media (max-width: 767px) { .notebook-desk { padding: 8px; } }
+.notebook-recovery { max-width: 600px; padding: 30px; margin: auto; }
+.notebook-recovery-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+@media (max-width: 767px) {
+  .notebook-desk { padding: 8px; }
+  .notebook-toolbar { padding-inline: 5px; gap: 2px; }
+  .notebook-toolbar .notebook-tool { width: 31px; }
+}

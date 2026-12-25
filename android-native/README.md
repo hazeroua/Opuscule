@@ -71,17 +71,20 @@ Sur tablette, l’arbre de fichiers reste à gauche et les fichiers ouverts sont
 accessibles en haut. Maintiens un dossier pour créer l’un des huit types
 proposés à cet endroit. Retour revient à l’arbre et garde l’onglet ouvert.
 Le bouton sur le bord de l’arbre ouvre ou ferme la barre latérale.
-`Clavier` met le texte en forme, `Photo` importe, déplace, redimensionne et
-pivote une image et `Stylet`
-écrit par-dessus les deux, sur la même feuille. Les stylets passifs et le doigt
-fonctionnent également dans ce mode. `Stylet seul` réserve l’encre aux stylets
-reconnus par Android. Deux doigts déplacent ou zooment la feuille pendant le
-dessin. Le menu du stylet propose aussi l’opacité et trois formes.
-En mode `Clavier`, `+ Zone` insère du texte à l’endroit touché. La feuille
-continue s’étend aux bords ou avec `+ Largeur` et `+ Hauteur`. Les motifs à points et
-quadrillés disposent d’un réglage d’espacement par axe.
-Les carnets enregistrent automatiquement. Les notes Markdown disposent aussi
-d’un enregistrement automatique et des modes `Éditer`, `Split` et `Aperçu`.
+`Clavier` met le texte en forme et l’icône `Ajouter une zone de texte`
+place du texte sur la feuille. En mode `Photo`, sélectionne une image pour la
+déplacer, tirer sa poignée, la faire pivoter et choisir son plan par rapport au texte.
+L’encre reste au premier plan. `Lecture` garde la feuille, le zoom et les pages à l’écran.
+
+En mode `Stylet`, le stylet actif écrit et un doigt déplace la feuille. Deux doigts
+permettent aussi de la déplacer ou de zoomer au milieu du geste. Active
+`Dessiner au doigt` pour écrire avec un doigt ou un stylet passif. Les outils du
+stylet comprennent l’opacité et trois formes.
+
+La feuille continue s’étend aux bords. `Réglages du papier` regroupe ses dimensions,
+les motifs et les espacements. Les carnets et les notes Markdown enregistrent
+automatiquement. Le zoom Markdown est commun à `Éditer`, `Split` et `Aperçu`.
+Un carnet illisible peut être rechargé ou restauré depuis l’historique après confirmation.
 Retour ou changer de fichier enregistre les modifications en attente.
 Dans `Réglages > Apparence`, tu peux modifier le zoom de l’application, la
 taille du texte et la police.

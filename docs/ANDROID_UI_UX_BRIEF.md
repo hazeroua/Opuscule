@@ -145,6 +145,19 @@ Avant de coder ou refaire un écran Android :
 Une interface techniquement fonctionnelle mais dont le workflow n’a pas été
 validé ne doit pas être considérée comme terminée.
 
+### Parcours du carnet sur tablette
+
+L’arbre de fichiers donne le contexte de navigation à gauche, avec un champ de
+recherche compact et le fichier actif teinté. La commande de repli reste sur le
+bord. La feuille occupe le reste de la fenêtre.
+
+La barre du carnet commence par quatre modes visibles avec une icône et un
+libellé accessible : Stylet, Clavier, Photo et Lecture. Les outils du mode actif
+défilent au centre. Les commandes de page et de zoom restent à droite. En
+lecture, la feuille reste au même endroit et les outils d’édition disparaissent.
+La photo sélectionnée montre sa poignée de taille et donne accès à ses commandes
+de rotation et de plan. Le stylet écrit sur la feuille et le doigt la déplace.
+
 ## 8. Objectifs de rétention
 
 Opuscule doit donner une raison claire de revenir :

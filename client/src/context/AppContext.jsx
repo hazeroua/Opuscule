@@ -270,7 +270,8 @@ export function AppProvider({ children }) {
       } })
       return file
     } catch (err) {
-      if (requestId === openRequestRef.current) {
+      if (requestId !== openRequestRef.current) return null
+      if ([401, 403, 404, 423].includes(err.status)) {
         dispatch({ type: 'CLEAR_OPEN_FILE' })
         await loadTree()
       }

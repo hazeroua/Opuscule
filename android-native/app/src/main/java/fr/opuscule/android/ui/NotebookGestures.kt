@@ -8,14 +8,24 @@ import androidx.compose.ui.input.pointer.PointerType
 import androidx.compose.ui.input.pointer.pointerInput
 
 /** The editor and photo layers still receive ordinary taps and drags. */
-internal fun Modifier.notebookPinch(enabled: Boolean, transform: (NotebookTransform) -> Unit): Modifier =
-    if (!enabled) this else pointerInput(Unit) {
+internal fun Modifier.notebookPinch(enabled: Boolean, singleFinger: Boolean = false, transform: (NotebookTransform) -> Unit): Modifier =
+    if (!enabled) this else pointerInput(singleFinger) {
         awaitEachGesture {
-            awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+            val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+            var panStarted = false
             do {
                 val event = awaitPointerEvent(PointerEventPass.Initial)
                 val fingers = event.changes.filter { it.type == PointerType.Touch && it.pressed }
+                if (fingers.size == 1 && singleFinger) {
+                    val touch = fingers.single()
+                    if (panStarted || (touch.position - down.position).getDistance() > viewConfiguration.touchSlop) {
+                        panStarted = true
+                        transform(NotebookTransform(touch.previousPosition - touch.position, 1f, touch.previousPosition))
+                        touch.consume()
+                    }
+                }
                 if (fingers.size < 2) continue
+                panStarted = true
                 val (first, second) = fingers
                 if (first.previousPressed && second.previousPressed) {
                     val previousCenter = (first.previousPosition + second.previousPosition) / 2f

@@ -565,19 +565,22 @@ private fun NativeMarkdownText(markdown: String, modifier: Modifier, onWikiLink:
         else -> "sans-serif"
     }
     val ink = Ink
-    val accent = Opuscule
-    val accentSoft = OpusculeSoft
+    val dark = LocalIsDarkTheme.current
+    val accent = if (dark) Color(0xFFC4B1FC) else Color(0xFF6041AC)
+    val link = if (dark) Color(0xFF9BC7FF) else Color(0xFF255AA8)
+    val quote = if (dark) Color(0xFFF0C385) else Color(0xFF8C500B)
+    val accentSoft = accent.copy(alpha = .24f)
     val surface = Surface
     val divider = Divider
     var selectedWord by remember { mutableStateOf<String?>(null) }
-    val markwon = remember(context, ink, accent, surface, divider, font) {
+    val markwon = remember(context, ink, accent, link, quote, surface, divider, font) {
         Markwon.builder(context)
             .usePlugin(object : AbstractMarkwonPlugin() {
                 override fun configureTheme(builder: MarkwonTheme.Builder) {
                     builder
-                        .linkColor(accent.toArgbCompat())
+                        .linkColor(link.toArgbCompat())
                         .isLinkUnderlined(false)
-                        .blockQuoteColor(accent.toArgbCompat())
+                        .blockQuoteColor(quote.toArgbCompat())
                         .listItemColor(accent.toArgbCompat())
                         .codeTextColor(accent.toArgbCompat())
                         .codeBlockTextColor(ink.toArgbCompat())
@@ -597,7 +600,7 @@ private fun NativeMarkdownText(markdown: String, modifier: Modifier, onWikiLink:
         factory = {
             TextView(it).apply {
                 setTextColor(ink.toArgbCompat())
-                setLinkTextColor(accent.toArgbCompat())
+                setLinkTextColor(link.toArgbCompat())
                 setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, readingPixels)
                 setLineSpacing(2f, 1.5f)
                 justificationMode = android.text.Layout.JUSTIFICATION_MODE_INTER_WORD
@@ -637,14 +640,19 @@ private fun NativeMarkdownText(markdown: String, modifier: Modifier, onWikiLink:
         },
         update = {
             it.setTextColor(ink.toArgbCompat())
-            it.setLinkTextColor(accent.toArgbCompat())
+            it.setLinkTextColor(link.toArgbCompat())
             it.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, readingPixels)
             it.typeface = Typeface.create(font, Typeface.NORMAL)
             it.highlightColor = accentSoft.toArgbCompat()
             it.movementMethod = if (onWikiLink == null) LinkMovementMethod.getInstance() else WikiLinkMovementMethod(onWikiLink)
             val rendered = SpannableStringBuilder(markwon.toMarkdown(expandWikiLinks(markdown)))
             rendered.getSpans(0, rendered.length, HeadingSpan::class.java).forEach { heading ->
-                val color = if (heading.level <= 2) accent else ink
+                val color = when (heading.level) {
+                    1 -> accent
+                    2 -> link
+                    3 -> quote
+                    else -> ink
+                }
                 rendered.setSpan(
                     ForegroundColorSpan(color.toArgbCompat()),
                     rendered.getSpanStart(heading),

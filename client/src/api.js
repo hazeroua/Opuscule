@@ -17,7 +17,11 @@ async function req(method, path, body, isFormData = false) {
     e.details = err
     throw e
   }
-  return res.json()
+  return res.json().catch(() => {
+    const error = new Error('La réponse du serveur est illisible ou incomplète. Réessayez.')
+    error.code = 'INVALID_RESPONSE'
+    throw error
+  })
 }
 
 // Auth
@@ -29,7 +33,17 @@ export const authChangePassword = (currentPassword, newPassword) => req('PATCH',
 
 // Files
 export const getFileTree = () => req('GET', '/files')
-export const getFile = id => req('GET', `/files/${id}`)
+export const getFile = async id => {
+  const path = `/files/${encodeURIComponent(id)}`
+  try { return await req('GET', path) } catch (error) {
+    if (!(error instanceof TypeError || error.code === 'INVALID_RESPONSE' || [502, 503, 504].includes(error.status))) throw error
+    try { return await req('GET', path) } catch (retry) {
+      if (retry instanceof TypeError) throw new Error('Impossible de charger le fichier. Vérifiez la connexion puis réessayez.')
+      throw retry
+    }
+  }
+}
+export const getNotebookRecovery = id => req('GET', `/files/${encodeURIComponent(id)}/notebook-recovery`)
 export const getFileNames = () => req('GET', '/files/names')
 export const searchFiles = q => req('GET', `/files/search?q=${encodeURIComponent(q)}`)
 export const createFile = data => req('POST', '/files', data)

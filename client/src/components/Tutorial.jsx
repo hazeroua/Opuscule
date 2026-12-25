@@ -92,7 +92,12 @@ const SECTIONS = [
       {
         icon: 'edit',
         title: 'Texte et stylet',
-        text: 'Clavier permet de poser une zone de texte à l’endroit choisi. Stylet permet de régler l’opacité et de tracer à main levée ou de dessiner un trait droit, un cercle ou un rectangle. Deux doigts déplacent la feuille, et les pincer ou les écarter règle le zoom.',
+        text: 'Clavier permet de poser une zone de texte à l’endroit choisi. Stylet trace à main levée ou dessine un trait droit, un cercle ou un rectangle, avec une opacité réglable. Glisse au doigt pour te déplacer et pince à deux doigts pour zoomer autour du geste. Active Dessiner au doigt pour utiliser un stylet passif.',
+      },
+      {
+        icon: 'image',
+        title: 'Photos et lecture',
+        text: 'En mode Photo, sélectionne l’image pour la déplacer, tirer sa poignée de taille, la faire pivoter ou la placer sous ou sur le texte. L’encre reste visible au premier plan. L’icône Lecture masque les outils d’écriture et garde le zoom et la navigation.',
       },
       {
         icon: 'file',
@@ -103,6 +108,11 @@ const SECTIONS = [
         icon: 'download',
         title: 'Installer l’APK',
         text: 'Depuis Fonctions > Outils > Télécharger l’APK Android, télécharge puis installe l’application native sur ta tablette. Le même lien est visible sur la page d’accueil.',
+      },
+      {
+        icon: 'undo',
+        title: 'Rouvrir un carnet illisible',
+        text: 'Recharge le carnet. Si son contenu reste illisible, utilise Chercher une version précédente, puis Restaurer cette version si une copie lisible est proposée.',
       },
     ],
   },

@@ -23,6 +23,7 @@ const {
 } = require('../vaultCrypto')
 const { assertUserStorageQuota, securityLog, unlockLimiter } = require('../securityControls')
 const { applyGeneratedQuizzesManifest, ensureOpusculeManifestFiles } = require('../opusculeManifests')
+const { readableNotebook } = require('../notebookRecovery')
 
 // Ancien sel statique — conservé UNIQUEMENT pour déchiffrer les dossiers
 // verrouillés avant la migration vers le format GCM (sel aléatoire).
@@ -382,6 +383,35 @@ router.put('/:id', (req, res) => {
 
 router.post('/:id/history/undo', (req, res) => applyHistoryStep(req, res, 'undo'))
 router.post('/:id/history/redo', (req, res) => applyHistoryStep(req, res, 'redo'))
+
+// Propose a readable backup of a damaged notebook. Restoring it uses the usual
+// versioned PUT after the person confirms, so a newer edit cannot be overwritten.
+router.get('/:id/notebook-recovery', (req, res) => {
+  res.set('Cache-Control', 'no-store')
+  const db = getDb()
+  const checked = requireFileAccess(db, req.params.id, req.user.id, 'edit')
+  if (checked.error) return res.status(checked.status).json({ error: checked.error })
+  const { file } = checked.access
+  if (file.type !== 'file' || !/\.json$/i.test(file.name)) return res.json({ revision: null })
+  try {
+    const current = materializeFile(db, file, req.user.session_id)
+    if (readableNotebook(current.content)) return res.status(409).json({ error: 'Le carnet actuel est lisible. Rechargez-le avant de réessayer.' })
+    const rows = db.prepare(`
+      SELECT * FROM file_revisions
+      WHERE file_id = ? AND user_id = ? AND revision_no < ?
+      ORDER BY revision_no DESC LIMIT ?
+    `).iterate(file.id, file.user_id, Number(file.history_revision || 0), MAX_FILE_REVISIONS)
+    for (const row of rows) {
+      const { content } = materializeRevision(row, req.user.session_id, file.encrypted_folder_id)
+      if (readableNotebook(content)) return res.json({
+        revision: { content, created_at: row.created_at, base_version: Number(file.content_version || 0) },
+      })
+    }
+    return res.json({ revision: null })
+  } catch (error) {
+    return res.status(error.status || 500).json({ error: error.status ? error.message : 'Impossible de lire l’historique de ce carnet.' })
+  }
+})
 
 // POST /api/files/batch-trash — déplace plusieurs éléments à la corbeille.
 // Les descendants explicitement sélectionnés sont couverts par leur parent.

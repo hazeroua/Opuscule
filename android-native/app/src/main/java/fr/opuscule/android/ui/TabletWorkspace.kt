@@ -8,7 +8,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.*
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Menu
+import androidx.compose.material.icons.automirrored.rounded.ViewSidebar
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
@@ -101,31 +101,33 @@ internal fun TabletWorkspace(state: AppState) {
             Row(Modifier.fillMaxSize()) {
                 if (sidebar) {
                     Column(Modifier.width(sidebarWidth).fillMaxHeight().background(Surface)) {
-                        if (functions) {
-                            Column(Modifier.fillMaxWidth().padding(10.dp)) {
-                                WorkspaceView.entries.filter { it != WorkspaceView.FILE }.chunked(2).forEach { group ->
-                                    Row {
-                                        group.forEach { item ->
-                                            TextButton(onClick = { show(item) }, modifier = Modifier.weight(1f)) {
-                                                Text(item.title, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        sidebarState.SaveableStateProvider("file-tree") {
+                            FilesScreen(
+                                state, { open(it) }, workspace = true, selectedFile = selected.takeIf { view == WorkspaceView.FILE },
+                                openFunctions = { functions = !functions },
+                                functionsContent = if (functions) ({
+                                    Column(Modifier.fillMaxWidth().padding(horizontal = 10.dp)) {
+                                        WorkspaceView.entries.filter { it != WorkspaceView.FILE }.chunked(2).forEach { group ->
+                                            Row {
+                                                group.forEach { item ->
+                                                    TextButton(onClick = { show(item) }, modifier = Modifier.weight(1f)) {
+                                                        Text(item.title, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                                    }
+                                                }
                                             }
                                         }
+                                        TextButton(onClick = { navigation.leave { capture = true } }) { Text("Capturer") }
                                     }
-                                }
-                                TextButton(onClick = { navigation.leave { capture = true } }) { Text("Capturer") }
-                            }
-                            HorizontalDivider(color = Divider)
-                        }
-                        sidebarState.SaveableStateProvider("file-tree") {
-                            FilesScreen(state, { open(it) }, workspace = true, selectedFile = selected.takeIf { view == WorkspaceView.FILE }) {
-                                functions = !functions
-                            }
+                                    Spacer(Modifier.height(6.dp))
+                                }) else null,
+                            )
                         }
                     }
                 }
-                Column(Modifier.width(34.dp).fillMaxHeight().background(Surface), horizontalAlignment = Alignment.CenterHorizontally) {
+                Column(Modifier.width(35.dp).fillMaxHeight().background(Surface), horizontalAlignment = Alignment.CenterHorizontally) {
                     IconButton(onClick = { sidebar = !sidebar }, modifier = Modifier.height(43.dp).fillMaxWidth()) {
-                        Icon(Icons.Rounded.Menu, if (sidebar) "Fermer la barre latérale" else "Ouvrir la barre latérale", modifier = Modifier.size(19.dp))
+                        Icon(Icons.AutoMirrored.Rounded.ViewSidebar, if (sidebar) "Fermer la barre latérale" else "Ouvrir la barre latérale",
+                            tint = Muted, modifier = Modifier.size(18.dp))
                     }
                 }
                 VerticalDivider(color = Divider)

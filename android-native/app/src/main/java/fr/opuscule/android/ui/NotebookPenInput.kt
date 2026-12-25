@@ -33,6 +33,7 @@ internal class NotebookPenInput {
     private var stroke: NotebookPenStroke? = null
     private val points = mutableListOf<InkPoint>()
     private var scrolling = false
+    private var lastTouch: Offset? = null
     private data class Fingers(val center: Offset, val localCenter: Offset, val span: Float)
     private var lastFingers: Fingers? = null
 
@@ -123,11 +124,12 @@ internal class NotebookPenInput {
             MotionEvent.ACTION_DOWN -> {
                 reset()
                 val type = event.getToolType(index)
-                // Passive pens are reported as fingers. The default drawing mode
-                // accepts them, with a pen-only setting for active hardware.
                 if (type == MotionEvent.TOOL_TYPE_MOUSE && event.isButtonPressed(MotionEvent.BUTTON_SECONDARY)) return false
                 if (canDraw && (!penOnly || isPen(type) || type == MotionEvent.TOOL_TYPE_MOUSE)) start(index)
-                else capture(true)
+                else {
+                    if (!isPen(type)) lastTouch = Offset(event.rawX, event.rawY)
+                    capture(true)
+                }
             }
             MotionEvent.ACTION_POINTER_DOWN -> {
                 val pair = fingerPair(fingers())
@@ -149,12 +151,22 @@ internal class NotebookPenInput {
                     val previous = lastFingers
                     if (next != null && previous != null) {
                         val zoom = if (previous.span > 12f && next.span > 12f) next.span / previous.span else 1f
-                        transform(NotebookTransform(previous.center - next.center, zoom, previous.localCenter))
+                        val pan = previous.center - next.center
+                        transform(NotebookTransform(pan, zoom, next.localCenter + pan))
                     }
                     lastFingers = next
                     return true
                 }
-                if (stroke == null) return true
+                if (stroke == null) {
+                    val next = Offset(event.rawX, event.rawY)
+                    val previous = lastTouch
+                    if (previous != null) {
+                        val pan = previous - next
+                        transform(NotebookTransform(pan, 1f, Offset(event.x, event.y) + pan))
+                    }
+                    lastTouch = next
+                    return true
+                }
                 val activeIndex = event.findPointerIndex(activeId)
                 if (activeIndex >= 0) {
                     addSamples(activeIndex)
@@ -185,6 +197,7 @@ internal class NotebookPenInput {
         clearStroke()
         scrolling = false
         lastFingers = null
+        lastTouch = null
     }
 
     private fun clearStroke() {

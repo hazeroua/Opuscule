@@ -7,7 +7,7 @@ import QuestionnaireEditor from './QuestionnaireEditor'
 import DefinitionsEditor from './DefinitionsEditor'
 import SpreadsheetEditor from './SpreadsheetEditor'
 import ActorNetworkEditor from './ActorNetworkEditor'
-import NotebookEditor from './NotebookEditor'
+import NotebookEditor, { NotebookRecovery } from './NotebookEditor'
 import FileHistoryControls, { useFileHistoryActions } from './FileHistoryControls'
 import Icon from './Icons'
 import { isGraphFile } from '../utils/graphFile'
@@ -22,6 +22,14 @@ import * as api from '../api'
 import CloudCollaborationBar from './CloudCollaborationBar'
 
 const AUTOSAVE_DELAY = 800
+const markdownZoomOptions = [70, 85, 100, 115, 130, 150, 175, 200]
+
+function MarkdownZoom({ zoom, onChange }) {
+  return <select className="markdown-zoom" aria-label="Zoom Markdown" title="Zoom Markdown" value={zoom}
+    onChange={event => onChange(Number(event.target.value))}>
+    {markdownZoomOptions.map(value => <option value={value} key={value}>{value} %</option>)}
+  </select>
+}
 
 function initialMode() {
   return typeof window !== 'undefined' && window.matchMedia('(max-width: 768px)').matches ? 'edit' : 'preview'
@@ -29,8 +37,13 @@ function initialMode() {
 
 export default function Editor() {
   const { currentFile } = useApp()
+  const [rawFile, setRawFile] = useState(null)
+  const malformedJson = currentFile?.content?.trim() && /\.json$/i.test(currentFile.name) && (() => {
+    try { JSON.parse(currentFile.content.trim()); return false } catch { return true }
+  })()
   let editor
   if (isNotebookFile(currentFile)) editor = <NotebookEditor readOnly={currentFile?.access?.can_edit === false} />
+  else if (malformedJson && rawFile !== currentFile.id) editor = <NotebookRecovery key={currentFile.id} file={currentFile} recognized={false} onOpenSource={() => setRawFile(currentFile.id)} />
   else if (isSpreadsheetFile(currentFile)) editor = <SpreadsheetEditor readOnly={currentFile?.access?.can_edit === false} />
   else if (currentFile?.access?.can_edit === false) editor = <SharedFileViewer file={currentFile} />
   else if (isActorNetworkFile(currentFile)) editor = <ActorNetworkEditor />
@@ -43,6 +56,7 @@ export default function Editor() {
 
 function SharedFileViewer({ file }) {
   const bodyRef = useRef(null)
+  const [zoom, setZoom] = useState(100)
   useFileScrollRestoration(file?.id, 'shared-viewer', bodyRef)
   const isJson = /\.json$/i.test(file.name || '')
   let formatted = file.content || ''
@@ -50,10 +64,11 @@ function SharedFileViewer({ file }) {
     try { formatted = JSON.stringify(JSON.parse(formatted), null, 2) } catch (_) {}
   }
   return (
-    <div className="shared-file-viewer">
+    <div className="shared-file-viewer" style={{ '--markdown-zoom': zoom / 100 }}>
       <div className="editor-titlebar">
         <h2 className="editor-filename">{file.name.replace(/\.(md|json|xlsx)$/i, '')}</h2>
         <span className="shared-readonly-badge"><Icon name="eye" size={14} /> Lecture seule</span>
+        {!isJson && <MarkdownZoom zoom={zoom} onChange={setZoom} />}
       </div>
       <div className="shared-file-viewer-body" ref={bodyRef}>
         {isJson ? <pre>{formatted}</pre> : <Preview content={file.content || ''} />}
@@ -69,6 +84,7 @@ function MarkdownEditor() {
   const [content, setContent] = useState(currentFile?.content || '')
   const [isDirty, setIsDirty] = useState(false)
   const [mode, setMode] = useState(initialMode)
+  const [zoom, setZoom] = useState(100)
   const [wordCount, setWordCount] = useState(0)
   const [saving, setSaving] = useState(false)
   const [wikiQuery, setWikiQuery] = useState(null)
@@ -320,7 +336,7 @@ function MarkdownEditor() {
   if (!currentFile) return null
 
   return (
-    <div className="editor-container">
+    <div className="editor-container" style={{ '--markdown-zoom': zoom / 100 }}>
       <div className="editor-titlebar">
         <h2 className="editor-filename">{currentFile.name.replace(/\.md$/i, '')}</h2>
         <div className="editor-meta">
@@ -336,6 +352,7 @@ function MarkdownEditor() {
             <button className={mode === 'split' ? 'active' : ''} onClick={() => setMode('split')}>Split</button>
             <button className={mode === 'preview' ? 'active' : ''} onClick={() => setMode('preview')}>Aperçu</button>
           </div>
+          <MarkdownZoom zoom={zoom} onChange={setZoom} />
         </div>
       </div>
 
