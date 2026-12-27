@@ -14,6 +14,8 @@ import org.commonmark.parser.Parser
 private const val TableWidth = 66
 private const val LinkOpen = "<span style=\"color:#2860b1\"><u>"
 private const val LinkClose = "</u></span>"
+/** Colours of the Markdown preview on paper, by title level. Same values in notebookMarkdown.js. */
+private val titleColors = listOf("#6041ac", "#255aa8", "#8c500b", "#5c5c5c")
 
 internal sealed interface MarkdownItem
 internal data class MarkdownLine(val html: String, val paragraph: NotebookParagraph) : MarkdownItem
@@ -30,7 +32,9 @@ private val taskBox = Regex("""^\[([ xX])\] """)
 internal fun looksLikeMarkdown(text: String) = blockMarkdown.containsMatchIn(text) || inlineMarkdown.containsMatchIn(text)
 
 private fun escapeHtml(text: String) = text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
-private fun mono(text: String) = "<span style=\"font-family:monospace\">${escapeHtml(text)}</span>"
+private fun tint(parts: List<Any>, color: String, open: String = "", close: String = ""): List<Any> =
+    parts.map { if (it is String && it.isNotBlank()) "<span style=\"color:$color\">$open${it.trim()}$close</span>" else it }
+private fun mono(text: String, color: String? = null) = "<span style=\"font-family:monospace${if (color == null) "" else ";color:$color"}\">${escapeHtml(text)}</span>"
 private fun codeLine(text: String) = if (text.isEmpty()) "" else mono(text.replace("\t", "    ").replace(' ', '\u00a0'))
 private fun wikiLinks(text: String): String = buildString {
     var at = 0
@@ -55,8 +59,8 @@ private fun Node.plainText(): String = when (this) {
     else -> children().joinToString("") { it.plainText() }
 }
 
-/** One entry per paragraph; an image stands on its own. */
-internal fun markdownItems(markdown: String): List<MarkdownItem> {
+/** One entry per paragraph; an image stands on its own. [colors] keeps those of the preview. */
+internal fun markdownItems(markdown: String, colors: Boolean = false): List<MarkdownItem> {
     val output = mutableListOf<MarkdownItem>()
 
     fun inline(nodes: List<Node>): MutableList<Any> {
@@ -71,7 +75,7 @@ internal fun markdownItems(markdown: String): List<MarkdownItem> {
                 is StrongEmphasis -> wrap(node, "<b>", "</b>")
                 is Emphasis -> wrap(node, "<i>", "</i>")
                 is Strikethrough -> wrap(node, "<s>", "</s>")
-                is Code -> add(mono(node.literal))
+                is Code -> add(mono(node.literal, if (colors) titleColors[0] else null))
                 is SoftLineBreak, is HardLineBreak -> parts.add("")
                 is Image -> { parts.add(MarkdownImage(node.destination, node.plainText())); parts.add("") }
                 is HtmlInline -> if (lineBreakTag.containsMatchIn(node.literal)) parts.add("")
@@ -119,7 +123,9 @@ internal fun markdownItems(markdown: String): List<MarkdownItem> {
             if (top && previous != null && previous !is Heading) output.add(MarkdownLine("", NotebookParagraph()))
             previous = node
             when (node) {
-                is Heading -> push(inline(node.children()), context.copy(heading = minOf(3, node.level)))
+                is Heading -> push(
+                    inline(node.children()).let { if (colors) tint(it, titleColors[minOf(4, node.level) - 1]) else it }, context.copy(heading = minOf(3, node.level)),
+                )
                 is FencedCodeBlock -> node.literal.removeSuffix("\n").split('\n').forEach { output.add(MarkdownLine(codeLine(it), context)) }
                 is IndentedCodeBlock -> node.literal.trimEnd('\n').split('\n').forEach { output.add(MarkdownLine(codeLine(it), context)) }
                 is ThematicBreak -> output.add(MarkdownLine("———", context.copy(align = 1)))
@@ -146,7 +152,7 @@ internal fun markdownItems(markdown: String): List<MarkdownItem> {
                     }
                     blocks(if (first == null) children else children.drop(1), inner)
                 }
-                else -> push(inline(node.children()), context)
+                else -> push(inline(node.children()).let { if (colors && context.quote) tint(it, titleColors[3], "<i>", "</i>") else it }, context)
             }
         }
     }

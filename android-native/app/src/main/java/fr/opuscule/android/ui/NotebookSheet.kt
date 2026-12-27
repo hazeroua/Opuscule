@@ -83,11 +83,15 @@ internal class NotebookSheetActions(
     val height: (Float) -> Unit,
     val grab: (Boolean) -> Unit,
     val place: (Rect) -> Unit,
-    val updateZone: (String, (JSONObject) -> Unit) -> Unit,
+    /** Zone, history step (see [NotebookTextEditor.step]), change. */
+    val updateZone: (String, String, (JSONObject) -> Unit) -> Unit,
     val removeZone: (String) -> Unit,
     val selectPhoto: (String) -> Unit,
     val movePhoto: (String, Offset) -> Unit,
     val resizePhoto: (String, Float) -> Unit,
+    val history: (String) -> Unit,
+    /** Grows each time the page goes back or forward in its history. */
+    val revision: Int,
 )
 
 @Composable
@@ -251,7 +255,7 @@ private fun NotebookTextZone(
         val next = preview ?: return
         preview = null
         if (next == latest) return
-        current.updateZone(id) {
+        current.updateZone(id, "") {
             it.put("x", next.left.toDouble()).put("y", next.top.toDouble()).put("width", next.width.toDouble())
             if (next.height != latest.height) it.put("height", next.height.toDouble())
         }
@@ -262,7 +266,9 @@ private fun NotebookTextZone(
             factory = { context ->
                 NotebookTextEditor(context).apply {
                     load(zone.optString("html"))
-                    onHtml = { html -> current.updateZone(id) { it.put("html", html) } }
+                    revision = actions.revision
+                    onHistory = { current.history(it) }
+                    onHtml = { html -> current.updateZone(id, step) { it.put("html", html) } }
                     onState = { if (hasFocus()) current.textState(it) }
                     setOnFocusChangeListener { _, focused ->
                         if (focused) {
@@ -273,6 +279,10 @@ private fun NotebookTextZone(
                 }
             },
             update = { editor ->
+                if (editor.revision != actions.revision) {
+                    editor.revision = actions.revision
+                    zone.optString("html").let { if (it != editor.html()) editor.restore(it) }
+                }
                 val size = NotebookTextSize * ratio * editor.resources.displayMetrics.density
                 if (editor.textSize != size) editor.setTextSize(TypedValue.COMPLEX_UNIT_PX, size)
                 val height = (frame.height * ratio * editor.resources.displayMetrics.density).roundToInt()

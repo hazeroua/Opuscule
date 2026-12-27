@@ -2,9 +2,11 @@ package fr.opuscule.android.ui
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -16,10 +18,12 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import fr.opuscule.android.AppState
 import fr.opuscule.android.data.FileDetail
@@ -62,15 +66,38 @@ internal fun MarkdownFileEditor(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var converting by remember { mutableStateOf(false) }
-    fun toNotebook() = autosave.save {
+    var choosing by remember { mutableStateOf(false) }
+    fun toNotebook(continuous: Boolean) = autosave.save {
         converting = true
         scope.launch {
-            runCatching { createNotebookFromNote(context, state, file, draft) }
+            runCatching { createNotebookFromNote(context, state, file, draft, continuous) }
                 .onSuccess { state.filesRevision++; state.notify("Carnet créé. La note est conservée."); openFile(it) }
                 .onFailure(state::handle)
             converting = false
         }
     }
+    if (choosing) AlertDialog(
+        onDismissRequest = { choosing = false },
+        title = { Text("Transformer en carnet") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Les titres, le code et les citations gardent les couleurs de l’aperçu. La note ne change pas.", style = MaterialTheme.typography.bodySmall, color = Muted)
+                listOf(
+                    Triple("Feuille continue", "Tout sur une seule longue feuille, sans coupure", true),
+                    Triple("Plusieurs pages", "Des feuilles à tourner, comme un cahier", false),
+                ).forEach { (label, detail, continuous) ->
+                    Column(
+                        Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(SurfacePressed)
+                            .clickable(role = Role.Button) { choosing = false; toNotebook(continuous) }.padding(12.dp),
+                    ) {
+                        Text(label, style = MaterialTheme.typography.titleSmall, color = Ink)
+                        Text(detail, style = MaterialTheme.typography.bodySmall, color = Muted)
+                    }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = { choosing = false }) { Text("Annuler") } },
+    )
     LaunchedEffect(draft, mode) {
         if (mode == MarkdownMode.SPLIT) delay(200)
         preview = draft
@@ -82,7 +109,7 @@ internal fun MarkdownFileEditor(
         applyStatusInset = navigation == null,
         action = {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = ::toNotebook, enabled = !converting, modifier = Modifier.size(36.dp)) {
+                IconButton(onClick = { choosing = true }, enabled = !converting, modifier = Modifier.size(36.dp)) {
                     Icon(Icons.AutoMirrored.Rounded.MenuBook, "Transformer en carnet", modifier = Modifier.size(20.dp))
                 }
                 IconButton(onClick = { zoomBy(1f / 1.15f) }, enabled = zoom > .65f, modifier = Modifier.size(36.dp)) {

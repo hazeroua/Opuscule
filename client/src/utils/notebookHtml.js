@@ -50,9 +50,9 @@ async function measureImage(item) {
   } catch { return null }
 }
 
-/** A whole Markdown note as a notebook, cut into pages. */
-export async function notebookFromMarkdown(title, markdown) {
-  const items = await Promise.all(markdownParagraphs(markdown).map(async item => {
+/** A whole Markdown note as a notebook: cut into pages, or on a single sheet as long as needed. */
+export async function notebookFromMarkdown(title, markdown, continuous = false) {
+  const items = await Promise.all(markdownParagraphs(markdown, true).map(async item => {
     if (!('src' in item)) return item
     const name = (item.alt || 'image').replace(/[&<>]/g, '')
     return await measureImage(item) || { html: `<i>[${name}]</i>`, list: null, number: 0, indent: 0, heading: 0 }
@@ -78,7 +78,7 @@ export async function notebookFromMarkdown(title, markdown) {
       flush()
       const width = Math.round(Math.min(WIDTH, item.naturalWidth, (BOTTOM - TOP) * item.ratio))
       const height = width / item.ratio
-      if (y + height > BOTTOM && y > TOP) breakPage()
+      if (!continuous && y + height > BOTTOM && y > TOP) breakPage()
       pages.at(-1).photos.push({ id: crypto.randomUUID(), src: item.src, caption: '', x: LEFT, y: Math.round(y), width, ratio: item.ratio, layer: 'belowText' })
       y += height + 20
       continue
@@ -86,13 +86,14 @@ export async function notebookFromMarkdown(title, markdown) {
     const height = heightOf.get(item)
     // A title stays with the paragraph it announces, unless that one is huge.
     const next = item.heading ? Math.min(600, heightOf.get(items[position + 1]) || 90) : 0
-    if (y + height + next > BOTTOM && y > TOP) breakPage()
+    if (!continuous && y + height + next > BOTTOM && y > TOP) breakPage()
     if (!item.html && !run.length) continue
     if (!run.length) runTop = y
     run.push(item)
     y += height
   }
   flush()
-  return { philoweek_type: 'notebook', version: 2, title, paper: { ...defaultPaper }, pages }
+  if (continuous) pages[0].height = Math.max(PAGE_HEIGHT, Math.ceil(y) + 60)
+  return { philoweek_type: 'notebook', version: 2, title, paper: { ...defaultPaper, ...(continuous ? { layout: 'continuous' } : {}) }, pages }
 }
 

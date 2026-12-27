@@ -5,11 +5,14 @@ import { marked } from 'marked'
 export const INDENT = 26
 const TABLE_WIDTH = 66
 const NBSP = '\u00a0'
+// Colours of the Markdown preview on paper, by title level. Same values in NotebookMarkdown.kt.
+const titleColors = ['#6041ac', '#255aa8', '#8c500b', '#5c5c5c']
 
 const escapeHtml = text => text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;')
 const unescape = text => text.replace(/&(lt|gt|quot|#39|amp);/g, (_, name) => ({ lt: '<', gt: '>', quot: '"', '#39': "'", amp: '&' })[name])
 const link = html => `<span style="color:#2860b1"><u>${html}</u></span>`
-const mono = text => `<span style="font-family:monospace">${escapeHtml(text)}</span>`
+const mono = (text, color) => `<span style="font-family:monospace${color ? `;color:${color}` : ''}">${escapeHtml(text)}</span>`
+const tint = (parts, color, open = '', close = '') => parts.map(part => typeof part === 'string' && part.trim() ? `<span style="color:${color}">${open}${part.trim()}${close}</span>` : part)
 const codeLine = text => text ? mono(text.replaceAll('\t', '    ').replaceAll(' ', NBSP)) : ''
 const wikiLinks = text => text.split(/(\[\[[^\]]+\]\])/).map((part, i) =>
   i % 2 ? link(escapeHtml(part.slice(2, -2).split('|').at(-1))) : escapeHtml(part)).join('')
@@ -23,8 +26,8 @@ export function looksLikeMarkdown(text) {
 
 const plain = (html, extra) => ({ html, heading: 0, list: null, number: 0, quote: false, indent: 0, ...extra })
 
-/** One entry per paragraph, or `{ src, alt }` for an image. */
-export function markdownParagraphs(markdown) {
+/** One entry per paragraph, or `{ src, alt }` for an image. `colors` keeps those of the preview. */
+export function markdownParagraphs(markdown, colors = false) {
   const output = []
 
   // Inline tokens as a list of lines; an image stands on its own.
@@ -40,7 +43,7 @@ export function markdownParagraphs(markdown) {
       if (token.type === 'strong') wrap(token.tokens, '<b>', '</b>')
       else if (token.type === 'em') wrap(token.tokens, '<i>', '</i>')
       else if (token.type === 'del') wrap(token.tokens, '<s>', '</s>')
-      else if (token.type === 'codespan') add(mono(unescape(token.text)))
+      else if (token.type === 'codespan') add(mono(unescape(token.text), colors && titleColors[0]))
       else if (token.type === 'br') parts.push('')
       else if (token.type === 'image') parts.push({ src: token.href, alt: token.text }, '')
       else if (token.type === 'html') { if (/^<br\s*\/?>/i.test(token.raw)) parts.push('') }
@@ -86,7 +89,10 @@ export function markdownParagraphs(markdown) {
       if (token.type === 'html' && !token.text.replace(/<!--[\s\S]*?-->|<[^>]*>/g, '').trim()) continue
       if (top && previous && previous !== 'heading') output.push(plain(''))
       previous = token.type
-      if (token.type === 'heading') push(inline(token.tokens), { ...context, heading: Math.min(3, token.depth) })
+      if (token.type === 'heading') {
+        const parts = inline(token.tokens)
+        push(colors ? tint(parts, titleColors[Math.min(4, token.depth) - 1]) : parts, { ...context, heading: Math.min(3, token.depth) })
+      }
       else if (token.type === 'code') token.text.split('\n').forEach(line => output.push(plain(codeLine(line), context)))
       else if (token.type === 'hr') output.push(plain('———', { ...context, align: 1 }))
       else if (token.type === 'blockquote') blocks(token.tokens, { ...context, quote: true })
@@ -109,7 +115,10 @@ export function markdownParagraphs(markdown) {
             blocks(first ? [first, ...rest] : [], inner)
           }
         })
-      } else push(inline(token.tokens || [token]), context)
+      } else {
+        const parts = inline(token.tokens || [token])
+        push(colors && context.quote ? tint(parts, titleColors[3], '<i>', '</i>') : parts, context)
+      }
     }
   }
   blocks(marked.lexer(stripFrontmatter(markdown), { gfm: true, breaks: true }), { indent: 0 }, true)

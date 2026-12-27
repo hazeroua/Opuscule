@@ -23,10 +23,10 @@ private const val Bottom = 1240f
 private const val WebLines = 1.5f / 1.3f
 private val embeddedPhoto = Regex("^data:image/(jpeg|png|webp);base64,", RegexOption.IGNORE_CASE)
 
-/** A whole Markdown note as a notebook, cut into pages. */
-internal fun notebookFromMarkdown(context: Context, title: String, markdown: String): JSONObject {
+/** A whole Markdown note as a notebook: cut into pages, or on a single sheet as long as needed. */
+internal fun notebookFromMarkdown(context: Context, title: String, markdown: String, continuous: Boolean = false): JSONObject {
     class Photo(val src: String, val alt: String, val width: Int, val ratio: Double)
-    val items: List<Any> = markdownItems(markdown).map { item ->
+    val items: List<Any> = markdownItems(markdown, colors = true).map { item ->
         if (item !is MarkdownImage) return@map item
         val size = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         if (embeddedPhoto.containsMatchIn(item.src)) runCatching {
@@ -65,7 +65,7 @@ internal fun notebookFromMarkdown(context: Context, title: String, markdown: Str
             flush()
             val width = minOf(ZoneWidth.toDouble(), item.width.toDouble(), (Bottom - Top) * item.ratio).toInt()
             val height = (width / item.ratio).toFloat()
-            if (y + height > Bottom && y > Top) breakPage()
+            if (!continuous && y + height > Bottom && y > Top) breakPage()
             pages.last().getJSONArray("photos").put(JSONObject().put("id", UUID.randomUUID().toString()).put("src", item.src).put("caption", "")
                 .put("x", Left.toInt()).put("y", y.toInt()).put("width", width).put("ratio", item.ratio).put("layer", "belowText"))
             y += height + 20
@@ -75,21 +75,26 @@ internal fun notebookFromMarkdown(context: Context, title: String, markdown: Str
         val height = heightOf(index++)
         // A title stays with the paragraph it announces, unless that one is huge.
         val next = if (item.paragraph.heading > 0) heightOf(index).coerceIn(90f, 600f) else 0f
-        if (y + height + next > Bottom && y > Top) breakPage()
+        if (!continuous && y + height + next > Bottom && y > Top) breakPage()
         if (item.html.isEmpty() && run.isEmpty()) return@forEach
         if (run.isEmpty()) runTop = y
         run.add(item)
         y += height
     }
     flush()
-    return newNotebook(title).put("pages", JSONArray(pages))
+    val book = newNotebook(title).put("pages", JSONArray(pages))
+    if (continuous) {
+        pages[0].put("height", maxOf(1300, y.toInt() + 61))
+        book.getJSONObject("paper").put("layout", "continuous")
+    }
+    return book
 }
 
 /** Creates the notebook beside its note, which is never modified. Returns its id. */
-internal suspend fun createNotebookFromNote(context: Context, state: AppState, file: FileDetail, markdown: String): String {
+internal suspend fun createNotebookFromNote(context: Context, state: AppState, file: FileDetail, markdown: String, continuous: Boolean): String {
     val token = state.token ?: error("Session expirée")
     val title = file.name.replace(Regex("\\.md$", RegexOption.IGNORE_CASE), "")
-    val notebook = notebookFromMarkdown(context, title, markdown)
+    val notebook = notebookFromMarkdown(context, title, markdown, continuous)
     var copy = 1
     while (true) {
         val name = if (copy == 1) title else "$title $copy"

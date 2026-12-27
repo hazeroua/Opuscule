@@ -100,6 +100,7 @@ private class NotebookMarginSpan(private val paragraph: NotebookParagraph, priva
             paint.color = 0xffb9a9dd.toInt()
             canvas.drawRect(left, top.toFloat(), left + dir * textSize() * .16f, bottom.toFloat(), paint)
         } else if (paragraph.list && (text as Spanned).getSpanStart(this) == start) {
+            paint.color = 0xff6041ac.toInt()
             if (paragraph.bullet) canvas.drawCircle(left + dir * textSize() * .6f, baseline - textSize() * .33f, textSize() * .14f, paint)
             else {
                 val label = "${paragraph.number}."
@@ -162,6 +163,14 @@ internal fun Spannable.putNotebookStyles(start: Int, styles: List<NotebookTextSt
 internal class NotebookTextEditor(context: Context) : EditText(context) {
     var onState: (NotebookTextState) -> Unit = {}
     var onHtml: (String) -> Unit = {}
+    /** Undone and redone with the rest of the page, not by the field: "undo" or "redo". */
+    var onHistory: ((String) -> Unit)? = null
+    /** Changes with the same step are undone together; an empty one stands alone. */
+    var step = ""
+        private set
+    var revision = 0
+    private var word = 0
+    private var shown = ""
 
     // EditText's constructor already reports selections, before these fields exist.
     private var ready = false
@@ -210,7 +219,25 @@ internal class NotebookTextEditor(context: Context) : EditText(context) {
         renderParagraphs(text)
         typing = if (length() == 0) plainText else caretStyle(length())
         typingAt = -1
+        shown = html()
         ready = true
+    }
+
+    /** Shows an earlier or later version, with the caret where it differs. */
+    fun restore(html: String) {
+        val before = text.toString()
+        load(html)
+        val after = text.toString()
+        setSelection((after.length - before.commonSuffixWith(after).length).coerceAtLeast(before.commonPrefixWith(after).length))
+        publish()
+    }
+
+    private fun emit(step: String = "") {
+        val next = html()
+        if (next == shown) return
+        shown = next
+        this.step = step
+        onHtml(next)
     }
 
     private fun textChanged(text: Editable) {
@@ -222,6 +249,8 @@ internal class NotebookTextEditor(context: Context) : EditText(context) {
         val prefix = old.commonPrefixWith(inserted).length
         val suffix = old.drop(prefix).commonSuffixWith(inserted.drop(prefix)).length
         val appended = prefix == old.length
+        if (inserted.drop(prefix).any(Char::isWhitespace)) word++
+        val step = if (inserted.length < old.length) "delete" else "word$word"
         val correction = oldStyles.getOrNull(prefix) ?: oldStyles.lastOrNull() ?: typing
         text.putNotebookStyles(start, inserted.indices.map { index ->
             when {
@@ -260,7 +289,7 @@ internal class NotebookTextEditor(context: Context) : EditText(context) {
         typingAt = selectionStart
         changing = false
         publish()
-        onHtml(html())
+        emit(step)
     }
 
     private fun paragraphAt(offset: Int) = text.subSequence(0, offset).count { it == '\n' }.coerceAtMost(paragraphs.lastIndex)
@@ -300,7 +329,7 @@ internal class NotebookTextEditor(context: Context) : EditText(context) {
             if (box != null) { text.replace(lineStart, caret, box); return true }
             paragraphs[index] = next
             text.delete(lineStart, caret)
-            if (next.heading > 0) setHeading(next.heading)
+            if (next.heading > 0) setHeading(next.heading, "delete")
             return true
         }
         val rule = typedRules[last] ?: return false
@@ -316,7 +345,7 @@ internal class NotebookTextEditor(context: Context) : EditText(context) {
         typing = before
         typingAt = selectionStart
         publish()
-        onHtml(html())
+        emit("delete")
         return true
     }
 
@@ -340,13 +369,13 @@ internal class NotebookTextEditor(context: Context) : EditText(context) {
         typingAt = selectionStart
         changing = false
         publish()
-        onHtml(html())
+        emit()
     }
 
     /** Reads the raw text of the whole zone as Markdown. */
     fun convertMarkdown() = insertMarkdown(0, length(), text.toString())
 
-    fun setHeading(level: Int) {
+    fun setHeading(level: Int, step: String = "") {
         val text = text
         paragraphRange().forEach { index ->
             val start = lineStart(index)
@@ -359,7 +388,7 @@ internal class NotebookTextEditor(context: Context) : EditText(context) {
         typingAt = selectionStart
         renderParagraphs(text)
         publish()
-        onHtml(html())
+        emit(step)
     }
 
     private fun lineStart(paragraph: Int): Int {
@@ -406,7 +435,7 @@ internal class NotebookTextEditor(context: Context) : EditText(context) {
             typingAt = selectionStart
         } else {
             text.putNotebookStyles(start, text.notebookStyles(start, end).map(change))
-            onHtml(html())
+            emit()
         }
         publish()
     }
@@ -421,7 +450,7 @@ internal class NotebookTextEditor(context: Context) : EditText(context) {
         renumber()
         renderParagraphs(text)
         publish()
-        onHtml(html())
+        emit()
     }
 
     fun toggleBullets() = state().paragraph.bullet.let { on -> applyParagraph { it.copy(bullet = !on, number = 0) } }
@@ -455,6 +484,7 @@ internal class NotebookTextEditor(context: Context) : EditText(context) {
     }
 
     override fun onKeyShortcut(keyCode: Int, event: KeyEvent): Boolean {
+        notebookHistoryKey(event)?.let { action -> onHistory?.let { it(action); return true } }
         if (event.isCtrlPressed && !event.isAltPressed) when (keyCode) {
             KeyEvent.KEYCODE_B -> { toggleBold(); return true }
             KeyEvent.KEYCODE_I -> { toggleItalic(); return true }
@@ -463,6 +493,12 @@ internal class NotebookTextEditor(context: Context) : EditText(context) {
         return super.onKeyShortcut(keyCode, event)
     }
 
-    override fun onTextContextMenuItem(id: Int): Boolean =
-        super.onTextContextMenuItem(if (id == android.R.id.paste) android.R.id.pasteAsPlainText else id)
+    override fun onTextContextMenuItem(id: Int): Boolean {
+        val history = onHistory
+        if (history != null && (id == android.R.id.undo || id == android.R.id.redo)) {
+            history(if (id == android.R.id.undo) "undo" else "redo")
+            return true
+        }
+        return super.onTextContextMenuItem(if (id == android.R.id.paste) android.R.id.pasteAsPlainText else id)
+    }
 }

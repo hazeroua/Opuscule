@@ -33,6 +33,7 @@ export default function Modals() {
     <div className="modal-overlay" data-focus-layer onClick={e => e.target === e.currentTarget && hideModal()}>
       {modal.type === 'new-file' && <NewFileModal {...props} />}
       {modal.type === 'new-notebook' && <NewNotebookModal {...props} />}
+      {modal.type === 'note-to-notebook' && <NoteToNotebookModal {...props} />}
       {modal.type === 'new-graph' && <NewGraphModal {...props} />}
       {modal.type === 'new-actor-network' && <NewActorNetworkModal {...props} />}
       {modal.type === 'new-questionnaire' && <NewQuestionnaireModal {...props} />}
@@ -46,6 +47,31 @@ export default function Modals() {
       {modal.type === 'share-file' && <ShareModal {...props} />}
     </div>
   )
+}
+
+function NoteToNotebookModal({ modal, hideModal }) {
+  const { loadTree, openFile, toast } = useApp()
+  const [converting, setConverting] = useState(false)
+  async function convert(continuous) {
+    setConverting(true)
+    try {
+      const { createNotebookFromNote } = await import('../utils/notebookFromNote')
+      const file = await createNotebookFromNote(modal.data.note || await api.getFile(modal.data.id), continuous)
+      await loadTree()
+      await openFile(file.id)
+      hideModal()
+      toast(`Carnet « ${file.name.replace(/\.json$/i, '')} » créé. La note est conservée.`)
+    } catch (error) { toast(error.message, 'error'); setConverting(false) }
+  }
+  return <div className="modal" role="dialog" aria-label="Transformer en carnet">
+    <div className="modal-header"><h3>Transformer en carnet</h3><button className="icon-btn" aria-label="Fermer" onClick={hideModal}>×</button></div>
+    <div className="modal-body">
+      <p className="modal-hint">Les titres, le code et les citations gardent les couleurs de l’aperçu. La note ne change pas.</p>
+      {[[true, 'Feuille continue', 'Tout sur une seule longue feuille, sans coupure'], [false, 'Plusieurs pages', 'Des feuilles à tourner, comme un cahier']].map(([continuous, label, detail]) =>
+        <button key={label} type="button" className="modal-choice" disabled={converting} onClick={() => convert(continuous)}><strong>{label}</strong><span>{detail}</span></button>)}
+      {converting && <p className="modal-hint" role="status">Conversion…</p>}
+    </div>
+  </div>
 }
 
 function NewNotebookModal({ modal, hideModal }) {

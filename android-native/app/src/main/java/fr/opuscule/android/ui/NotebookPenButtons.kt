@@ -1,5 +1,6 @@
 package fr.opuscule.android.ui
 
+import android.annotation.SuppressLint
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
@@ -28,7 +29,7 @@ internal val penSources = linkedMapOf(
     "squeeze" to "Pincer le stylet", "doubletap" to "Double tape", "slideup" to "Glisser vers le haut", "slidedown" to "Glisser vers le bas",
 )
 private val defaultActions = mapOf(
-    "primary" to "highlighter", "secondary" to "eraser", "squeeze" to "eraser", "slideup" to "previous", "slidedown" to "next",
+    "primary" to "highlighter", "secondary" to "eraser", "squeeze" to "eraser", "doubletap" to "undo", "slideup" to "previous", "slidedown" to "next",
 )
 internal val xiaomiGestures = listOf("squeeze", "doubletap", "slideup", "slidedown")
 
@@ -44,7 +45,11 @@ private val ordinaryKeys = setOf(
     KeyEvent.KEYCODE_UNKNOWN,
 )
 
-internal fun penKey(event: KeyEvent): String? {
+/** What the barrel of the Focus Pen Pro really sends, whatever key name the tablet gives it. */
+private val focusPenScans = mapOf(189 to "squeeze", 96 to "doubletap", 73 to "slideup", 81 to "slidedown")
+
+internal fun penKey(event: KeyEvent, device: String? = event.device?.name): String? {
+    if (device?.contains("Focus Pen", ignoreCase = true) == true) focusPenScans[event.scanCode]?.let { return it }
     val gamepad = event.isFromSource(InputDevice.SOURCE_GAMEPAD) || event.isFromSource(InputDevice.SOURCE_JOYSTICK)
     return when (event.keyCode) {
         KeyEvent.KEYCODE_STYLUS_BUTTON_PRIMARY -> "primary"
@@ -61,18 +66,32 @@ internal fun penKey(event: KeyEvent): String? {
     }
 }
 
+/** "undo", "redo" or null. */
+internal fun notebookHistoryKey(event: KeyEvent): String? = when {
+    !(event.isCtrlPressed || event.isMetaPressed) || event.isAltPressed -> null
+    event.keyCode == KeyEvent.KEYCODE_Z -> if (event.isShiftPressed) "redo" else "undo"
+    event.keyCode == KeyEvent.KEYCODE_Y -> "redo"
+    else -> null
+}
+
 /** Held, a tool lasts while the button is down; clicked, it stays until the next click. */
 internal class PenButtons(private val preferences: SharedPreferences? = null, private val perform: (String) -> Unit) {
     private class Press(val action: String) { var used = false }
 
     val actions = mutableStateMapOf<String, String>().apply {
         putAll(defaultActions)
+        // Version 1.14.0 stored "none" for a double tap as soon as it was heard, without anyone choosing it.
+        if (preferences != null && !preferences.contains("pen_doubletap")) preferences.edit().putBoolean("pen_doubletap", true).apply {
+            if (preferences.getString(Prefix + "doubletap", null) == "none") remove(Prefix + "doubletap")
+        }.apply()
         preferences?.all?.forEach { (key, value) -> if (key.startsWith(Prefix) && value in penActions) put(key.removePrefix(Prefix), value as String) }
     }
     /** While the settings are open, signals are shown instead of acting. */
     var listening by mutableStateOf(false)
     var heard by mutableStateOf<String?>(null)
     var xiaomi by mutableStateOf(false)
+    /** HyperOS keeps the squeeze for its own shortcut menu; see [XiaomiPen.squeezeOpensMenu]. */
+    var squeezeTaken by mutableStateOf(false)
     private val down = LinkedHashMap<String, Press>()
     private val released = HashMap<String, Long>()
     private var buttons = 0
@@ -84,6 +103,7 @@ internal class PenButtons(private val preferences: SharedPreferences? = null, pr
 
     fun press(source: String, time: Long = Long.MAX_VALUE) {
         if (source in down) return
+        if (source == "squeeze") squeezeTaken = false
         // Android can announce the same press twice: with the pen's movement, then as a key.
         if (time - (released[source] ?: Long.MIN_VALUE / 2) in 0 until 60) { down[source] = Press("none"); return }
         if (listening) {
@@ -125,6 +145,13 @@ internal class PenButtons(private val preferences: SharedPreferences? = null, pr
         // Gestures repeat while they last: they act once.
         if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) press(source, event.eventTime)
         else if (event.action == KeyEvent.ACTION_UP) release(source, event.eventTime)
+        return true
+    }
+
+    /** Ctrl+Z and Ctrl+Y, once nothing with the focus wanted them. */
+    fun shortcut(event: KeyEvent): Boolean {
+        val action = notebookHistoryKey(event) ?: return false
+        if (event.action == KeyEvent.ACTION_DOWN) perform(action)
         return true
     }
 
@@ -172,10 +199,9 @@ internal class XiaomiPen(private val context: Context, private val connected: (B
     }
 
     fun stop() {
-        service?.let { engine ->
-            runCatching { call(engine, 3) { writeInt(2); writeInt(0) } }
-            runCatching { call(engine, 2) {} }
-        }
+        // Not unregistered: the service keeps one registration per process and may refuse a second one.
+        service?.let { engine -> runCatching { call(engine, 3) { writeInt(2); writeInt(0) } } }
+        askForSqueeze(false)
         service = null
         if (bound) runCatching { context.unbindService(this) }
         bound = false
@@ -184,14 +210,26 @@ internal class XiaomiPen(private val context: Context, private val connected: (B
 
     override fun onServiceConnected(name: ComponentName?, binder: IBinder?) {
         service = binder ?: return
-        connected(runCatching {
+        // Refused when this process is already registered, which is fine.
+        runCatching {
             val named = Settings.System.getString(context.contentResolver, "stylus_pencil_engine_version") == "0.3.2"
             call(binder, if (named) 4 else 1) {
                 writeStrongBinder(callback)
                 if (named) writeString(context.packageName)
             }
-            call(binder, 3) { writeInt(2); writeInt(1) } == 0
-        }.getOrDefault(false))
+        }
+        connected(runCatching { call(binder, 3) { writeInt(2); writeInt(1) } == 0 }.getOrDefault(false))
+        askForSqueeze(true)
+    }
+
+    /** What Mi Canvas calls to receive the squeeze itself. HyperOS may ignore it from other applications. */
+    @SuppressLint("PrivateApi")
+    private fun askForSqueeze(on: Boolean) {
+        runCatching {
+            val manager = Class.forName("miui.hardware.input.MiuiInputManager")
+            manager.getMethod("enableStylusCaseForApp", String::class.java, Boolean::class.javaPrimitiveType)
+                .invoke(manager.getMethod("getInstance").invoke(null), context.packageName, on)
+        }
     }
 
     override fun onServiceDisconnected(name: ComponentName?) { service = null; connected(false) }
@@ -212,8 +250,20 @@ internal class XiaomiPen(private val context: Context, private val connected: (B
         }
     }
 
-    private companion object {
-        const val Package = "com.xiaomi.touchservice"
-        const val Engine = "$Package.pencilengine"
+    companion object {
+        private const val Package = "com.xiaomi.touchservice"
+        private const val Engine = "$Package.pencilengine"
+
+        /** The action chosen in the settings of the tablet; with 5, "shortcut panel", applications never see the squeeze. */
+        fun squeezeOpensMenu(context: Context) =
+            runCatching { Settings.System.getInt(context.contentResolver, "stylus_pinch_status", -1) }.getOrDefault(-1) == 5
+
+        fun openPenSettings(context: Context) {
+            listOf(
+                Intent().setClassName("com.miui.securitycore", "com.miui.miinput.stylus.StylusPinchSettingsActivity"),
+                Intent("com.miui.miinput.action.KEYBOARD_AND_STYLUS_SETTINGS").setPackage("com.miui.securitycore"),
+                Intent(Settings.ACTION_SETTINGS),
+            ).firstOrNull { runCatching { context.startActivity(it) }.isSuccess }
+        }
     }
 }

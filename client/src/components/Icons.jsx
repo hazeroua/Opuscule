@@ -288,6 +288,18 @@ const PATHS = {
       <path d="M20 5v6h-6" />
     </>
   ),
+  rotateLeft: (
+    <>
+      <path d="M4 12a8 8 0 1 0 2.6-5.9" />
+      <path d="M4 4v5h5" />
+    </>
+  ),
+  rotateRight: (
+    <>
+      <path d="M20 12a8 8 0 1 1-2.6-5.9" />
+      <path d="M20 4v5h-5" />
+    </>
+  ),
   undo: (
     <>
       <path d="M9 7 4.5 11 9 15" />

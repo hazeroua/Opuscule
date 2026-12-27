@@ -50,7 +50,8 @@ class MainActivity : ComponentActivity() {
 
     // The buttons of a pen arrive as movements, hovers or keys depending on the device.
     @SuppressLint("RestrictedApi")
-    override fun dispatchKeyEvent(event: KeyEvent): Boolean = PenButtons.active?.key(event) == true || super.dispatchKeyEvent(event)
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean = PenButtons.active?.key(event) == true ||
+        super.dispatchKeyEvent(event) || PenButtons.active?.shortcut(event) == true
 
     override fun dispatchTouchEvent(event: MotionEvent): Boolean {
         PenButtons.active?.sync(event)

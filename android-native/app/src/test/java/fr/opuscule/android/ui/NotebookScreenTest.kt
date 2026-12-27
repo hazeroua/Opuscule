@@ -92,15 +92,15 @@ class NotebookScreenTest {
 
     @Test fun strokesLandUnderThePenAndCanBeUndone() {
         open("""{"id":"a"}""")
-        compose.onNodeWithContentDescription("Annuler le trait").assertIsNotEnabled()
+        compose.onNodeWithContentDescription("Annuler").assertIsNotEnabled()
         compose.onNodeWithContentDescription("Dessiner au doigt").performClick()
         repeat(2) { row ->
             compose.onRoot().performTouchInput { swipe(Offset(700f, 500f + row * 300), Offset(1500f, 700f + row * 300), 200) }
             compose.waitForIdle()
         }
         shot("encre")
-        repeat(2) { compose.onNodeWithContentDescription("Annuler le trait").assertIsEnabled().performClick() }
-        compose.onNodeWithContentDescription("Annuler le trait").assertIsNotEnabled()
+        repeat(2) { compose.onNodeWithContentDescription("Annuler").assertIsEnabled().performClick() }
+        compose.onNodeWithContentDescription("Annuler").assertIsNotEnabled()
     }
 
     @Test fun readingScrollsThroughAllPagesWithInertia() {
@@ -164,8 +164,8 @@ class NotebookScreenTest {
         pen(Offset(1000f, 400f), Offset(1000f, 700f), MotionEvent.BUTTON_STYLUS_SECONDARY)
         compose.onNodeWithText("Stylo ▾").assertExists()
         shot("stylet-gomme")
-        repeat(3) { compose.onNodeWithContentDescription("Annuler le trait").assertIsEnabled().performClick() }
-        compose.onNodeWithContentDescription("Annuler le trait").assertIsNotEnabled()
+        repeat(3) { compose.onNodeWithContentDescription("Annuler").assertIsEnabled().performClick() }
+        compose.onNodeWithContentDescription("Annuler").assertIsNotEnabled()
 
         // Squeezing a Focus Pen Pro without writing.
         repeat(2) { round ->
@@ -190,6 +190,61 @@ class NotebookScreenTest {
         button(true, KeyEvent.KEYCODE_PAGE_UP)
         compose.waitForIdle()
         compose.onNodeWithText("1 / 2").assertExists()
+    }
+
+    private fun ctrl(code: Int, shift: Boolean = false) {
+        compose.runOnUiThread {
+            clock += 200
+            val meta = KeyEvent.META_CTRL_ON or KeyEvent.META_CTRL_LEFT_ON or if (shift) KeyEvent.META_SHIFT_ON or KeyEvent.META_SHIFT_LEFT_ON else 0
+            assertTrue(PenButtons.active!!.shortcut(KeyEvent(clock, clock, KeyEvent.ACTION_DOWN, code, 0, meta)))
+        }
+        compose.waitForIdle()
+    }
+
+    @Test fun ctrlZGoesBackThroughStrokesTextAndZones() {
+        open("""{"id":"a","textBoxes":[{"id":"t","x":100,"y":100,"width":600,"html":"<p>Début</p>"}]}""")
+        pen(Offset(700f, 900f), Offset(1500f, 900f))
+        compose.onNodeWithContentDescription("Clavier").performClick()
+        compose.waitForIdle()
+        val editor = editors().single()
+        compose.runOnUiThread { editor.requestFocusFromTouch(); editor.setSelection(editor.length()) }
+        " un deux".forEach { letter -> compose.runOnUiThread { editor.text.insert(editor.selectionStart, letter.toString()) }; compose.waitForIdle() }
+        compose.runOnUiThread { editor.setSelection(0, 5); editor.toggleBold() }
+        compose.waitForIdle()
+        assertEquals("<p><b>Début</b> un deux</p>", editor.html())
+        // Formatting alone, then word by word.
+        ctrl(KeyEvent.KEYCODE_Z); assertEquals("<p>Début un deux</p>", editor.html())
+        ctrl(KeyEvent.KEYCODE_Z); assertEquals("<p>Début un</p>", editor.html())
+        assertEquals(editor.length(), editor.selectionStart)
+        ctrl(KeyEvent.KEYCODE_Z); assertEquals("<p>Début</p>", editor.html())
+        ctrl(KeyEvent.KEYCODE_Y); assertEquals("<p>Début un</p>", editor.html())
+        ctrl(KeyEvent.KEYCODE_Z, shift = true); assertEquals("<p>Début un deux</p>", editor.html())
+        repeat(3) { ctrl(KeyEvent.KEYCODE_Z) } // two words, then the stroke
+        compose.onNodeWithContentDescription("Annuler").assertIsNotEnabled()
+        // Typing after going back forgets what could be redone.
+        compose.runOnUiThread { editor.text.insert(editor.length(), "!") }
+        compose.waitForIdle()
+        compose.onNodeWithContentDescription("Rétablir").assertIsNotEnabled()
+        assertEquals("<p>Début!</p>", editor.html())
+
+        compose.onNodeWithText("+ Zone de texte").performClick()
+        compose.onNodeWithContentDescription("Dessiner la zone de texte").performTouchInput { swipe(Offset(300f, 700f), Offset(900f, 900f), 300) }
+        compose.waitForIdle()
+        assertEquals(2, editors().size)
+        ctrl(KeyEvent.KEYCODE_Z); assertEquals(1, editors().size)
+        ctrl(KeyEvent.KEYCODE_Y); assertEquals(2, editors().size)
+    }
+
+    @Test fun theTabletSettingThatKeepsTheSqueezeIsExplained() {
+        android.provider.Settings.System.putInt(compose.activity.contentResolver, "stylus_pinch_status", 5)
+        open("""{"id":"a"}""")
+        compose.onNodeWithContentDescription("Boutons du stylet").performScrollTo().performClick()
+        compose.waitForIdle()
+        shot("stylet-hyperos")
+        compose.onNodeWithText("Ouvrir les réglages du stylet").assertExists()
+        button(true, KeyEvent.KEYCODE_BUTTON_7)
+        compose.waitForIdle()
+        compose.onNodeWithText("Ouvrir les réglages du stylet").assertDoesNotExist()
     }
 
     @Test fun penMovesTheSheetInKeyboardMode() {

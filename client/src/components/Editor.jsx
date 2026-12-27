@@ -437,21 +437,15 @@ function GenerateQuizButton({ currentFile, flushPending }) {
 }
 
 function NotebookFromNoteButton({ flushPending, contentRef }) {
-  const { currentFile, loadTree, openFile, toast } = useApp()
-  const [loading, setLoading] = useState(false)
-  async function convert() {
-    setLoading(true)
+  const { currentFile, showModal, toast } = useApp()
+  async function ask() {
     try {
       await flushPending()
-      const { createNotebookFromNote } = await import('../utils/notebookFromNote')
-      const file = await createNotebookFromNote({ ...currentFile, content: contentRef.current })
-      await loadTree()
-      await openFile(file.id)
-      toast(`Carnet « ${file.name.replace(/\.json$/i, '')} » créé. La note est conservée.`)
-    } catch (error) { toast(error.message, 'error') } finally { setLoading(false) }
+      showModal('note-to-notebook', { note: { ...currentFile, content: contentRef.current } })
+    } catch (error) { toast(error.message, 'error') }
   }
-  return <button type="button" className="btn-ghost editor-quiz-btn" onClick={convert} disabled={loading} title="Créer un carnet à partir de cette note">
-    <Icon name="book" size={15} /> {loading ? 'Conversion…' : 'En carnet'}
+  return <button type="button" className="btn-ghost editor-quiz-btn" onClick={ask} title="Créer un carnet à partir de cette note">
+    <Icon name="book" size={15} /> En carnet
   </button>
 }
 

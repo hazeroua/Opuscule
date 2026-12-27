@@ -19,6 +19,13 @@ class NotebookMarkdownTest {
 
     @Test fun convertsLikeTheWeb() = cases.forEach { (markdown, html) -> assertEquals(html, markdownToZoneHtml(markdown)) }
 
+    @Test fun keepsTheColoursOfThePreviewLikeTheWeb() {
+        val colored = JSONArray(File("../../client/src/utils/notebookColors.fixture.json").readText())
+        for (index in 0 until colored.length()) colored.getJSONObject(index).let {
+            assertEquals(it.getString("html"), paragraphsToHtml(markdownItems(it.getString("markdown"), colors = true).filterIsInstance<MarkdownLine>()))
+        }
+    }
+
     @Test fun formattedNotesSurviveTheEditor() = cases.forEach { (_, html) ->
         val saved = editor(html).html()
         assertEquals(saved, editor(saved).html())

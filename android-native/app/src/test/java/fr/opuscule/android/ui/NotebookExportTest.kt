@@ -61,6 +61,18 @@ class NotebookExportTest {
         assertEquals(Color.rgb(68, 170, 119), first.getPixel(image.getInt("x") + 50, image.getInt("y") + 50))
     }
 
+    @Test fun aNoteCanBecomeOneLongColouredSheet() {
+        val note = "# Un\n\n## Deux\n\n### Trois\n\nDu `code`\n\n> cité\n\n- a\n- b\n\n" + (1..30).joinToString("\n\n") { "## Partie $it\n\n" + "Lorem ipsum dolor sit amet. ".repeat(12) }
+        val book = notebookFromMarkdown(context, "Kant", note, continuous = true)
+        val page = book.getJSONArray("pages").objects().single()
+        assertEquals("continuous", book.getJSONObject("paper").getString("layout"))
+        assertTrue(page.getString("id"), page.getInt("height") > 3000)
+        val html = page.getJSONArray("textBoxes").objects().single().getString("html")
+        listOf("<h1><span style=\"color:#6041ac\">Un", "<h2><span style=\"color:#255aa8\">Deux", "<h3><span style=\"color:#8c500b\">Trois").forEach { assertTrue(it, it in html) }
+        assertNotNull(parseNotebook(book.toString()))
+        assertEquals(page.getInt("height"), render(book, 0, "pdf-continu").height)
+    }
+
     @Test fun aPageIsDrawnWithItsPaperTextAndInk() {
         val points = (0..40).joinToString(",") { """{"x":${100 + it * 18},"y":${900 + (Math.sin(it / 4.0) * 80).toInt()},"p":${.3 + it / 80.0}}""" }
         val book = parseNotebook("""{"philoweek_type":"notebook","version":2,"title":"E","paper":{"kind":"grid","color":"#fff4d9","spacing":28},"pages":[{"id":"a","height":2000,
@@ -97,6 +109,6 @@ class NotebookExportTest {
         assertTrue(connected)
         pen.stop()
         assertFalse(connected)
-        assertEquals(listOf("register com.xiaomi.touchservice.pencilengine.IPencilEngineCallback", "feature 2 1", "feature 2 0", "call 2"), calls)
+        assertEquals(listOf("register com.xiaomi.touchservice.pencilengine.IPencilEngineCallback", "feature 2 1", "feature 2 0"), calls)
     }
 }

@@ -2,6 +2,7 @@ package fr.opuscule.android.ui
 
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.os.SystemClock
 import android.util.Base64
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -125,8 +126,11 @@ internal fun NotebookScreen(
     val inkPreferences = remember { context.getSharedPreferences("notebook", android.content.Context.MODE_PRIVATE) }
     var instantInk by remember { mutableStateOf(inkPreferences.getBoolean("instant_ink", true)) }
     var activeZone by remember { mutableStateOf<String?>(null) }
-    var undo by remember { mutableStateOf<List<JSONArray>>(emptyList()) }
-    var redo by remember { mutableStateOf<List<JSONArray>>(emptyList()) }
+    // Earlier and later versions of the page being edited: strokes, text, zones and photos together.
+    var undo by remember { mutableStateOf<List<JSONObject>>(emptyList()) }
+    var redo by remember { mutableStateOf<List<JSONObject>>(emptyList()) }
+    var revision by remember { mutableIntStateOf(0) }
+    val lastStep = remember { arrayOf("", 0L) }
     val pages = book.getJSONArray("pages")
     val page = pages.getJSONObject(pageIndex.coerceIn(0, pages.length() - 1))
     val pageId = page.getString("id")
@@ -165,10 +169,25 @@ internal fun NotebookScreen(
         book = book.editBook(action)
     }
 
-    fun editPage(id: String = pageId, action: (JSONObject) -> Unit) { book = book.editBookPage(id, action) }
+    fun currentPage(): JSONObject = book.getJSONArray("pages").let { it.getJSONObject(pageIndex.coerceIn(0, it.length() - 1)) }
 
-    fun extendSheet() = editPage { it.put("height", renderedHeight.roundToInt() + 650) }
-    fun widenSheet() = editPage { it.put("width", pageWidth.roundToInt() + 500) }
+    /** Close changes sharing a [step] are undone together; an empty one stands alone, null is never undone. */
+    fun editPage(id: String = pageId, step: String? = "", action: (JSONObject) -> Unit) {
+        val before = currentPage()
+        if (step != null && before.getString("id") == id) {
+            val now = SystemClock.uptimeMillis()
+            if (step.isEmpty() || step != lastStep[0] || now - lastStep[1] as Long > 1500) undo = undo.takeLast(79) + before
+            redo = emptyList()
+            lastStep[0] = step
+            lastStep[1] = now
+        }
+        book = book.editBookPage(id, action)
+    }
+
+    fun forgetHistory() { undo = emptyList(); redo = emptyList(); lastStep[0] = "" }
+
+    fun extendSheet() = editPage(step = null) { it.put("height", renderedHeight.roundToInt() + 650) }
+    fun widenSheet() = editPage(step = null) { it.put("width", pageWidth.roundToInt() + 500) }
     fun moveSheet(gesture: NotebookTransform, grow: Boolean = true): Float {
         val current = camera()
         val target = viewport.transform(current, gesture)
@@ -176,7 +195,7 @@ internal fun NotebookScreen(
             val near = viewport.remaining(target)
             val growX = gesture.pan.x > 3 && near.x < 52
             val growY = gesture.pan.y > 3 && near.y < 52
-            if (growX || growY) editPage {
+            if (growX || growY) editPage(step = null) {
                 if (growX) it.put("width", maxOf(it.optInt("width"), pageWidth.roundToInt() + 500))
                 if (growY) it.put("height", maxOf(it.optInt("height"), renderedHeight.roundToInt() + 650))
             }
@@ -225,7 +244,10 @@ internal fun NotebookScreen(
         val offset = all[pageIndex.coerceIn(all.indices)].bounds.topLeft
         // Keep the same spot of the notebook in view when entering or leaving the reading mode.
         if (next == "read") cameras[readKey] = NotebookCamera(camera().zoom, viewport.visibleCenter(camera()) + offset)
-        else if (mode == "read") cameras[pageKey] = NotebookCamera(camera().zoom, viewport.visibleCenter(camera()) - offset)
+        else if (mode == "read") {
+            cameras[pageKey] = NotebookCamera(camera().zoom, viewport.visibleCenter(camera()) - offset)
+            forgetHistory() // reading may have moved on to another page
+        }
         mode = next
     }
 
@@ -240,8 +262,7 @@ internal fun NotebookScreen(
         }
         releaseEditor()
         photoId = null
-        undo = emptyList()
-        redo = emptyList()
+        forgetHistory()
         pageIndex = index
         navigation?.pages?.set(file.id, index)
     }
@@ -291,8 +312,6 @@ internal fun NotebookScreen(
         val strokes = book.getJSONArray("pages").objects().first { it.optString("id") == pageId }.getJSONArray("strokes")
         val next = applyInk(strokes, stroke, UUID.randomUUID().toString()) ?: return false
         val edges = if (continuous && stroke.tool != "eraser") shapeSamples(stroke.tool, stroke.points) else emptyList()
-        undo = undo.takeLast(39) + strokes
-        redo = emptyList()
         editPage {
             it.put("strokes", next)
             if (edges.any { point -> point.position.x > pageWidth - 100 }) it.put("width", pageWidth.roundToInt() + 500)
@@ -301,20 +320,21 @@ internal fun NotebookScreen(
         return true
     }
 
-    fun putInk(strokes: JSONArray) = editPage { it.put("strokes", strokes) }
-
-    fun undoInk() {
-        if (undo.isEmpty()) return
-        redo = redo + page.getJSONArray("strokes")
-        putInk(undo.last())
-        undo = undo.dropLast(1)
-    }
-
-    fun redoInk() {
-        if (redo.isEmpty()) return
-        undo = undo + page.getJSONArray("strokes")
-        putInk(redo.last())
-        redo = redo.dropLast(1)
+    fun stepHistory(action: String) {
+        if (!editable || mode == "read") return
+        val back = action == "undo"
+        val target = (if (back) undo else redo).lastOrNull() ?: return
+        val now = currentPage()
+        if (back) { undo = undo.dropLast(1); redo = redo + now } else { redo = redo.dropLast(1); undo = undo + now }
+        lastStep[0] = ""
+        val zones = target.optJSONArray("textBoxes")
+        if (activeZone != null && zones?.objects().orEmpty().none { it.optString("id") == activeZone }) releaseEditor()
+        if (target.getJSONArray("photos").objects().none { it.optString("id") == photoId }) photoId = null
+        // The sheet keeps its size: it may have grown for something else.
+        editPage(target.getString("id"), null) {
+            it.put("strokes", target.getJSONArray("strokes")).put("photos", target.getJSONArray("photos")).put("textBoxes", zones)
+        }
+        revision++
     }
 
     fun chooseTool(next: String) {
@@ -327,8 +347,7 @@ internal fun NotebookScreen(
         when (action) {
             "next" -> if (pageIndex + 1 < pages.length()) openPage(pageIndex + 1)
             "previous" -> if (pageIndex > 0) openPage(pageIndex - 1)
-            "undo" -> if (editable) undoInk()
-            "redo" -> if (editable) redoInk()
+            "undo", "redo" -> stepHistory(action)
             "keyboard" -> if (editable) switchMode(if (mode == "ink") "text" else "ink")
             // A click brings the tool out, a second one returns to the previous tool.
             "eraser", "highlighter" -> if (editable) {
@@ -340,8 +359,15 @@ internal fun NotebookScreen(
     val penButtons = remember { PenButtons(inkPreferences) { performPen(it) } }
     var penSettings by remember { mutableStateOf(false) }
     LaunchedEffect(penSettings) { penButtons.listening = penSettings; penButtons.heard = null }
+    LaunchedEffect(penButtons.xiaomi, penButtons.squeezeTaken) {
+        if (penButtons.xiaomi && penButtons.squeezeTaken && !inkPreferences.getBoolean("squeeze_told", false)) {
+            inkPreferences.edit().putBoolean("squeeze_told", true).apply()
+            penSettings = true
+        }
+    }
     LifecycleResumeEffect(penButtons) {
         PenButtons.active = penButtons
+        penButtons.squeezeTaken = XiaomiPen.squeezeOpensMenu(context)
         val xiaomi = XiaomiPen(context) { penButtons.xiaomi = it }.also { it.start() }
         onPauseOrDispose {
             xiaomi.stop()
@@ -417,6 +443,10 @@ internal fun NotebookScreen(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     if (editable) {
+                        if (mode == "ink" || mode == "text" || mode == "photo") {
+                            NotebookIcon(Icons.AutoMirrored.Rounded.Undo, "Annuler", enabled = undo.isNotEmpty()) { stepHistory("undo") }
+                            NotebookIcon(Icons.AutoMirrored.Rounded.Redo, "Rétablir", enabled = redo.isNotEmpty()) { stepHistory("redo") }
+                        }
                         when (mode) {
                             "text" -> {
                                 NotebookButton("+ Zone de texte") { releaseEditor(); mode = "place-text" }
@@ -480,8 +510,6 @@ internal fun NotebookScreen(
                                         opacities[tool] = levels[index] / 100f
                                     }
                                 }
-                                NotebookIcon(Icons.AutoMirrored.Rounded.Undo, "Annuler le trait", enabled = undo.isNotEmpty()) { undoInk() }
-                                NotebookIcon(Icons.AutoMirrored.Rounded.Redo, "Rétablir le trait", enabled = redo.isNotEmpty()) { redoInk() }
                                 NotebookIcon(Icons.Rounded.TouchApp, "Dessiner au doigt", selected = drawWithFinger) { drawWithFinger = !drawWithFinger }
                             }
                             "photo" -> {
@@ -651,8 +679,8 @@ internal fun NotebookScreen(
                                         newZone = id
                                         mode = "text"
                                     },
-                                    updateZone = { id, update ->
-                                        editPage(frame.id) { it.optJSONArray("textBoxes")?.objects()?.find { zone -> zone.optString("id") == id }?.let(update) }
+                                    updateZone = { id, step, update ->
+                                        editPage(frame.id, if (step.isEmpty()) "" else "$id $step") { it.optJSONArray("textBoxes")?.objects()?.find { zone -> zone.optString("id") == id }?.let(update) }
                                     },
                                     removeZone = { id ->
                                         releaseEditor()
@@ -675,6 +703,8 @@ internal fun NotebookScreen(
                                             }
                                         }
                                     },
+                                    history = ::stepHistory,
+                                    revision = revision,
                                 ),
                             )
                         }
@@ -737,6 +767,15 @@ private fun BoxScope.NotebookPenPanel(pen: PenButtons, close: () -> Unit) {
             NotebookButton("Fermer", onClick = close)
         }
         Text("Approche le stylet de l’écran, puis appuie sur un bouton, pince-le ou glisse le doigt dessus.", style = MaterialTheme.typography.bodySmall, color = Muted)
+        if (pen.squeezeTaken) Column(
+            Modifier.fillMaxWidth().background(OpusculeSoft, RoundedCornerShape(8.dp)).padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            Text("Le pincement ouvre le menu de HyperOS", style = MaterialTheme.typography.labelLarge, color = Opuscule)
+            Text("Tant que la tablette l’associe au panneau de raccourcis, aucune application ne le reçoit. Dans ses réglages de stylet, donne au pincement une autre action que ce panneau, par exemple la roue des couleurs. Ne choisis pas « Aucune », qui peut couper tout le stylet.",
+                style = MaterialTheme.typography.bodySmall, color = Ink)
+            val context = LocalContext.current
+            NotebookButton("Ouvrir les réglages du stylet", selected = true) { XiaomiPen.openPenSettings(context) }
+        }
         val heard = pen.heard
         Text(
             if (heard == null) "En attente d’un signal…" else "Signal reçu : ${penSourceName(heard)}",
@@ -760,7 +799,7 @@ private fun BoxScope.NotebookPenPanel(pen: PenButtons, close: () -> Unit) {
             "Clique sans écrire : l’outil reste choisi, un second clic rend le précédent.",
             "L’embout gomme efface toujours, sans réglage.",
             "En mode Clavier, glisse le stylet pour te déplacer et touche une zone pour y écrire.",
-            if (pen.xiaomi) "Focus Pen Pro reconnu : pincer et glisser sur le stylet agissent aussi dans le carnet."
+            if (pen.xiaomi) "Focus Pen Pro reconnu : pincer, taper deux fois et glisser sur le stylet agissent aussi dans le carnet."
             else "Un signal inconnu s’ajoute à cette liste dès qu’il est reçu. Si rien ne s’affiche, la tablette garde ce bouton pour elle : regarde ses réglages de stylet.",
         ).forEach { Text("• $it", style = MaterialTheme.typography.bodySmall, color = Ink) }
     }

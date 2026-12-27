@@ -78,7 +78,9 @@ function NotebookSession({ file, saveFile, toast, readOnly }) {
   const [fingerInk, setFingerInk] = useState(false)
   const [status, setStatus] = useState('saved')
   const [photoId, setPhotoId] = useState(null)
-  const [inkHistory, setInkHistory] = useState({ undo: [], redo: [] })
+  // Earlier and later versions of this page: strokes, text, zones and photos together.
+  const history = useRef({ undo: [], redo: [], step: '', time: 0 })
+  const [steps, setSteps] = useState({ undo: 0, redo: 0, revision: 0 })
   const [activeZone, setActiveZone] = useState(null)
   const pending = useRef(null)
   const failed = useRef(false)
@@ -98,6 +100,7 @@ function NotebookSession({ file, saveFile, toast, readOnly }) {
   const [exporting, setExporting] = useState(false)
   const penTool = useRef('pen')
   const performPen = useRef(null)
+  const historyKeys = useRef(null)
   const [penButtons] = useState(() => new PenButtons(action => performPen.current(action)))
   const lastGrowth = useRef({ x: 0, y: 0 })
   save.current = saveFile
@@ -169,7 +172,7 @@ function NotebookSession({ file, saveFile, toast, readOnly }) {
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 's') {
         event.preventDefault()
         void flush()
-      }
+      } else historyKeys.current(event)
     }
     document.addEventListener('selectionchange', rememberSelection)
     window.addEventListener('keydown', saveShortcut)
@@ -181,6 +184,8 @@ function NotebookSession({ file, saveFile, toast, readOnly }) {
 
   function change(update) {
     const next = structuredClone(latest.current)
+    // Versions kept in the history share the same images instead of copying them.
+    next.pages.forEach((copy, i) => copy.photos.forEach((item, j) => { item.src = latest.current.pages[i].photos[j].src }))
     update(next)
     latest.current = next
     pending.current = next
@@ -190,11 +195,48 @@ function NotebookSession({ file, saveFile, toast, readOnly }) {
     timer.current = setTimeout(flush, 950)
   }
 
-  function updatePage(update, id = page.id) {
+  /** Close changes sharing a step are undone together; an empty one stands alone, null is never undone. */
+  function updatePage(update, { id = page.id, step = '' } = {}) {
+    if (step !== null && id === page.id) {
+      const past = history.current, now = performance.now()
+      if (!step || step !== past.step || now - past.time > 1500) past.undo = [...past.undo.slice(-79), latest.current.pages.find(item => item.id === id)]
+      Object.assign(past, { redo: [], step, time: now })
+      showSteps()
+    }
     change(next => {
       const target = next.pages.find(item => item.id === id)
       if (target) update(target)
     })
+  }
+
+  function showSteps(back = 0) {
+    const { undo, redo } = history.current
+    setSteps(old => old.undo === undo.length && old.redo === redo.length && !back ? old : { undo: undo.length, redo: redo.length, revision: old.revision + back })
+  }
+
+  function stepHistory(direction) {
+    const past = history.current
+    if (!editing || !past[direction].length) return
+    const other = direction === 'undo' ? 'redo' : 'undo'
+    const target = past[direction].at(-1)
+    past[other] = [...past[other], latest.current.pages.find(item => item.id === page.id)]
+    past[direction] = past[direction].slice(0, -1)
+    past.step = ''
+    if (activeZone && !target.textBoxes?.some(zone => zone.id === activeZone)) releaseEditor()
+    if (!target.photos.some(item => item.id === photoId)) setPhotoId(null)
+    // The sheet keeps its size: it may have grown for something else.
+    updatePage(next => Object.assign(next, structuredClone({ strokes: target.strokes, photos: target.photos, textBoxes: target.textBoxes })), { step: null })
+    showSteps(1)
+  }
+  historyKeys.current = event => {
+    if (!(event.ctrlKey || event.metaKey) || event.altKey || !editing) return
+    const key = event.key.toLowerCase()
+    const direction = key === 'z' ? (event.shiftKey ? 'redo' : 'undo') : key === 'y' ? 'redo' : null
+    // Other fields of the page keep their own undo.
+    const field = event.target.closest?.('input:not([type=range],[type=color],[type=checkbox]),textarea,[contenteditable=true]')
+    if (!direction || (field && !desk.current?.contains(field)) || document.querySelector('.modal-overlay')) return
+    event.preventDefault()
+    stepHistory(direction)
   }
 
   function releaseEditor() {
@@ -208,7 +250,8 @@ function NotebookSession({ file, saveFile, toast, readOnly }) {
   function switchPage(index) {
     releaseEditor()
     setPhotoId(null)
-    setInkHistory({ undo: [], redo: [] })
+    history.current = { undo: [], redo: [], step: '', time: 0 }
+    showSteps()
     const next = views.get(file.id)?.pages.get(latest.current.pages[index]?.id)
     setPageIndex(index)
     setZoom(next?.zoom ?? 1)
@@ -236,7 +279,7 @@ function NotebookSession({ file, saveFile, toast, readOnly }) {
       const centerY = rect && viewport ? (viewport.top + viewport.height / 2 - rect.top) * factor : 420
       const item = { id: crypto.randomUUID(), src, caption: '', x: Math.max(0, Math.min(pageWidth - 580, centerX - 290)),
         y: Math.max(0, Math.min(sheetHeight.current - 100, centerY - 290 / ratio)), width: 580, ratio, layer: 'belowText' }
-      updatePage(target => target.photos.push(item), id)
+      updatePage(target => target.photos.push(item), { id })
       setPhotoId(item.id)
       setMode('photo')
     } catch { toast('Impossible d’importer cette photo.', 'error') }
@@ -253,7 +296,7 @@ function NotebookSession({ file, saveFile, toast, readOnly }) {
     if (action === 'next' && pageIndex + 1 < book.pages.length) switchPage(pageIndex + 1)
     else if (action === 'previous' && pageIndex > 0) switchPage(pageIndex - 1)
     if (readOnly) return
-    if (action === 'undo' || action === 'redo') stepInk(action)
+    if (action === 'undo' || action === 'redo') stepHistory(action)
     else if (action === 'keyboard') { releaseEditor(); setMode(mode === 'ink' ? 'text' : 'ink') }
     // A click brings the tool back out, a second one returns to the previous tool.
     else if (action === 'eraser' || action === 'highlighter') {
@@ -317,20 +360,11 @@ function NotebookSession({ file, saveFile, toast, readOnly }) {
   }
 
   function replaceInk(strokes, extent) {
-    setInkHistory(history => ({ undo: [...history.undo.slice(-39), page.strokes], redo: [] }))
     updatePage(target => {
       target.strokes = strokes
       if (extent?.width) target.width = extent.width
       if (extent?.height) target.height = extent.height
     })
-  }
-
-  function stepInk(direction) {
-    const source = inkHistory[direction]
-    if (!source.length) return
-    const other = direction === 'undo' ? 'redo' : 'undo'
-    updatePage(target => { target.strokes = source.at(-1) })
-    setInkHistory({ [direction]: source.slice(0, -1), [other]: [...inkHistory[other], page.strokes] })
   }
 
   useLayoutEffect(() => {
@@ -366,21 +400,21 @@ function NotebookSession({ file, saveFile, toast, readOnly }) {
 
   if (!page) return <NotebookRecovery file={file} />
 
-  function updatePhoto(update) {
+  function updatePhoto(update, step) {
     if (!photo) return
     updatePage(target => {
       const item = target.photos.find(item => item.id === photoId)
       if (item) update(item)
-    })
+    }, { step })
   }
 
   function extendSheet() {
     lastGrowth.current.y = performance.now()
-    updatePage(target => { target.height = Math.ceil(sheetHeight.current) + 650 })
+    updatePage(target => { target.height = Math.ceil(sheetHeight.current) + 650 }, { step: null })
   }
   function widenSheet() {
     lastGrowth.current.x = performance.now()
-    updatePage(target => { target.width = Math.max(PAGE_WIDTH, target.width || 0) + 500 })
+    updatePage(target => { target.width = Math.max(PAGE_WIDTH, target.width || 0) + 500 }, { step: null })
   }
 
   function placeText(area) {
@@ -409,6 +443,11 @@ function NotebookSession({ file, saveFile, toast, readOnly }) {
       }
       <div className="notebook-mode-tools" key={readOnly ? 'read-only' : mode}>
       {!readOnly && <>
+        {['ink', 'text', 'photo'].includes(mode) && <>
+          <Tool icon="undo" label="Annuler (Ctrl+Z)" disabled={!steps.undo} onPointerDown={event => event.preventDefault()} onClick={() => stepHistory('undo')} />
+          <Tool icon="redo" label="Rétablir (Ctrl+Y)" disabled={!steps.redo} onPointerDown={event => event.preventDefault()} onClick={() => stepHistory('redo')} />
+          <span className="notebook-divider" />
+        </>}
         {mode === 'text' && <>
           <button onClick={() => { releaseEditor(); setMode('place-text') }}>+ Zone de texte</button>
           <select aria-label="Police" disabled={!activeZone} value={textStyle.font || ''} onChange={event => format('fontName', event.target.value)}>
@@ -440,8 +479,6 @@ function NotebookSession({ file, saveFile, toast, readOnly }) {
             <input type="range" min="5" max="100" value={Math.round(opacity * 100)} aria-label="Opacité du trait"
               onChange={event => setOpacities({ ...opacities, [tool]: Number(event.target.value) / 100 })} />
           </label>}
-          <Tool icon="undo" label="Annuler le trait" disabled={!inkHistory.undo.length} onClick={() => stepInk('undo')} />
-          <Tool icon="redo" label="Rétablir le trait" disabled={!inkHistory.redo.length} onClick={() => stepInk('redo')} />
           <Tool icon="hand" label="Dessiner au doigt" aria-pressed={fingerInk} onClick={() => setFingerInk(!fingerInk)} />
         </>}
         <input ref={input} hidden type="file" accept="image/*" onChange={event => { void importPhoto(event.target.files[0]); event.target.value = '' }} />
@@ -451,9 +488,9 @@ function NotebookSession({ file, saveFile, toast, readOnly }) {
           <input type="range" aria-label="Largeur de la photo" title="Largeur de la photo" disabled={!photo} min="100" max={Math.max(PAGE_WIDTH, page.width || 0)} value={photo?.width || 580} onChange={event => updatePhoto(item => {
             item.width = Number(event.target.value)
             item.x = Math.min(item.x, Math.max(PAGE_WIDTH, page.width || 0) - item.width)
-          })} />
-          <Tool icon="undo" label="Pivoter la photo à gauche" disabled={!photo} onClick={() => updatePhoto(item => { item.rotation = ((item.rotation || 0) + 270) % 360 })} />
-          <Tool icon="redo" label="Pivoter la photo à droite" disabled={!photo} onClick={() => updatePhoto(item => { item.rotation = ((item.rotation || 0) + 90) % 360 })} />
+          }, `${photoId} largeur`)} />
+          <Tool icon="rotateLeft" label="Pivoter la photo à gauche" disabled={!photo} onClick={() => updatePhoto(item => { item.rotation = ((item.rotation || 0) + 270) % 360 })} />
+          <Tool icon="rotateRight" label="Pivoter la photo à droite" disabled={!photo} onClick={() => updatePhoto(item => { item.rotation = ((item.rotation || 0) + 90) % 360 })} />
           <select aria-label="Plan de la photo" disabled={!photo} value={photo?.layer === 'belowText' ? 'belowText' : 'aboveText'}
             onChange={event => updatePhoto(item => { item.layer = event.target.value })}>
             <option value="belowText">Sous le texte</option><option value="aboveText">Sur le texte</option>
@@ -547,12 +584,12 @@ function NotebookSession({ file, saveFile, toast, readOnly }) {
         if (scrollLeft > 0 && scrollWidth - scrollLeft - clientWidth < 70 && now - lastGrowth.current.x > 450) widenSheet()
       }}>
       <NotebookPage key={page.id} page={page} paper={book.paper} mode={readOnly ? 'read' : mode} editor={editor} sheetHeight={sheetHeight}
-        placeText={placeText} activeZone={activeZone}
+        placeText={placeText} activeZone={activeZone} revision={steps.revision} stepHistory={stepHistory}
         selectZone={id => { if (id) { setActiveZone(id); selection.current = null } else releaseEditor() }}
-        updateZone={(id, patch) => updatePage(target => {
+        updateZone={(id, patch, step) => updatePage(target => {
           const zone = target.textBoxes?.find(item => item.id === id)
           if (zone) Object.assign(zone, patch)
-        })}
+        }, { step: step && `${id} ${step}` })}
         removeZone={id => { releaseEditor(); updatePage(target => { target.textBoxes = target.textBoxes.filter(item => item.id !== id) }) }}
         photoId={photoId} selectPhoto={setPhotoId}
         changePhoto={(id, patch) => updatePage(target => {
@@ -563,6 +600,29 @@ function NotebookSession({ file, saveFile, toast, readOnly }) {
         tool={tool} color={color} width={width} opacity={opacity} zoom={zoom} transform={transform} replaceInk={replaceInk} />
     </div>
   </div>
+}
+
+/** Shows another version of a zone, with the caret where the two differ. */
+function showVersion(field, html) {
+  const before = field.textContent
+  field.innerHTML = html
+  if (document.activeElement !== field) return
+  const after = field.textContent
+  let start = 0, end = 0
+  while (start < after.length && after[start] === before[start]) start += 1
+  while (end < after.length - start && after.at(-1 - end) === before.at(-1 - end)) end += 1
+  let rest = after.length - end
+  const range = document.createRange()
+  range.selectNodeContents(field)
+  range.collapse(false)
+  const texts = document.createTreeWalker(field, NodeFilter.SHOW_TEXT)
+  while (texts.nextNode()) {
+    if (rest <= texts.currentNode.length) { range.setStart(texts.currentNode, rest); range.collapse(true); break }
+    rest -= texts.currentNode.length
+  }
+  const selection = window.getSelection()
+  selection.removeAllRanges()
+  selection.addRange(range)
 }
 
 function placeCaret(field, event) {
@@ -628,7 +688,7 @@ function PenSettings({ pen }) {
   </>
 }
 
-function NotebookPage({ page, paper, mode, editor, sheetHeight, placeText, activeZone, selectZone, updateZone, removeZone, photoId, selectPhoto, changePhoto, fingerInk, pen, tool, color, width, opacity, zoom, transform, replaceInk }) {
+function NotebookPage({ page, paper, mode, editor, sheetHeight, placeText, activeZone, revision, stepHistory, selectZone, updateZone, removeZone, photoId, selectPhoto, changePhoto, fingerInk, pen, tool, color, width, opacity, zoom, transform, replaceInk }) {
   const paperRef = useRef(null)
   const drag = useRef(null)
   const placement = useRef(null)
@@ -788,9 +848,9 @@ function NotebookPage({ page, paper, mode, editor, sheetHeight, placeText, activ
         </figure>
       })}
     </div>
-    {(page.textBoxes || []).map(zone => <NotebookTextZone key={zone.id} zone={zone} editable={mode === 'text'} selected={activeZone === zone.id}
+    {(page.textBoxes || []).map(zone => <NotebookTextZone key={zone.id} zone={zone} editable={mode === 'text'} selected={activeZone === zone.id} revision={revision} stepHistory={stepHistory}
       scale={scale} onFocus={element => { editor.current = element; if (activeZone !== zone.id) selectZone(zone.id) }}
-      onChange={html => updateZone(zone.id, { html: cleanHtml(html) })}
+      onChange={(html, step) => updateZone(zone.id, { html }, step)}
       onDelete={() => { if (window.confirm('Supprimer cette zone de texte ?')) removeZone(zone.id) }}
       pageWidth={pageWidth} onChangeFrame={patch => updateZone(zone.id, patch)}
       onHeight={value => setZoneHeights(old => old[zone.id] === value ? old : { ...old, [zone.id]: value })} />)}
@@ -825,17 +885,20 @@ function dragZone(from, side, bottom, dx, dy, pageWidth) {
   return { ...from, x, width, ...(bottom ? { height: Math.max(MIN_ZONE_HEIGHT, from.height + dy) } : {}) }
 }
 
-function NotebookTextZone({ zone, editable, selected, scale, pageWidth, onFocus, onChange, onDelete, onChangeFrame, onHeight }) {
+function NotebookTextZone({ zone, editable, selected, revision, stepHistory, scale, pageWidth, onFocus, onChange, onDelete, onChangeFrame, onHeight }) {
   const field = useRef(null)
   const grip = useRef(null)
   const [preview, setPreview] = useState(null)
   const [textHeight, setTextHeight] = useState(MIN_ZONE_HEIGHT)
   const report = useRef(onHeight)
+  const shown = useRef(null)
+  const word = useRef(0)
   report.current = onHeight
   const frame = preview || zone
   useLayoutEffect(() => {
     const element = field.current
     element.innerHTML = cleanHtml(zone.html)
+    shown.current = cleanHtml(element.innerHTML)
     // offsetHeight ignores the transform: it is already in sheet units.
     const measure = () => { setTextHeight(element.offsetHeight); report.current(element.offsetHeight) }
     const observer = new ResizeObserver(measure)
@@ -843,6 +906,32 @@ function NotebookTextZone({ zone, editable, selected, scale, pageWidth, onFocus,
     measure()
     return () => observer.disconnect()
   }, [])
+  useLayoutEffect(() => {
+    // The browser owns the text while it is typed: it is only written again when the history moves.
+    if (revision && cleanHtml(zone.html) !== shown.current) showVersion(field.current, shown.current = cleanHtml(zone.html))
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [revision])
+  useEffect(() => {
+    // `beforeinput` is not a React event with an inputType: undo from a touch keyboard or the browser's menu.
+    const element = field.current
+    const listen = event => {
+      if (event.inputType !== 'historyUndo' && event.inputType !== 'historyRedo') return
+      event.preventDefault()
+      latestStep.current(event.inputType === 'historyUndo' ? 'undo' : 'redo')
+    }
+    element.addEventListener('beforeinput', listen)
+    return () => element.removeEventListener('beforeinput', listen)
+  }, [])
+  const latestStep = useRef(stepHistory)
+  latestStep.current = stepHistory
+  function changed(event) {
+    const html = cleanHtml(event.currentTarget.innerHTML)
+    if (html === shown.current) return
+    shown.current = html
+    const { inputType = '', data } = event.nativeEvent
+    if (/\s/.test(data || '')) word.current += 1
+    onChange(html, /^insert(Text|CompositionText)$/.test(inputType) ? `word${word.current}` : /^delete/.test(inputType) ? 'delete' : '')
+  }
   useEffect(() => {
     if (selected && editable) field.current?.focus({ preventScroll: true })
   }, [selected, editable])
@@ -879,7 +968,7 @@ function NotebookTextZone({ zone, editable, selected, scale, pageWidth, onFocus,
       aria-multiline="true" aria-label="Zone de texte" onFocus={event => onFocus(event.currentTarget)}
       onCompositionEnd={event => { const field = event.currentTarget, native = event.nativeEvent; setTimeout(() => typedMarkdown(field, native)) }}
       onKeyDown={event => leaveQuote(event.currentTarget, event)}
-      onInput={event => { typedMarkdown(event.currentTarget, event.nativeEvent); onChange(event.currentTarget.innerHTML) }}
+      onInput={event => { typedMarkdown(event.currentTarget, event.nativeEvent); changed(event) }}
       onPaste={event => { event.preventDefault(); pasteText(event.clipboardData.getData('text/plain')) }} />
     {editable && selected && <>
       {zoneHandles.map(([side, bottom, label]) => <button key={label} type="button" className="notebook-zone-handle"

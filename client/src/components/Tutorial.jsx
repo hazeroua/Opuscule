@@ -97,7 +97,12 @@ const SECTIONS = [
       {
         icon: 'stylus',
         title: 'Boutons et gestes du stylet',
-        text: 'Garde un bouton enfoncé en écrivant : celui du bas surligne, celui du haut gomme, le temps du geste. Un clic sans écrire garde l’outil, un second clic rend le précédent. L’embout gomme efface toujours. Dans l’APK, le Focus Pen Pro peut aussi gommer en le pinçant et changer de page en glissant le doigt dessus. L’icône Boutons du stylet montre le signal reçu quand tu appuies et permet de choisir l’action : gomme, surligneur, déplacer, annuler, rétablir, page suivante ou précédente, passer au clavier.',
+        text: 'Garde un bouton enfoncé en écrivant : celui du bas surligne, celui du haut gomme, le temps du geste. Un clic sans écrire garde l’outil, un second clic rend le précédent. L’embout gomme efface toujours. Dans l’APK, le Focus Pen Pro peut aussi gommer en le pinçant, annuler en le tapant deux fois et changer de page en glissant le doigt dessus. Si le pincement ouvre le menu de HyperOS (capture, enregistrement), Boutons du stylet propose d’ouvrir le réglage de la tablette : choisis-y une autre action que le panneau de raccourcis. L’icône Boutons du stylet montre le signal reçu quand tu appuies et permet de choisir l’action : gomme, surligneur, déplacer, annuler, rétablir, page suivante ou précédente, passer au clavier.',
+      },
+      {
+        icon: 'undo',
+        title: 'Annuler et rétablir dans un carnet',
+        text: 'Ctrl+Z annule et Ctrl+Y (ou Ctrl+Maj+Z) rétablit, dans l’ordre où tu as travaillé : traits, texte mot par mot, mise en forme, zones et photos de la page. Les deux flèches de la barre font la même chose sans clavier.',
       },
       {
         icon: 'file',
@@ -107,7 +112,7 @@ const SECTIONS = [
       {
         icon: 'book',
         title: 'Transformer une note en carnet',
-        text: 'Dans une note Markdown, utilise En carnet (web) ou l’icône de livre (APK). Un carnet paginé est créé à côté : titres, listes, citations, cases, tableaux, code et images intégrées sont repris. La note d’origine ne change pas. Sur le web, le clic droit sur la note propose la même action.',
+        text: 'Dans une note Markdown, utilise En carnet (web) ou l’icône de livre (APK). Choisis Feuille continue ou Plusieurs pages : un carnet est créé à côté, avec les couleurs de l’aperçu pour les titres, le code et les citations. Titres, listes, citations, cases, tableaux, code et images intégrées sont repris. La note d’origine ne change pas. Sur le web, le clic droit sur la note propose la même action.',
       },
       {
         icon: 'edit',

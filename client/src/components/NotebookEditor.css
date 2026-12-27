@@ -48,6 +48,7 @@
 .notebook-zone-text h3 { font-size: 24px; font-weight: 800; }
 .notebook-zone-text blockquote { border-left: 3px solid #b9a9dd; padding-left: 14px; }
 .notebook-zone-text ul, .notebook-zone-text ol { margin: 0; padding-left: 1.3em; }
+.notebook-zone-text li::marker { color: #6041ac; }
 .notebook-zone-text :is(b, strong) { font-weight: 800; -webkit-text-stroke: .02em currentColor; }
 .notebook-text-zone.editable { outline: 1px dashed #81809699; }
 .notebook-text-zone.selected { outline: 2px solid #7652d2; }

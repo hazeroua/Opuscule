@@ -1,0 +1,18 @@
+[
+  {
+    "markdown": "# Un *titre*\n## Deux [[Note|lien]]\n### Trois\n#### Quatre\ntexte `code` **gras**",
+    "html": "<h1><span style=\"color:#6041ac\">Un <i>titre</i></span></h1><h2><span style=\"color:#255aa8\">Deux <span style=\"color:#2860b1\"><u>lien</u></span></span></h2><h3><span style=\"color:#8c500b\">Trois</span></h3><h3><span style=\"color:#5c5c5c\">Quatre</span></h3><p>texte <span style=\"font-family:monospace;color:#6041ac\">code</span> <b>gras</b></p>"
+  },
+  {
+    "markdown": "> cité **fort**\n> encore\n>\n> - point\n\nfin",
+    "html": "<blockquote><span style=\"color:#5c5c5c\"><i>cité <b>fort</b></i></span></blockquote><blockquote><span style=\"color:#5c5c5c\"><i>encore</i></span></blockquote><ul><li>point</li></ul><p><br></p><p>fin</p>"
+  },
+  {
+    "markdown": "```\ncode\n```\n\n| A | B |\n|---|---|\n| 1 | `2` |",
+    "html": "<p><span style=\"font-family:monospace\">code</span></p><p><br></p><p><b><span style=\"font-family:monospace\">A │ B</span></b></p><p><span style=\"font-family:monospace\">──┼──</span></p><p><span style=\"font-family:monospace\">1 │ 2</span></p>"
+  },
+  {
+    "markdown": "- a `x`\n- [ ] faire\n\n## Avec `code`",
+    "html": "<ul><li>a <span style=\"font-family:monospace;color:#6041ac\">x</span></li></ul><p>☐ faire</p><p><br></p><h2><span style=\"color:#255aa8\">Avec <span style=\"font-family:monospace;color:#6041ac\">code</span></span></h2>"
+  }
+]

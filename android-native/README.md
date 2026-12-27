@@ -86,7 +86,8 @@ stylet comprennent l’opacité et trois formes.
 Maintenir un bouton du stylet en écrivant donne la gomme ou le surligneur le temps du
 geste; un clic garde l’outil. `Boutons du stylet` affiche le signal reçu et règle les
 actions, y compris les gestes du Focus Pen Pro de Xiaomi. En mode `Clavier`, glisser
-le stylet déplace la feuille.
+le stylet déplace la feuille. Ctrl+Z et Ctrl+Y parcourent l’historique de la page.
+Si pincer le stylet ouvre le menu de HyperOS, ce même panneau mène au réglage à changer.
 
 L’icône de livre d’une note Markdown crée un carnet paginé à côté d’elle. Dans une zone
 de texte, le Markdown tapé ou collé est mis en forme. L’icône d’export du carnet
