@@ -3,7 +3,6 @@ package fr.opuscule.android.ui
 import android.os.Build
 import android.view.MotionEvent
 import androidx.compose.ui.geometry.Offset
-import fr.opuscule.android.data.NotebookWidth
 
 internal data class InkPoint(val position: Offset, val pressure: Float)
 
@@ -33,14 +32,17 @@ internal class NotebookPenInput {
     private var stroke: NotebookPenStroke? = null
     private val points = mutableListOf<InkPoint>()
     private var scrolling = false
+    val drawing: Boolean get() = stroke != null
+    val activePointer: Int get() = activeId
+    /** One finger is moving the sheet, so releasing it may start a fling. */
+    val panning: Boolean get() = lastTouch != null && !scrolling && stroke == null
     private var lastTouch: Offset? = null
-    private data class Fingers(val center: Offset, val localCenter: Offset, val span: Float)
+    private data class Fingers(val center: Offset, val span: Float)
     private var lastFingers: Fingers? = null
 
     fun onMotionEvent(
         event: MotionEvent,
-        surfaceWidth: Int,
-        surfaceHeight: Int,
+        toPage: (Offset) -> Offset,
         tool: String,
         color: String,
         width: Int,
@@ -48,19 +50,12 @@ internal class NotebookPenInput {
         capture: (Boolean) -> Unit,
         preview: (NotebookPenStroke?) -> Unit,
         commit: (NotebookPenStroke) -> Unit,
-        logicalWidth: Float = NotebookWidth,
         opacity: Float = defaultInkOpacity(tool),
         canDraw: Boolean = true,
         transform: (NotebookTransform) -> Unit = {},
     ): Boolean {
-        if (surfaceWidth <= 0 || surfaceHeight <= 0) return false
-        val scale = logicalWidth / surfaceWidth
-
         fun addSample(x: Float, y: Float, pressure: Float) {
-            val position = Offset(
-                x.coerceIn(0f, surfaceWidth.toFloat()) * scale,
-                y.coerceIn(0f, surfaceHeight.toFloat()) * scale,
-            )
+            val position = toPage(Offset(x, y))
             val previous = points.lastOrNull()?.position
             if (previous == null || (previous - position).getDistance() >= .9f) {
                 val value = if (isPen(activeType) && pressure > 0) pressure.coerceAtMost(1f) else .5f
@@ -80,9 +75,9 @@ internal class NotebookPenInput {
             addSample(event.getX(index), event.getY(index), event.getPressure(index))
         }
 
-        fun publish() {
-            preview(stroke?.copy(points = points.toList()))
-        }
+        // The live stroke shares the growing list: copying it for every sample
+        // would make long strokes slower and slower.
+        fun publish() = preview(stroke)
 
         fun finish(cancelled: Boolean) {
             val complete = stroke?.copy(points = points.toList())
@@ -99,7 +94,7 @@ internal class NotebookPenInput {
             val inverted = activeType == MotionEvent.TOOL_TYPE_ERASER
             val eraseButton = event.isButtonPressed(MotionEvent.BUTTON_STYLUS_SECONDARY)
             val selected = if (inverted || eraseButton) "eraser" else tool
-            stroke = NotebookPenStroke(selected, color, width, if (selected == "eraser") .24f else opacity, emptyList())
+            stroke = NotebookPenStroke(selected, color, width, if (selected == "eraser") .24f else opacity, points)
             addSamples(index)
             capture(true)
             publish()
@@ -112,11 +107,10 @@ internal class NotebookPenInput {
         fun fingerPair(pair: List<Int>): Fingers? {
             if (pair.size != 2) return null
             val (a, b) = pair
-            // Screen coordinates stay stable when the underlying canvas scrolls.
             val first = Offset(event.getX(a), event.getY(a))
             val second = Offset(event.getX(b), event.getY(b))
             val local = (first + second) / 2f
-            return Fingers(local + Offset(event.rawX - event.x, event.rawY - event.y), local, (first - second).getDistance())
+            return Fingers(local, (first - second).getDistance())
         }
 
         val index = event.actionIndex
@@ -127,7 +121,7 @@ internal class NotebookPenInput {
                 if (type == MotionEvent.TOOL_TYPE_MOUSE && event.isButtonPressed(MotionEvent.BUTTON_SECONDARY)) return false
                 if (canDraw && (!penOnly || isPen(type) || type == MotionEvent.TOOL_TYPE_MOUSE)) start(index)
                 else {
-                    if (!isPen(type)) lastTouch = Offset(event.rawX, event.rawY)
+                    if (!isPen(type)) lastTouch = Offset(event.x, event.y)
                     capture(true)
                 }
             }
@@ -152,17 +146,17 @@ internal class NotebookPenInput {
                     if (next != null && previous != null) {
                         val zoom = if (previous.span > 12f && next.span > 12f) next.span / previous.span else 1f
                         val pan = previous.center - next.center
-                        transform(NotebookTransform(pan, zoom, next.localCenter + pan))
+                        transform(NotebookTransform(pan, zoom, previous.center))
                     }
                     lastFingers = next
                     return true
                 }
                 if (stroke == null) {
-                    val next = Offset(event.rawX, event.rawY)
+                    val next = Offset(event.x, event.y)
                     val previous = lastTouch
                     if (previous != null) {
                         val pan = previous - next
-                        transform(NotebookTransform(pan, 1f, Offset(event.x, event.y) + pan))
+                        transform(NotebookTransform(pan, 1f, previous))
                     }
                     lastTouch = next
                     return true

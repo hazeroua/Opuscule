@@ -24,7 +24,7 @@ $sdkCandidates = @(
 ) | Where-Object { $_ -and (Test-Path $_) }
 $sdk = $sdkCandidates | Select-Object -First 1
 if (-not $sdk) {
-  throw 'SDK Android introuvable. Ouvre Android Studio > SDK Manager et installe Android SDK Platform 35.'
+  throw 'SDK Android introuvable. Ouvre Android Studio > SDK Manager et installe Android SDK Platform 36.'
 }
 
 $escapedSdk = $sdk.Replace('\', '\\')

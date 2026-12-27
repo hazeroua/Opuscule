@@ -12,6 +12,44 @@ internal data class NotebookRevision(val content: String, val createdAt: String,
 internal fun notebookPage(id: String = UUID.randomUUID().toString()): JSONObject =
     JSONObject().put("id", id).put("html", "").put("photos", JSONArray()).put("strokes", JSONArray())
 
+internal fun JSONArray.objects(): List<JSONObject> = (0 until length()).mapNotNull(::optJSONObject)
+
+/** Values are shared, so an edit costs the edited page only and never the photos or ink around it. */
+internal fun JSONObject.shallowCopy(): JSONObject = JSONObject().also { copy -> keys().forEach { copy.put(it, get(it)) } }
+
+/** Published books are never mutated: autosave serializes them on another thread. */
+internal fun JSONObject.editBook(action: (JSONObject) -> Unit): JSONObject = shallowCopy().also { copy ->
+    copy.put("paper", getJSONObject("paper").shallowCopy())
+    copy.put("pages", JSONArray(getJSONArray("pages").objects()))
+    action(copy)
+}
+
+internal fun JSONObject.editBookPage(id: String, action: (JSONObject) -> Unit): JSONObject = editBook { copy ->
+    val pages = copy.getJSONArray("pages")
+    val index = pages.objects().indexOfFirst { it.optString("id") == id }
+    if (index >= 0) {
+        val page = pages.getJSONObject(index).shallowCopy()
+        listOf("photos", "textBoxes").forEach { field ->
+            page.optJSONArray(field)?.let { items -> page.put(field, JSONArray(items.objects().map { it.shallowCopy() })) }
+        }
+        pages.put(index, page)
+        action(page)
+    }
+}
+
+private val visibleHtml = Regex("<[^>]*>|&nbsp;|&#160;|\\s")
+
+/** Pages used to carry one implicit text area. Its content becomes an ordinary zone; an empty one disappears. */
+private fun movePageTextToZone(page: JSONObject) {
+    val html = page.optString("html")
+    if (visibleHtml.replace(html, "").isNotEmpty()) {
+        val zones = page.optJSONArray("textBoxes")?.objects().orEmpty()
+        val body = JSONObject().put("id", page.getString("id") + "-body").put("x", 65).put("y", 60).put("width", 870).put("html", html)
+        page.put("textBoxes", JSONArray(listOf(body) + zones))
+    }
+    page.put("html", "")
+}
+
 private fun defaultPaper() = JSONObject().put("kind", "plain").put("color", "#ffffff").put("spacing", 28)
 
 internal fun newNotebook(title: String): JSONObject = JSONObject()
@@ -57,6 +95,8 @@ internal fun parseNotebook(content: String): JSONObject? = runCatching {
         for (index in 0 until pages.length()) {
             val page = pages.getJSONObject(index)
             if (page.opt("html") !is String) page.put("html", "")
+            if (!page.isNull("textBoxes")) page.getJSONArray("textBoxes")
+            movePageTextToZone(page)
             val id = page.getString("id")
             normalizeItems(page, "photos", "$id-photo")
             normalizeItems(page, "textBoxes", "$id-text")
@@ -89,6 +129,7 @@ internal fun parseNotebook(content: String): JSONObject? = runCatching {
             )
             else -> continue
         }
+        movePageTextToZone(page)
         pages.put(page)
     }
     if (pages.length() > 0) next.put("pages", pages)

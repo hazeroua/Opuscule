@@ -956,7 +956,6 @@ class ApiClient {
 }
 
 private fun JSONArray?.orEmpty(): JSONArray = this ?: JSONArray()
-private fun JSONArray.objects(): List<JSONObject> = (0 until length()).mapNotNull(::optJSONObject)
 // Preserve positions: correct_index refers to the original JSON array index.
 private fun JSONArray.strings(): List<String> = (0 until length()).map { index -> optString(index) }
 private fun JSONObject.nullable(key: String): String? =

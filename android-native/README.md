@@ -25,7 +25,7 @@ routes mobiles et conserve le jeton de session chiffré par Android Keystore.
 ## Ouvrir le projet
 
 1. Installer Android Studio.
-2. Dans le premier assistant, installer `Android SDK Platform 35`,
+2. Dans le premier assistant, installer `Android SDK Platform 36`,
    `Android SDK Build-Tools` et `Android SDK Platform-Tools`.
 3. Ouvrir le dossier `android-native` dans Android Studio.
 4. Attendre la synchronisation Gradle, puis lancer `app` sur un téléphone ou un
@@ -71,10 +71,12 @@ Sur tablette, l’arbre de fichiers reste à gauche et les fichiers ouverts sont
 accessibles en haut. Maintiens un dossier pour créer l’un des huit types
 proposés à cet endroit. Retour revient à l’arbre et garde l’onglet ouvert.
 Le bouton sur le bord de l’arbre ouvre ou ferme la barre latérale.
-`Clavier` met le texte en forme et l’icône `Ajouter une zone de texte`
-place du texte sur la feuille. En mode `Photo`, sélectionne une image pour la
+En mode `Clavier`, `+ Zone de texte` permet de dessiner une zone à la taille voulue;
+ses poignées la redimensionnent. La mise en forme et Ctrl+B/I/U s’appliquent aussi
+aux prochains caractères tapés. En mode `Photo`, sélectionne une image pour la
 déplacer, tirer sa poignée, la faire pivoter et choisir son plan par rapport au texte.
-L’encre reste au premier plan. `Lecture` garde la feuille, le zoom et les pages à l’écran.
+L’encre reste au premier plan. `Lecture` fait défiler toutes les pages à la suite.
+Si l’encre s’affiche mal sur un appareil, désactive `Encre instantanée` dans `Réglages du papier`.
 
 En mode `Stylet`, le stylet actif écrit et un doigt déplace la feuille. Deux doigts
 permettent aussi de la déplacer ou de zoomer au milieu du geste. Active

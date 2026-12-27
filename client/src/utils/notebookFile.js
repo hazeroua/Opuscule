@@ -27,6 +27,15 @@ export function isNotebookFile(file) {
   return parsed?.philoweek_type === 'notebook' || (!parsed && /"philoweek_type"\s*:\s*"notebook"/.test(file.content || ''))
 }
 
+// Pages used to carry one implicit text area. Its content becomes an ordinary
+// zone and an empty one disappears. Kept identical to Notebook.kt on Android.
+function movePageTextToZone(page) {
+  const html = typeof page.html === 'string' ? page.html : ''
+  if (!html.replace(/<[^>]*>|&nbsp;|&#160;|\s/g, '')) return { ...page, html: '' }
+  const body = { id: `${page.id}-body`, x: 65, y: 60, width: 870, html }
+  return { ...page, html: '', textBoxes: [body, ...(page.textBoxes || [])] }
+}
+
 export function parseNotebook(content) {
   try {
     const data = decodeNotebookJson(content)
@@ -43,8 +52,8 @@ export function parseNotebook(content) {
           return { ...item, id }
         })
       }
-      const pages = normalizeItems(data.pages, 'page').map(page => ({
-        ...page, html: typeof page.html === 'string' ? page.html : '',
+      const pages = normalizeItems(data.pages, 'page').map(movePageTextToZone).map(page => ({
+        ...page,
         photos: normalizeItems(page.photos, `${page.id}-photo`),
         strokes: normalizeItems(page.strokes, `${page.id}-stroke`).map(stroke => {
           if (!Array.isArray(stroke.points) || stroke.points.some(p => !p || !Number.isFinite(p.x) || !Number.isFinite(p.y))) throw new Error('Invalid stroke')
@@ -65,7 +74,7 @@ export function parseNotebook(content) {
       else if (block.type === 'image') {
         page.photos = [{ id: page.id, src: block.src, caption: block.caption || '', x: 70, y: 70, width: 860 }]
       } else return []
-      return [page]
+      return [movePageTextToZone(page)]
     })
     return { philoweek_type: 'notebook', version: 2, title: data.title, paper: { ...defaultPaper, ...data.paper }, pages: pages.length ? pages : [newPage()] }
   } catch { return null }

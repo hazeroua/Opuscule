@@ -92,7 +92,7 @@ const SECTIONS = [
       {
         icon: 'edit',
         title: 'Texte et stylet',
-        text: 'Clavier permet de poser une zone de texte à l’endroit choisi. Stylet trace à main levée ou dessine un trait droit, un cercle ou un rectangle, avec une opacité réglable. Glisse au doigt pour te déplacer et pince à deux doigts pour zoomer autour du geste. Active Dessiner au doigt pour utiliser un stylet passif.',
+        text: 'La page est vierge : en mode Clavier, + Zone de texte permet de dessiner une zone à la taille voulue, puis ses poignées la redimensionnent. Gras, police et Ctrl+B s’appliquent aussi à ce que tu vas taper. Stylet trace à main levée ou dessine un trait droit, un cercle ou un rectangle, avec une opacité réglable. Glisse au doigt pour te déplacer et pince à deux doigts pour zoomer autour du geste. Active Dessiner au doigt pour utiliser un stylet passif.',
       },
       {
         icon: 'image',

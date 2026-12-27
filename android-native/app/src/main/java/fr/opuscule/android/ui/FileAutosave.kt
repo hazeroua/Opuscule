@@ -5,17 +5,20 @@ import fr.opuscule.android.AppState
 import fr.opuscule.android.data.FileDetail
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 
-internal class FileAutosave(
+internal class FileAutosave<T>(
     private val state: AppState,
     private var remote: FileDetail,
     private val scope: CoroutineScope,
-    initialContent: String,
-    private val content: () -> String,
+    initialContent: T,
+    private val serialize: (T) -> String,
+    private val content: () -> T,
 ) {
     private val saves = Mutex()
     private var saved by mutableStateOf(initialContent)
@@ -45,7 +48,7 @@ internal class FileAutosave(
                 try {
                     do {
                         val snapshot = content()
-                        remote = state.api.updateFile(token, remote, snapshot)
+                        remote = state.api.updateFile(token, remote, withContext(Dispatchers.Default) { serialize(snapshot) })
                         saved = snapshot
                     } while (after != null && dirty)
                     after?.invoke()
@@ -63,10 +66,14 @@ internal class FileAutosave(
 }
 
 @Composable
-internal fun rememberFileAutosave(state: AppState, file: FileDetail, content: String, initialContent: String = file.content): FileAutosave {
+internal fun rememberFileAutosave(state: AppState, file: FileDetail, content: String): FileAutosave<String> =
+    rememberFileAutosave(state, file, content, file.content) { it }
+
+@Composable
+internal fun <T> rememberFileAutosave(state: AppState, file: FileDetail, content: T, initialContent: T, serialize: (T) -> String): FileAutosave<T> {
     val latest by rememberUpdatedState(content)
     val scope = rememberCoroutineScope()
-    val autosave = remember(file.id) { FileAutosave(state, file, scope, initialContent) { latest } }
+    val autosave = remember(file.id) { FileAutosave(state, file, scope, initialContent, serialize) { latest } }
     LaunchedEffect(content, file.canEdit) {
         if (file.canEdit && autosave.dirty) {
             delay(850)
@@ -77,7 +84,7 @@ internal fun rememberFileAutosave(state: AppState, file: FileDetail, content: St
 }
 
 @Composable
-internal fun RegisterFileNavigation(navigation: NotebookNavigation?, fileId: String, autosave: FileAutosave) {
+internal fun RegisterFileNavigation(navigation: NotebookNavigation?, fileId: String, autosave: FileAutosave<*>) {
     DisposableEffect(navigation, fileId, autosave) {
         navigation?.beforeLeaving = { action -> autosave.save(action) }
         onDispose { navigation?.beforeLeaving = null }

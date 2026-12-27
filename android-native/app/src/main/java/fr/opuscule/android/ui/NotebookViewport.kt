@@ -27,6 +27,9 @@ internal class NotebookViewport(
         return NotebookCamera(zoom, (center - clampOrigin(desiredOrigin, newScale)) / newScale)
     }
 
+    /** Point of the sheet shown in the middle of the screen. */
+    fun visibleCenter(camera: NotebookCamera): Offset = (center - origin(camera)) / scale(camera)
+
     fun remaining(camera: NotebookCamera): Offset {
         val scale = scale(camera)
         val origin = origin(camera)

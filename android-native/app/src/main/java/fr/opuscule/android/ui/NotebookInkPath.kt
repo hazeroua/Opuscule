@@ -45,7 +45,7 @@ internal fun Path.smoothSide(points: List<Offset>, first: Boolean = true) {
 }
 
 internal fun pressureOutline(points: List<InkPoint>, width: Float): Path {
-    val radii = points.map { width * (.45f + it.pressure * 1.1f) / 2f }
+    val radii = points.map { pressureRadius(width, it.pressure) }
     val normals = points.indices.map { index ->
         val a = points[(index - 1).coerceAtLeast(0)].position
         val b = points[(index + 1).coerceAtMost(points.lastIndex)].position
