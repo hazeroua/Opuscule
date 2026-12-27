@@ -54,6 +54,7 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.compose.LifecycleResumeEffect
+import fr.opuscule.android.BuildConfig
 import fr.opuscule.android.AppState
 import fr.opuscule.android.data.FileDetail
 import fr.opuscule.android.data.NotebookWidth
@@ -360,14 +361,15 @@ internal fun NotebookScreen(
     var penSettings by remember { mutableStateOf(false) }
     LaunchedEffect(penSettings) { penButtons.listening = penSettings; penButtons.heard = null }
     LaunchedEffect(penButtons.xiaomi, penButtons.squeezeTaken) {
-        if (penButtons.xiaomi && penButtons.squeezeTaken && !inkPreferences.getBoolean("squeeze_told", false)) {
-            inkPreferences.edit().putBoolean("squeeze_told", true).apply()
+        if (penButtons.xiaomi && penButtons.squeezeTaken && !inkPreferences.getBoolean("squeeze_steps_told", false)) {
+            inkPreferences.edit().putBoolean("squeeze_steps_told", true).apply()
             penSettings = true
         }
     }
     LifecycleResumeEffect(penButtons) {
         PenButtons.active = penButtons
-        penButtons.squeezeTaken = XiaomiPen.squeezeOpensMenu(context)
+        penButtons.pinchSetting = XiaomiPen.setting(context, "stylus_pinch_status")
+        penButtons.doubleTapSetting = XiaomiPen.setting(context, "stylus_double_click_status")
         val xiaomi = XiaomiPen(context) { penButtons.xiaomi = it }.also { it.start() }
         onPauseOrDispose {
             xiaomi.stop()
@@ -545,7 +547,7 @@ internal fun NotebookScreen(
                             }
                         }
                     }
-                    if (editable && (mode == "ink" || mode == "text")) NotebookIcon(Icons.Rounded.SettingsRemote, "Boutons du stylet", selected = penSettings) { penSettings = !penSettings }
+                    if (editable && (mode == "ink" || mode == "text")) NotebookIcon(Icons.Rounded.SettingsRemote, "Gestes du stylet", selected = penSettings) { penSettings = !penSettings }
                     if (editable && mode != "read") {
                         NotebookIcon(Icons.Rounded.Tune, "Réglages du papier") { paperSettings = true }
                         if (!continuous) NotebookIcon(Icons.AutoMirrored.Rounded.NoteAdd, "Ajouter une page") {
@@ -766,13 +768,24 @@ private fun BoxScope.NotebookPenPanel(pen: PenButtons, close: () -> Unit) {
             Text("Tester mon stylet", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, color = Ink)
             NotebookButton("Fermer", onClick = close)
         }
-        Text("Approche le stylet de l’écran, puis appuie sur un bouton, pince-le ou glisse le doigt dessus.", style = MaterialTheme.typography.bodySmall, color = Muted)
-        if (pen.squeezeTaken) Column(
+        Text(
+            if (pen.xiaomi) "Ton stylet est tactile, sans bouton : pince-le une fois, tape-le deux fois ou glisse le doigt dessus."
+            else "Approche le stylet de l’écran, puis appuie sur un bouton, pince-le ou glisse le doigt dessus.",
+            style = MaterialTheme.typography.bodySmall, color = Muted,
+        )
+        if (pen.xiaomi && !pen.squeezeTaken && "squeeze" !in pen.received) Text(
+            "Le réglage de la tablette est bon. Pince le stylet une fois pour vérifier.", style = MaterialTheme.typography.labelLarge, color = Opuscule)
+        if (pen.squeezeTaken && (pen.xiaomi || pen.pinchSetting != null)) Column(
             Modifier.fillMaxWidth().background(OpusculeSoft, RoundedCornerShape(8.dp)).padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
-            Text("Le pincement ouvre le menu de HyperOS", style = MaterialTheme.typography.labelLarge, color = Opuscule)
-            Text("Tant que la tablette l’associe au panneau de raccourcis, aucune application ne le reçoit. Dans ses réglages de stylet, donne au pincement une autre action que ce panneau, par exemple la roue des couleurs. Ne choisis pas « Aucune », qui peut couper tout le stylet.",
-                style = MaterialTheme.typography.bodySmall, color = Ink)
+            Text(if (pen.pinchSetting == 0) "Le pincement est désactivé sur la tablette" else "Le pincement ouvre le menu de HyperOS", style = MaterialTheme.typography.labelLarge, color = Opuscule)
+            listOf(
+                "Opuscule ne peut pas changer ce réglage à ta place. À faire une seule fois :",
+                "1. Ouvre Paramètres de la tablette › Stylet et clavier › Stylet › Actions (les noms peuvent varier un peu).",
+                "2. Pincer : choisis la roue des couleurs, ou toute autre action que le panneau de raccourcis. Jamais « Désactivé ».",
+                "3. Taper deux fois : choisis une action différente de celle du pincement, pas « Désactivé » non plus.",
+                "4. Reviens ici et pince le stylet : « Signal reçu » doit s’afficher.",
+            ).forEach { Text(it, style = MaterialTheme.typography.bodySmall, color = Ink) }
             val context = LocalContext.current
             NotebookButton("Ouvrir les réglages du stylet", selected = true) { XiaomiPen.openPenSettings(context) }
         }
@@ -782,26 +795,45 @@ private fun BoxScope.NotebookPenPanel(pen: PenButtons, close: () -> Unit) {
             Modifier.fillMaxWidth().background(if (heard == null) SurfacePressed else OpusculeSoft, RoundedCornerShape(8.dp)).padding(10.dp),
             color = if (heard == null) Muted else Opuscule, style = MaterialTheme.typography.labelLarge,
         )
-        val shown = listOf("primary", "secondary") + (if (pen.xiaomi) xiaomiGestures else emptyList()) +
+        // A Focus Pen Pro has no button: they only show if one is pressed, on another pen.
+        val shown = (if (pen.xiaomi) xiaomiGestures + listOf("primary", "secondary").filter { it in pen.received } else listOf("primary", "secondary")) +
             pen.actions.keys.filter { it.startsWith("key:") || it == heard || it == "tertiary" || it == "tail" }.sorted()
         shown.distinct().forEach { source ->
             Row(
                 Modifier.fillMaxWidth().background(if (source == heard) OpusculeSoft else Color.Transparent, RoundedCornerShape(8.dp)).padding(start = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(penSourceName(source), Modifier.weight(1f), style = MaterialTheme.typography.labelMedium, color = Ink)
+                Column(Modifier.weight(1f)) {
+                    Text(penSourceName(source), style = MaterialTheme.typography.labelMedium, color = Ink)
+                    if (pen.xiaomi && source in xiaomiGestures) Text(
+                        when {
+                            source == "squeeze" && pen.squeezeTaken -> "Gardé par la tablette"
+                            source == "doubletap" && pen.doubleTapSetting == 0 -> "Désactivé sur la tablette"
+                            source == "doubletap" && pen.doubleTapSetting != null && pen.doubleTapSetting == pen.pinchSetting -> "Même action que le pincement sur la tablette : change l’une des deux"
+                            source in pen.received -> "Déjà reçu"
+                            else -> "Pas encore reçu"
+                        }, style = MaterialTheme.typography.bodySmall, color = Muted)
+                }
                 NotebookMenu(penActions[pen.actions[source]] ?: "Rien", penActions.values.toList()) { pen.assign(source, penActions.keys.elementAt(it)) }
             }
         }
         Text("Mode d’emploi", style = MaterialTheme.typography.titleSmall, color = Ink)
-        listOf(
+        (if (pen.xiaomi) listOf(
+            "Pince une fois : la gomme sort, un second pincement rend l’outil précédent.",
+            "Garde le stylet pincé en écrivant : la gomme ne dure que ce temps-là.",
+            "Tape deux fois dessus : le dernier geste est annulé.",
+            "Glisse le doigt dessus : la page change.",
+        ) else listOf(
             "Garde le bouton enfoncé et écris : la gomme ou le surligneur ne dure que ce temps-là.",
             "Clique sans écrire : l’outil reste choisi, un second clic rend le précédent.",
             "L’embout gomme efface toujours, sans réglage.",
-            "En mode Clavier, glisse le stylet pour te déplacer et touche une zone pour y écrire.",
-            if (pen.xiaomi) "Focus Pen Pro reconnu : pincer, taper deux fois et glisser sur le stylet agissent aussi dans le carnet."
-            else "Un signal inconnu s’ajoute à cette liste dès qu’il est reçu. Si rien ne s’affiche, la tablette garde ce bouton pour elle : regarde ses réglages de stylet.",
-        ).forEach { Text("• $it", style = MaterialTheme.typography.bodySmall, color = Ink) }
+            "Un signal inconnu s’ajoute à cette liste dès qu’il est reçu. Si rien ne s’affiche, la tablette garde ce bouton pour elle : regarde ses réglages de stylet.",
+        )).plus("En mode Clavier, glisse le stylet pour te déplacer et touche une zone pour y écrire.")
+            .forEach { Text("• $it", style = MaterialTheme.typography.bodySmall, color = Ink) }
+        if (pen.xiaomi) Text(
+            "Opuscule ${BuildConfig.VERSION_NAME} · pincement ${pen.pinchSetting ?: "?"} · double tape ${pen.doubleTapSetting ?: "?"} · reçus : ${pen.received.joinToString { penSourceName(it) }.ifEmpty { "aucun" }}",
+            style = MaterialTheme.typography.bodySmall, color = Muted,
+        )
     }
 }
 

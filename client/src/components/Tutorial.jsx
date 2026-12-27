@@ -97,7 +97,7 @@ const SECTIONS = [
       {
         icon: 'stylus',
         title: 'Boutons et gestes du stylet',
-        text: 'Garde un bouton enfoncé en écrivant : celui du bas surligne, celui du haut gomme, le temps du geste. Un clic sans écrire garde l’outil, un second clic rend le précédent. L’embout gomme efface toujours. Dans l’APK, le Focus Pen Pro peut aussi gommer en le pinçant, annuler en le tapant deux fois et changer de page en glissant le doigt dessus. Si le pincement ouvre le menu de HyperOS (capture, enregistrement), Boutons du stylet propose d’ouvrir le réglage de la tablette : choisis-y une autre action que le panneau de raccourcis. L’icône Boutons du stylet montre le signal reçu quand tu appuies et permet de choisir l’action : gomme, surligneur, déplacer, annuler, rétablir, page suivante ou précédente, passer au clavier.',
+        text: 'Garde un bouton enfoncé en écrivant : celui du bas surligne, celui du haut gomme, le temps du geste. Un clic sans écrire garde l’outil, un second clic rend le précédent. L’embout gomme efface toujours. Dans l’APK, le Focus Pen Pro peut aussi gommer en le pinçant, annuler en le tapant deux fois et changer de page en glissant le doigt dessus. Ce stylet n’a pas de bouton : si le pincement ouvre le menu de HyperOS (capture, enregistrement), va dans Paramètres de la tablette › Stylet et clavier › Stylet › Actions. Pour Pincer, choisis la roue des couleurs plutôt que le panneau de raccourcis ; pour Taper deux fois, une action différente ; jamais Désactivé. L’icône Gestes du stylet rappelle ces étapes, montre le signal reçu et permet de choisir l’action : gomme, surligneur, déplacer, annuler, rétablir, page suivante ou précédente, passer au clavier.',
       },
       {
         icon: 'undo',

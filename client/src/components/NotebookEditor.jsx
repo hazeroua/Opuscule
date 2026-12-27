@@ -659,13 +659,13 @@ function PenSettings({ pen }) {
   }, [pen])
   const sources = [...new Set([...Object.keys(penSources), ...Object.keys(actions)])]
   return <>
-    <Tool icon="stylus" label="Boutons du stylet" aria-haspopup="dialog" onClick={event => {
+    <Tool icon="stylus" label="Gestes du stylet" aria-haspopup="dialog" onClick={event => {
       const rect = event.currentTarget.getBoundingClientRect()
       panel.current.style.top = `${rect.bottom + 5}px`
       panel.current.style.left = `${Math.max(8, Math.min(rect.left, window.innerWidth - 348))}px`
       panel.current.togglePopover()
     }} />
-    <div ref={panel} popover="auto" role="dialog" aria-label="Boutons du stylet" className="notebook-settings-panel notebook-pen-panel"
+    <div ref={panel} popover="auto" role="dialog" aria-label="Gestes du stylet" className="notebook-settings-panel notebook-pen-panel"
       onContextMenu={event => event.preventDefault()}
       onPointerDown={event => pen.sync(event)} onPointerMove={event => pen.sync(event)} onPointerUp={event => pen.sync(event)}>
       <strong>Tester mon stylet</strong>
@@ -682,7 +682,7 @@ function PenSettings({ pen }) {
         <li>Clique sans écrire : l’outil reste choisi, un second clic rend le précédent.</li>
         <li>L’embout gomme efface toujours, sans réglage.</li>
         <li>En mode Clavier, glisse le stylet pour te déplacer et touche une zone pour y écrire.</li>
-        <li>Si rien ne s’affiche ici, le navigateur ne reçoit pas ce bouton. L’application Android en reconnaît davantage, dont les gestes du Focus Pen Pro.</li>
+        <li>Si rien ne s’affiche ici, le navigateur ne reçoit pas ce bouton. Le Focus Pen Pro n’a pas de bouton : pincer, taper deux fois et glisser dessus ne marchent que dans l’application Android.</li>
       </ul>
     </div>
   </>

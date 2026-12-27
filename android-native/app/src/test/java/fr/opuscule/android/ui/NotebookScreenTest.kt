@@ -178,7 +178,7 @@ class NotebookScreenTest {
         compose.onNodeWithText("2 / 2").assertExists()
 
         // An unknown signal is learnt from the settings, then does what was chosen.
-        compose.onNodeWithContentDescription("Boutons du stylet").performScrollTo().performClick()
+        compose.onNodeWithContentDescription("Gestes du stylet").performScrollTo().performClick()
         compose.waitForIdle()
         button(true, KeyEvent.KEYCODE_PAGE_UP); button(false, KeyEvent.KEYCODE_PAGE_UP)
         compose.waitForIdle()
@@ -238,12 +238,27 @@ class NotebookScreenTest {
     @Test fun theTabletSettingThatKeepsTheSqueezeIsExplained() {
         android.provider.Settings.System.putInt(compose.activity.contentResolver, "stylus_pinch_status", 5)
         open("""{"id":"a"}""")
-        compose.onNodeWithContentDescription("Boutons du stylet").performScrollTo().performClick()
+        compose.onNodeWithContentDescription("Gestes du stylet").performScrollTo().performClick()
+        compose.runOnUiThread { PenButtons.active!!.xiaomi = true }
         compose.waitForIdle()
         shot("stylet-hyperos")
+        // This pen has no button, only gestures.
+        compose.onNodeWithText("Bouton du bas").assertDoesNotExist()
+        compose.onNodeWithText("Pincer le stylet").assertExists()
         compose.onNodeWithText("Ouvrir les réglages du stylet").assertExists()
-        button(true, KeyEvent.KEYCODE_BUTTON_7)
+        // Back from the settings with another action, the same as the double tap.
+        compose.runOnUiThread { PenButtons.active!!.run { pinchSetting = 3; doubleTapSetting = 3 } }
+        compose.onNodeWithText("Ouvrir les réglages du stylet").assertDoesNotExist()
+        compose.onNodeWithText("Le réglage de la tablette est bon", substring = true).assertExists()
+        compose.onNodeWithText("Même action que le pincement", substring = true).assertExists()
+        compose.runOnUiThread { PenButtons.active!!.doubleTapSetting = 1 }
+        button(true, KeyEvent.KEYCODE_BUTTON_7); button(false, KeyEvent.KEYCODE_BUTTON_7)
         compose.waitForIdle()
+        shot("stylet-recu")
+        compose.onNodeWithText("Signal reçu : Pincer le stylet").assertExists()
+        compose.onNodeWithText("Le réglage de la tablette est bon", substring = true).assertDoesNotExist()
+        // Once received, a tablet that does not tell its setting is no longer suspected.
+        compose.runOnUiThread { PenButtons.active!!.pinchSetting = null }
         compose.onNodeWithText("Ouvrir les réglages du stylet").assertDoesNotExist()
     }
 

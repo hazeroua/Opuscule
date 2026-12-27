@@ -90,8 +90,14 @@ internal class PenButtons(private val preferences: SharedPreferences? = null, pr
     var listening by mutableStateOf(false)
     var heard by mutableStateOf<String?>(null)
     var xiaomi by mutableStateOf(false)
-    /** HyperOS keeps the squeeze for its own shortcut menu; see [XiaomiPen.squeezeOpensMenu]. */
-    var squeezeTaken by mutableStateOf(false)
+    /** What the tablet does itself with a squeeze and a double tap, null when it does not tell; see [XiaomiPen.setting]. */
+    var pinchSetting by mutableStateOf<Int?>(null)
+    var doubleTapSetting by mutableStateOf<Int?>(null)
+    /** Signals that reached the application at least once, on this tablet. */
+    var received by mutableStateOf(preferences?.getStringSet("pen_received", null)?.toSet().orEmpty())
+        private set
+    /** HyperOS keeps the squeeze for its shortcut panel, or did until proven otherwise. */
+    val squeezeTaken get() = pinchSetting == ShortcutPanel || pinchSetting == 0 || (pinchSetting == null && "squeeze" !in received)
     private val down = LinkedHashMap<String, Press>()
     private val released = HashMap<String, Long>()
     private var buttons = 0
@@ -103,7 +109,11 @@ internal class PenButtons(private val preferences: SharedPreferences? = null, pr
 
     fun press(source: String, time: Long = Long.MAX_VALUE) {
         if (source in down) return
-        if (source == "squeeze") squeezeTaken = false
+        if (source == "squeeze" && pinchSetting == ShortcutPanel) pinchSetting = null
+        if (source !in received) {
+            received = received + source
+            preferences?.edit()?.putStringSet("pen_received", received)?.apply()
+        }
         // Android can announce the same press twice: with the pen's movement, then as a key.
         if (time - (released[source] ?: Long.MIN_VALUE / 2) in 0 until 60) { down[source] = Press("none"); return }
         if (listening) {
@@ -169,6 +179,7 @@ internal class PenButtons(private val preferences: SharedPreferences? = null, pr
 
     companion object {
         private const val Prefix = "pen."
+        const val ShortcutPanel = 5
         /** The notebook on screen. The activity sends it every pen event first. */
         var active: PenButtons? = null
     }
@@ -254,9 +265,8 @@ internal class XiaomiPen(private val context: Context, private val connected: (B
         private const val Package = "com.xiaomi.touchservice"
         private const val Engine = "$Package.pencilengine"
 
-        /** The action chosen in the settings of the tablet; with 5, "shortcut panel", applications never see the squeeze. */
-        fun squeezeOpensMenu(context: Context) =
-            runCatching { Settings.System.getInt(context.contentResolver, "stylus_pinch_status", -1) }.getOrDefault(-1) == 5
+        /** The action chosen in the settings of the tablet: 0 is off, 5 the shortcut panel, which applications never hear of. */
+        fun setting(context: Context, name: String): Int? = runCatching { Settings.System.getInt(context.contentResolver, name) }.getOrNull()
 
         fun openPenSettings(context: Context) {
             listOf(

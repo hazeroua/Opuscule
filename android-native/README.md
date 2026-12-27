@@ -84,10 +84,12 @@ permettent aussi de la déplacer ou de zoomer au milieu du geste. Active
 stylet comprennent l’opacité et trois formes.
 
 Maintenir un bouton du stylet en écrivant donne la gomme ou le surligneur le temps du
-geste; un clic garde l’outil. `Boutons du stylet` affiche le signal reçu et règle les
+geste; un clic garde l’outil. `Gestes du stylet` affiche le signal reçu et règle les
 actions, y compris les gestes du Focus Pen Pro de Xiaomi. En mode `Clavier`, glisser
 le stylet déplace la feuille. Ctrl+Z et Ctrl+Y parcourent l’historique de la page.
-Si pincer le stylet ouvre le menu de HyperOS, ce même panneau mène au réglage à changer.
+Le Focus Pen Pro n’a pas de bouton. Si le pincer ouvre le menu de HyperOS, change le réglage
+de la tablette : `Paramètres › Stylet et clavier › Stylet › Actions`, avec une autre action que
+le panneau de raccourcis pour `Pincer`, et une action différente pour `Taper deux fois`.
 
 L’icône de livre d’une note Markdown crée un carnet paginé à côté d’elle. Dans une zone
 de texte, le Markdown tapé ou collé est mis en forme. L’icône d’export du carnet
