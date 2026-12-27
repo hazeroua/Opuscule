@@ -64,7 +64,7 @@ function NoteToNotebookModal({ modal, hideModal }) {
     } catch (error) { toast(error.message, 'error'); setConverting(false) }
   }
   return <div className="modal" role="dialog" aria-label="Transformer en carnet">
-    <div className="modal-header"><h3>Transformer en carnet</h3><button className="icon-btn" aria-label="Fermer" onClick={hideModal}>×</button></div>
+    <div className="modal-header"><h3>Transformer en carnet</h3><button className="icon-btn" aria-label="Fermer" onClick={hideModal}><Icon name="close" size={15} /></button></div>
     <div className="modal-body">
       <p className="modal-hint">Les titres, le code et les citations gardent les couleurs de l’aperçu. La note ne change pas.</p>
       {[[true, 'Feuille continue', 'Tout sur une seule longue feuille, sans coupure'], [false, 'Plusieurs pages', 'Des feuilles à tourner, comme un cahier']].map(([continuous, label, detail]) =>
@@ -92,7 +92,7 @@ function NewNotebookModal({ modal, hideModal }) {
       toast(`Carnet « ${title} » créé`)
     } catch (error) { toast(error.message, 'error'); setSubmitting(false) }
   }
-  return <div className="modal"><div className="modal-header"><h3>Nouveau carnet</h3><button className="icon-btn" onClick={hideModal}>×</button></div><form className="modal-body" onSubmit={submit}><input ref={inputRef} className="modal-input" value={name} onChange={event => setName(event.target.value)} placeholder="Nom du carnet" /><p className="modal-hint">Texte, photos et dessin au stylet dans un même fichier.</p><div className="modal-actions"><button className="btn-primary" disabled={!name.trim() || submitting}>Créer</button><button type="button" className="btn-ghost" onClick={hideModal}>Annuler</button></div></form></div>
+  return <div className="modal"><div className="modal-header"><h3>Nouveau carnet</h3><button className="icon-btn" onClick={hideModal}><Icon name="close" size={15} /></button></div><form className="modal-body" onSubmit={submit}><input ref={inputRef} className="modal-input" value={name} onChange={event => setName(event.target.value)} placeholder="Nom du carnet" /><p className="modal-hint">Texte, photos et dessin au stylet dans un même fichier.</p><div className="modal-actions"><button className="btn-primary" disabled={!name.trim() || submitting}>Créer</button><button type="button" className="btn-ghost" onClick={hideModal}>Annuler</button></div></form></div>
 }
 
 function NewActorNetworkModal({ modal, hideModal }) {
@@ -125,7 +125,7 @@ function NewActorNetworkModal({ modal, hideModal }) {
 
   return (
     <div className="modal">
-      <div className="modal-header"><h3>Nouveau réseau d’acteurs</h3><button className="icon-btn" onClick={hideModal}>×</button></div>
+      <div className="modal-header"><h3>Nouveau réseau d’acteurs</h3><button className="icon-btn" onClick={hideModal}><Icon name="close" size={15} /></button></div>
       <form onSubmit={handleSubmit} className="modal-body">
         <input ref={inputRef} autoFocus={shouldAutoFocus()} className="modal-input" value={name} onChange={event => setName(event.target.value)} placeholder="Ex. Gouvernement français" />
         <p className="modal-hint">Crée un graphe JSON temporel de personnes, organisations et postes dont les titulaires changent selon l’année.</p>
@@ -173,7 +173,7 @@ function NewSpreadsheetModal({ modal, hideModal }) {
     <div className="modal spreadsheet-create-modal">
       <div className="modal-header">
         <h3>Nouveau tableur Excel</h3>
-        <button className="icon-btn" onClick={hideModal}>×</button>
+        <button className="icon-btn" onClick={hideModal}><Icon name="close" size={15} /></button>
       </div>
       <form onSubmit={handleSubmit} className="modal-body">
         <input
@@ -232,7 +232,7 @@ function NewDefinitionsModal({ modal, hideModal }) {
       await loadTree()
       await openFile(f.id)
       hideModal()
-      toast(`Definitions "${fileName}" creees`)
+      toast(`Définitions « ${fileName} » créées`)
     } catch (err) {
       toast(err.message, 'error')
       setSubmitting(false)
@@ -242,7 +242,7 @@ function NewDefinitionsModal({ modal, hideModal }) {
   return (
     <div className="modal">
       <div className="modal-header">
-        <h3>Nouvelles definitions</h3>
+        <h3>Nouvelles définitions</h3>
         <button className="icon-btn" onClick={hideModal}>x</button>
       </div>
       <form onSubmit={handleSubmit} className="modal-body">
@@ -255,10 +255,10 @@ function NewDefinitionsModal({ modal, hideModal }) {
           onChange={e => setName(e.target.value)}
           className="modal-input"
         />
-        <p className="modal-hint">Cree une fiche de mots et definitions, compatible avec la revision.</p>
+        <p className="modal-hint">Crée une fiche de mots et définitions, compatible avec la révision.</p>
         <div className="modal-actions">
           <button type="submit" className="btn-primary" disabled={!name.trim() || submitting}>
-            {submitting ? 'Creation...' : 'Creer'}
+            {submitting ? 'Création…' : 'Créer'}
           </button>
           <button type="button" className="btn-ghost" onClick={hideModal}>Annuler</button>
         </div>
@@ -290,7 +290,7 @@ function NewQuestionnaireModal({ modal, hideModal }) {
       await loadTree()
       await openFile(f.id)
       hideModal()
-      toast(`Questionnaire "${fileName}" cree`)
+      toast(`Questionnaire "${fileName}" créé`)
     } catch (err) {
       toast(err.message, 'error')
       setSubmitting(false)
@@ -313,10 +313,10 @@ function NewQuestionnaireModal({ modal, hideModal }) {
           onChange={e => setName(e.target.value)}
           className="modal-input"
         />
-        <p className="modal-hint">Cree un fichier JSON de questions, compatible revision random.</p>
+        <p className="modal-hint">Crée un fichier JSON de questions, compatible révision random.</p>
         <div className="modal-actions">
           <button type="submit" className="btn-primary" disabled={!name.trim() || submitting}>
-            {submitting ? 'Creation...' : 'Creer'}
+            {submitting ? 'Création…' : 'Créer'}
           </button>
           <button type="button" className="btn-ghost" onClick={hideModal}>Annuler</button>
         </div>
@@ -348,7 +348,7 @@ function NewGraphModal({ modal, hideModal }) {
       await loadTree()
       await openFile(f.id)
       hideModal()
-      toast(`Graphe "${fileName}" cree`)
+      toast(`Graphe "${fileName}" créé`)
     } catch (err) {
       toast(err.message, 'error')
       setSubmitting(false)
@@ -371,10 +371,10 @@ function NewGraphModal({ modal, hideModal }) {
           onChange={e => setName(e.target.value)}
           className="modal-input"
         />
-        <p className="modal-hint">Cree une carte visuelle pour organiser idees, objectifs, questions et ressources.</p>
+        <p className="modal-hint">Crée une carte visuelle pour organiser idées, objectifs, questions et ressources.</p>
         <div className="modal-actions">
           <button type="submit" className="btn-primary" disabled={!name.trim() || submitting}>
-            {submitting ? 'Creation...' : 'Creer'}
+            {submitting ? 'Création…' : 'Créer'}
           </button>
           <button type="button" className="btn-ghost" onClick={hideModal}>Annuler</button>
         </div>
@@ -415,7 +415,7 @@ function NewFileModal({ modal, hideModal }) {
     <div className="modal">
       <div className="modal-header">
         <h3>Nouveau fichier</h3>
-        <button className="icon-btn" onClick={hideModal}>✕</button>
+        <button className="icon-btn" onClick={hideModal} aria-label="Fermer"><Icon name="close" size={16} /></button>
       </div>
       <form onSubmit={handleSubmit} className="modal-body">
         <input
@@ -470,7 +470,7 @@ function NewFolderModal({ modal, hideModal }) {
     <div className="modal">
       <div className="modal-header">
         <h3>Nouveau dossier</h3>
-        <button className="icon-btn" onClick={hideModal}>✕</button>
+        <button className="icon-btn" onClick={hideModal} aria-label="Fermer"><Icon name="close" size={16} /></button>
       </div>
       <form onSubmit={handleSubmit} className="modal-body">
         <input
@@ -520,8 +520,8 @@ function LockFolderModal({ modal, hideModal }) {
   return (
     <div className="modal">
       <div className="modal-header">
-        <h3>🛡 Chiffrer le dossier</h3>
-        <button className="icon-btn" onClick={hideModal}>✕</button>
+        <h3><Icon name="shield" size={18} /> Chiffrer le dossier</h3>
+        <button className="icon-btn" onClick={hideModal} aria-label="Fermer"><Icon name="close" size={16} /></button>
       </div>
       <form onSubmit={handleSubmit} className="modal-body">
         <p className="modal-hint">
@@ -580,7 +580,7 @@ function DisableEncryptionModal({ modal, hideModal }) {
     <div className="modal">
       <div className="modal-header">
         <h3>Désactiver le chiffrement</h3>
-        <button className="icon-btn" onClick={hideModal}>✕</button>
+        <button className="icon-btn" onClick={hideModal} aria-label="Fermer"><Icon name="close" size={16} /></button>
       </div>
       <form onSubmit={handleSubmit} className="modal-body">
         <p className="modal-hint">
@@ -631,7 +631,7 @@ function ExportVaultModal({ hideModal }) {
     <div className="modal">
       <div className="modal-header">
         <h3>Exporter vers Obsidian</h3>
-        <button className="icon-btn" onClick={hideModal}>✕</button>
+        <button className="icon-btn" onClick={hideModal} aria-label="Fermer"><Icon name="close" size={16} /></button>
       </div>
       <form onSubmit={handleSubmit} className="modal-body">
         <p className="modal-hint">
@@ -720,7 +720,7 @@ function AccountModal({ hideModal }) {
     <div className="modal">
       <div className="modal-header">
         <h3>Compte</h3>
-        <button className="icon-btn" onClick={hideModal}>✕</button>
+        <button className="icon-btn" onClick={hideModal} aria-label="Fermer"><Icon name="close" size={16} /></button>
       </div>
       <div className="modal-body">
         <p className="modal-hint">Connecté en tant que <strong>{currentUser?.username}</strong></p>

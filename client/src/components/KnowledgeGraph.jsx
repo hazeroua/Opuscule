@@ -326,7 +326,7 @@ export default function KnowledgeGraph() {
         <div className="kg-title">
           <div>
             <h2>Graphe de la base</h2>
-            <span>{graph.nodes.length} noeud(s), {graph.edges.length} lien(s)</span>
+            <span>{graph.nodes.length} nœud(s), {graph.edges.length} lien(s)</span>
           </div>
         </div>
         <div className="kg-tools">
@@ -421,7 +421,7 @@ export default function KnowledgeGraph() {
                 <div className="kg-card-actions">
                   <button className="btn-primary" onClick={() => openFile(selected.id)}>Ouvrir</button>
                   <button className="btn-ghost" onClick={handleCopy} disabled={copying}>
-                    {copying ? 'Copie...' : 'Copier lies'}
+                    {copying ? 'Copie...' : 'Copier liés'}
                   </button>
                 </div>
               </div>
@@ -451,7 +451,7 @@ export default function KnowledgeGraph() {
                 {!references ? (
                   <p className="kg-muted">Recherche des contextes...</p>
                 ) : references.references.length === 0 ? (
-                  <p className="kg-muted">Aucun fichier ne semble appeler ce noeud.</p>
+                  <p className="kg-muted">Aucun fichier ne semble appeler ce nœud.</p>
                 ) : (
                   references.references.map((ref, index) => (
                     <article key={`${ref.source_id}-${index}`} className="kg-reference">
@@ -467,8 +467,8 @@ export default function KnowledgeGraph() {
             </>
           ) : (
             <div className="kg-side-empty">
-              <h3>Aucun noeud selectionne</h3>
-              <p>{graph.nodes.length} noeud(s), {graph.edges.length} lien(s)</p>
+              <h3>Aucun nœud sélectionné</h3>
+              <p>{graph.nodes.length} nœud(s), {graph.edges.length} lien(s)</p>
             </div>
           )}
         </aside>

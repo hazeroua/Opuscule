@@ -695,7 +695,7 @@ export default function ActorNetworkEditor() {
       {pasteOpen && (
         <div className="actor-network-overlay" role="dialog" aria-modal="true">
           <section className="actor-network-paste-panel">
-            <header><div><h3>Coller un réseau JSON</h3><p>Le contenu sera contrôlé nœud par nœud avant import.</p></div><button className="icon-btn" onClick={() => setPasteOpen(false)}>×</button></header>
+            <header><div><h3>Coller un réseau JSON</h3><p>Le contenu sera contrôlé nœud par nœud avant import.</p></div><button className="icon-btn" onClick={() => setPasteOpen(false)}><Icon name="close" size={15} /></button></header>
             <textarea autoFocus value={pasteText} onChange={event => setPasteText(event.target.value)} placeholder="{ ... }" spellCheck={false} />
             <footer><button className="btn-ghost" onClick={copyPrompt}><Icon name="copy" size={15} /> Copier le prompt</button><button className="btn-primary" disabled={!pasteText.trim()} onClick={() => loadImport(pasteText, 'JSON collé')}>Analyser</button></footer>
           </section>
@@ -886,7 +886,7 @@ function ActorImportReview({ draft, setDraft, onClose, onConfirm, toast }) {
     return (
       <div className="actor-network-overlay" role="dialog" aria-modal="true">
         <section className="actor-network-import-panel">
-          <header><div><span>Import · {draft.sourceName}</span><h3>Vérifier les relations</h3></div><button className="icon-btn" onClick={onClose}>×</button></header>
+          <header><div><span>Import · {draft.sourceName}</span><h3>Vérifier les relations</h3></div><button className="icon-btn" onClick={onClose}><Icon name="close" size={15} /></button></header>
           <div className="actor-network-import-progress"><i style={{ width: '100%' }} /></div>
           <div className="actor-network-import-body">
             <p className="actor-network-hint">Chaque relation retenue doit expliquer sa cause. Une relation vers un nœud écarté sera ignorée.</p>
@@ -931,7 +931,7 @@ function ActorImportReview({ draft, setDraft, onClose, onConfirm, toast }) {
   return (
     <div className="actor-network-overlay" role="dialog" aria-modal="true">
       <section className="actor-network-import-panel">
-        <header><div><span>Import · {draft.sourceName}</span><h3>Nœud {draft.index + 1} sur {draft.network.nodes.length}</h3></div><button className="icon-btn" onClick={onClose}>×</button></header>
+        <header><div><span>Import · {draft.sourceName}</span><h3>Nœud {draft.index + 1} sur {draft.network.nodes.length}</h3></div><button className="icon-btn" onClick={onClose}><Icon name="close" size={15} /></button></header>
         <div className="actor-network-import-progress"><i style={{ width: `${((draft.index + 1) / draft.network.nodes.length) * 100}%` }} /></div>
         <div className="actor-network-import-body">
           <label className="actor-network-import-select"><input type="checkbox" checked={Boolean(draft.selected[node.id])} onChange={event => setDraft(previous => ({ ...previous, selected: { ...previous.selected, [node.id]: event.target.checked } }))} /> Importer ce nœud</label>
@@ -947,7 +947,7 @@ function ActorImportReview({ draft, setDraft, onClose, onConfirm, toast }) {
             <label>Texte<textarea className="tall" value={node.details} onChange={event => updateNode({ details: event.target.value })} /></label>
             <div className="actor-network-grid-2"><YearField label="Visible dès" value={node.active_from} onChange={value => updateNode({ active_from: value })} /><YearField label="Visible jusqu’à" value={node.active_to} onChange={value => updateNode({ active_to: value })} /></div>
             <div className="actor-network-import-image-actions"><label className="btn-ghost">Ajouter un fichier<input hidden type="file" accept="image/*" onChange={event => addImage(event.target.files?.[0])} /></label><button className="btn-ghost" onClick={addUrl}>Ajouter une URL</button></div>
-            {node.images.map((image, index) => <div key={image.id} className="actor-network-import-image-row"><img src={image.src} alt="" referrerPolicy="no-referrer" /><input value={image.caption} onChange={event => updateNode({ images: node.images.map(item => item.id === image.id ? { ...item, caption: event.target.value } : item) })} placeholder={`Légende image ${index + 1}`} /><button onClick={() => updateNode({ images: node.images.filter(item => item.id !== image.id) })}>×</button></div>)}
+            {node.images.map((image, index) => <div key={image.id} className="actor-network-import-image-row"><img src={image.src} alt="" referrerPolicy="no-referrer" /><input value={image.caption} onChange={event => updateNode({ images: node.images.map(item => item.id === image.id ? { ...item, caption: event.target.value } : item) })} placeholder={`Légende image ${index + 1}`} /><button onClick={() => updateNode({ images: node.images.filter(item => item.id !== image.id) })}><Icon name="close" size={15} /></button></div>)}
           </div>
         </div>
         <footer><span>{selectedCount} nœud{selectedCount > 1 ? 's' : ''} retenu{selectedCount > 1 ? 's' : ''} · les relations dont une extrémité est écartée seront ignorées.</span><div><button className="btn-ghost" disabled={draft.index === 0} onClick={() => setDraft(previous => ({ ...previous, index: previous.index - 1 }))}>Précédent</button><button className="btn-primary" onClick={() => setDraft(previous => ({ ...previous, index: previous.index + 1 }))}>{draft.index < draft.network.nodes.length - 1 ? 'Suivant' : 'Vérifier les relations'}</button></div></footer>
@@ -964,7 +964,7 @@ function ActorStudy({ study, year, allDates, onReveal, onGrade, onClose }) {
   return (
     <div className="actor-network-overlay" role="dialog" aria-modal="true">
       <section className="actor-study-panel">
-        <header><div><span>Mémorisation · {allDates ? 'toutes les dates' : formatYear(year)}</span><strong>{study.index + 1} / {study.cards.length}</strong></div><button className="icon-btn" onClick={onClose}>×</button></header>
+        <header><div><span>Mémorisation · {allDates ? 'toutes les dates' : formatYear(year)}</span><strong>{study.index + 1} / {study.cards.length}</strong></div><button className="icon-btn" onClick={onClose}><Icon name="close" size={15} /></button></header>
         <div className="actor-study-image"><img src={card.image.src} alt={study.revealed ? card.image.alt : ''} referrerPolicy="no-referrer" /></div>
         <div className="actor-study-question">
           {!study.revealed ? <><span>{card.type === 'organization' ? 'Quelle organisation est-ce ?' : 'Qui est cette personne ?'}</span><strong>Essaie de retrouver son nom et son rôle.</strong></> : <><span>{card.subtitle}</span><h3>{card.name}</h3>{card.summary && <p>{card.summary}</p>}{card.details && <details><summary>Voir le texte détaillé</summary><p>{card.details}</p></details>}{card.dates.length > 0 && <ul>{card.dates.slice(0, 4).map(item => <li key={item.id}><strong>{formatYear(item.year)}</strong> {item.label}</li>)}</ul>}</>}

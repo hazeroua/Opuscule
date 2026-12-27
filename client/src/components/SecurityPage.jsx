@@ -73,9 +73,9 @@ export default function SecurityPage() {
             </ul>
           </div>
           <div className="security-state-list" aria-label="États d’un dossier chiffré">
-            <div><span className="security-state-icon">🛡</span><strong>Chiffré et ouvert</strong><small>Utilisable, toujours illisible dans SQLite.</small></div>
-            <div><span className="security-state-icon">🔒</span><strong>Chiffré et verrouillé</strong><small>Mot de passe du coffre requis pour l’ouvrir.</small></div>
-            <div><span className="security-state-icon">○</span><strong>Chiffrement désactivé</strong><small>Le contenu est volontairement réécrit en clair.</small></div>
+            <div><span className="security-state-icon"><Icon name="shield" size={20} /></span><strong>Chiffré et ouvert</strong><small>Utilisable, toujours illisible dans SQLite.</small></div>
+            <div><span className="security-state-icon"><Icon name="lock" size={20} /></span><strong>Chiffré et verrouillé</strong><small>Mot de passe du coffre requis pour l’ouvrir.</small></div>
+            <div><span className="security-state-icon"><Icon name="unlock" size={20} /></span><strong>Chiffrement désactivé</strong><small>Le contenu est volontairement réécrit en clair.</small></div>
           </div>
         </div>
         <div className="security-warning">

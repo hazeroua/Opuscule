@@ -17,12 +17,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.MenuBook
-import androidx.compose.material.icons.rounded.Checklist
-import androidx.compose.material.icons.rounded.Lightbulb
-import androidx.compose.material.icons.rounded.Translate
-import androidx.compose.material.icons.rounded.Verified
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
@@ -54,11 +48,11 @@ import kotlinx.coroutines.launch
 import java.time.LocalDate
 
 private enum class CaptureKind(val label: String, val icon: ImageVector) {
-    IDEA("Idée", Icons.Rounded.Lightbulb),
-    DEFINITION("Définition", Icons.Rounded.Translate),
-    QUOTE("Citation", Icons.AutoMirrored.Rounded.MenuBook),
-    FACT("Vérifier", Icons.Rounded.Verified),
-    TODO("Tâche", Icons.Rounded.Checklist),
+    IDEA("Idée", Glyphs.Lightbulb),
+    DEFINITION("Définition", Glyphs.Translate),
+    QUOTE("Citation", Glyphs.MenuBook),
+    FACT("Vérifier", Glyphs.Verified),
+    TODO("Tâche", Glyphs.Checklist),
 }
 
 @OptIn(ExperimentalMaterial3Api::class)

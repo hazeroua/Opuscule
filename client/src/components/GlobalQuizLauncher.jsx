@@ -42,7 +42,7 @@ export default function GlobalQuizLauncher() {
 
   const startQuiz = useCallback(async () => {
     if (selectedFiles.length === 0) {
-      toast('Selectionne au moins un fichier', 'error')
+      toast('Sélectionne au moins un fichier', 'error')
       return
     }
     setLoading(true)
@@ -53,7 +53,7 @@ export default function GlobalQuizLauncher() {
         limit,
       })
       if (!result.questions.length) {
-        toast('Aucune question liee a ces fichiers', 'error')
+        toast('Aucune question liée à ces fichiers', 'error')
         return
       }
       setSession(result.questions)
@@ -129,7 +129,7 @@ export default function GlobalQuizLauncher() {
       setStartedAt(Date.now())
       if (nextIndex >= session.length) {
         setCurrentIndex(session.length)
-        toast('Quiz termine')
+        toast('Quiz terminé')
       } else {
         setCurrentIndex(nextIndex)
       }
@@ -201,10 +201,10 @@ export default function GlobalQuizLauncher() {
       <div className="picker-backdrop" data-focus-layer onClick={close} />
       <div className="picker-panel global-quiz-panel">
         <div className="picker-header">
-          <h3>Reviser</h3>
+          <h3>Réviser</h3>
           <div className="picker-header-actions">
             {session.length === 0 && (
-              <button type="button" className="picker-select-all-btn" onClick={selectAll}>Tout selectionner</button>
+              <button type="button" className="picker-select-all-btn" onClick={selectAll}>Tout sélectionner</button>
             )}
             <button type="button" className="icon-btn" onClick={close}>
               <Icon name="close" size={18} />
@@ -240,10 +240,10 @@ export default function GlobalQuizLauncher() {
             {done ? (
               <div className="quiz-done global-quiz-report">
                 <Icon name="question" size={28} />
-                <strong>{stopped ? 'Session arretee' : 'Session terminee'}</strong>
+                <strong>{stopped ? 'Session arretee' : 'Session terminée'}</strong>
                 <div className="global-quiz-score">
                   <span>{report.percent}%</span>
-                  <p>{report.correct} juste(s) / {report.answered} reponse(s)</p>
+                  <p>{report.correct} juste(s) / {report.answered} réponse(s)</p>
                 </div>
                 <div className="global-quiz-report-grid">
                   <div>
@@ -262,7 +262,7 @@ export default function GlobalQuizLauncher() {
                 <p>{report.message}</p>
                 {report.weakQuestions.length > 0 && (
                   <div className="global-quiz-weak-list">
-                    <span>Questions a revoir</span>
+                    <span>Questions à revoir</span>
                     {report.weakQuestions.map(question => (
                       <p key={question.question_key}>{question.question_text}</p>
                     ))}
@@ -300,7 +300,7 @@ export default function GlobalQuizLauncher() {
                       className="quiz-answer-field"
                       value={answer}
                       onChange={event => setAnswer(event.target.value)}
-                      placeholder="Ta reponse..."
+                      placeholder="Ta réponse..."
                     />
                   )}
                   {revealed && (
@@ -362,8 +362,8 @@ export default function GlobalQuizLauncher() {
         <div className="picker-footer">
           <span className="picker-count">
             {session.length > 0
-              ? `${sessionResults.length} / ${session.length} reponse(s)`
-              : selectedFiles.length > 0 ? `${selectedFiles.length} fichier(s)` : 'Aucun fichier selectionne'}
+              ? `${sessionResults.length} / ${session.length} réponse(s)`
+              : selectedFiles.length > 0 ? `${selectedFiles.length} fichier(s)` : 'Aucun fichier sélectionné'}
           </span>
           <div className="picker-actions">
             {session.length === 0 && (
@@ -441,7 +441,7 @@ function QuizSourceNode({ node, depth, selectedIds, onToggle }) {
           disabled={isLocked || (!isSelectableFile && descendantFiles.length === 0)}
           onClick={event => event.stopPropagation()}
         />
-        <span className="file-icon">{isLocked ? 'lock' : isFolder ? (expanded ? 'v' : '>') : 'doc'}</span>
+        <span className={`file-icon ${isFolder ? '' : 'hue-write'}`}><Icon name={isLocked ? 'lock' : isFolder ? (expanded ? 'folderOpen' : 'folder') : 'file'} size={17} /></span>
         <span className="file-name">{node.name.replace(/\.md$/i, '')}</span>
       </div>
       {isFolder && expanded && children.length > 0 && (
@@ -482,7 +482,7 @@ function getQuestionChoices(question) {
 }
 
 function getQuestionTypeLabel(type) {
-  if (type === 'definition') return 'Definition'
+  if (type === 'definition') return 'Définition'
   if (type === 'actor') return 'Personne'
   if (type === 'mcq') return 'QCM'
   if (type === 'true_false') return 'Vrai / Faux'
@@ -496,13 +496,13 @@ function buildSessionReport(session, results, stopped) {
   const remaining = Math.max(0, session.length - answered)
   const percent = answered > 0 ? Math.round((correct / answered) * 100) : 0
   const weakQuestions = results.filter(result => !result.correct).slice(-3).reverse()
-  let message = 'Aucune reponse notee pour cette session.'
+  let message = 'Aucune réponse notée pour cette session.'
   if (answered > 0 && wrong === 0) {
-    message = stopped ? 'Session courte, mais tout ce qui a ete tente est juste.' : 'Tres propre : aucune erreur sur cette session.'
+    message = stopped ? 'Session courte, mais tout ce qui a été tenté est juste.' : 'Tres propre : aucune erreur sur cette session.'
   } else if (answered > 0 && percent >= 70) {
     message = 'Bonne session. Les erreurs notees ressortiront plus souvent.'
   } else if (answered > 0) {
-    message = 'Session utile : les points rates vont etre renforces dans les prochains tirages.'
+    message = 'Session utile : les points ratés vont être renforcés dans les prochains tirages.'
   }
   return { answered, correct, wrong, remaining, percent, weakQuestions, message }
 }

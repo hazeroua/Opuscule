@@ -846,6 +846,7 @@ class ApiClient {
             encrypted = row.optBoolean("is_encrypted"),
             canEdit = row.optBoolean("can_edit", true),
             children = parseFileNodes(row.optJSONArray("children").orEmpty(), depth + 1),
+            kind = row.nullable("kind"),
         )
     }
 

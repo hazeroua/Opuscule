@@ -540,9 +540,9 @@ function NotebookSession({ file, saveFile, toast, readOnly }) {
       <Tool icon="download" label={exporting ? 'Export en cours' : 'Exporter en JSON et en PDF'} disabled={exporting} onClick={exportFiles} />
       <span className="notebook-divider" />
       {(!continuous || book.pages.length > 1) && <>
-        <button aria-label="Page précédente" disabled={pageIndex === 0} onClick={() => switchPage(pageIndex - 1)}>‹</button>
+        <button aria-label="Page précédente" disabled={pageIndex === 0} onClick={() => switchPage(pageIndex - 1)}><Icon name="caretLeft" size={16} /></button>
         <span className="notebook-page-count">{pageIndex + 1} / {book.pages.length}</span>
-        <button aria-label="Page suivante" disabled={pageIndex + 1 >= book.pages.length} onClick={() => switchPage(pageIndex + 1)}>›</button>
+        <button aria-label="Page suivante" disabled={pageIndex + 1 >= book.pages.length} onClick={() => switchPage(pageIndex + 1)}><Icon name="caretRight" size={16} /></button>
       </>}
       <select aria-label="Zoom de la feuille" value={zoom} onChange={event => transform({ ratio: Number(event.target.value) / zoom })}>
         {[...new Set([.5, .75, 1, 1.25, 1.5, 2, 3, zoom])].sort((a, b) => a - b).map(amount => <option key={amount} value={amount}>{Math.round(amount * 100)} %</option>)}

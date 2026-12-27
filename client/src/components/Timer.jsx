@@ -291,7 +291,7 @@ export default function Timer() {
               <span className="session-duration">{fmtMin(s.duration_seconds)}</span>
               <span className="session-date">{new Date(s.created_at).toLocaleDateString('fr-FR')}</span>
               {s.notes && <span className="session-notes-text">{s.notes}</span>}
-              <button className="session-delete" onClick={() => deleteSession(s.id)} title="Supprimer">×</button>
+              <button className="session-delete" onClick={() => deleteSession(s.id)} title="Supprimer"><Icon name="close" size={15} /></button>
             </div>
           )
         })}

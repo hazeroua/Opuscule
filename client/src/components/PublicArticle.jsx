@@ -115,14 +115,14 @@ function PublicArticleView({ article }) {
         <div>
           <span>{formatDate(article.published_on || article.created_at)}</span>
           <h2>{article.title}</h2>
-          <p>publie par {article.author_username || 'Compte supprime'}</p>
+          <p>publie par {article.author_username || 'Compte supprimé'}</p>
         </div>
       </div>
       {article.excerpt && <p className="article-lede">{article.excerpt}</p>}
       {article.event_title && (
         <div className="article-event-link">
           <Icon name="timeline" size={16} />
-          Lie a la frise : <strong>{article.event_title}</strong>
+          Lie à la frise : <strong>{article.event_title}</strong>
           <span>{article.event_start_label}{article.event_end_label ? ` - ${article.event_end_label}` : ''}</span>
         </div>
       )}
@@ -158,7 +158,7 @@ function PublicCommentThread({ comment }) {
   return (
     <article className={`article-comment ${comment.parent_id ? 'article-comment-reply' : ''}`}>
       <div className="article-comment-head">
-        <strong>{comment.author_username || 'Compte supprime'}</strong>
+        <strong>{comment.author_username || 'Compte supprimé'}</strong>
         <span>{formatDate(comment.created_at)}</span>
       </div>
       <p>{comment.body}</p>

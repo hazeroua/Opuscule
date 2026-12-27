@@ -29,26 +29,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.MenuBook
-import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material.icons.rounded.BarChart
-import androidx.compose.material.icons.rounded.CalendarMonth
-import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.CheckCircle
-import androidx.compose.material.icons.rounded.Checklist
-import androidx.compose.material.icons.rounded.Delete
-import androidx.compose.material.icons.rounded.Edit
-import androidx.compose.material.icons.rounded.FavoriteBorder
-import androidx.compose.material.icons.rounded.GraphicEq
-import androidx.compose.material.icons.rounded.Lightbulb
-import androidx.compose.material.icons.rounded.MoreHoriz
-import androidx.compose.material.icons.rounded.Person
-import androidx.compose.material.icons.rounded.RadioButtonUnchecked
-import androidx.compose.material.icons.rounded.Refresh
-import androidx.compose.material.icons.rounded.Schedule
-import androidx.compose.material.icons.rounded.Search
-import androidx.compose.material.icons.rounded.Verified
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -158,7 +138,7 @@ fun OrganizationScreen(
                 modifier = Modifier.fillMaxWidth().padding(top = 14.dp),
                 placeholder = { Text("Rechercher une fonction") },
                 singleLine = true,
-                leadingIcon = { Icon(Icons.Rounded.Search, null, tint = Muted) },
+                leadingIcon = { Icon(Glyphs.Search, null, tint = Muted) },
                 shape = RoundedCornerShape(15.dp),
             )
             if (searchQuery.isBlank()) {
@@ -166,44 +146,39 @@ fun OrganizationScreen(
             ActionRow(
                 state.user?.username.orEmpty(),
                 "Apparence, lecture et compte",
-                Icons.Rounded.Person,
+                Glyphs.Person,
                 openSettings,
             )
             Spacer(Modifier.height(18.dp))
             SectionLabel("Capturer")
-            ActionRow("Idées", "Pensées rapides à reprendre", Icons.Rounded.Lightbulb, { section = OrganizationSection.IDEAS }, accent = Amber, accentSoft = AmberSoft)
-            HorizontalDivider(color = Divider)
-            ActionRow("Citations", "Textes, auteurs et sources", Icons.AutoMirrored.Rounded.MenuBook, { section = OrganizationSection.QUOTES }, accent = KnowledgeBlue, accentSoft = KnowledgeBlueSoft)
-            HorizontalDivider(color = Divider)
-            ActionRow("Fact checks", "Affirmations à vérifier", Icons.Rounded.Verified, { section = OrganizationSection.FACTS }, accent = Sage, accentSoft = SageSoft)
+            ActionRow("Idées", "Pensées rapides à reprendre", Glyphs.Lightbulb, { section = OrganizationSection.IDEAS }, accent = Opuscule, accentSoft = OpusculeSoft)
+            ActionRow("Citations", "Textes, auteurs et sources", Glyphs.MenuBook, { section = OrganizationSection.QUOTES }, accent = Opuscule, accentSoft = OpusculeSoft)
+            ActionRow("Fact checks", "Affirmations à vérifier", Glyphs.Verified, { section = OrganizationSection.FACTS }, accent = Coral, accentSoft = CoralSoft)
             Spacer(Modifier.height(22.dp))
             SectionLabel("Planifier")
-            ActionRow("Tâches", "Échéances et suivi", Icons.Rounded.Checklist, { section = OrganizationSection.TODOS }, accent = Coral, accentSoft = CoralSoft)
-            HorizontalDivider(color = Divider)
-            ActionRow("Agenda & habitudes", "Calendrier et régularité", Icons.Rounded.CalendarMonth, { section = OrganizationSection.AGENDA }, accent = Opuscule, accentSoft = OpusculeSoft)
-            HorizontalDivider(color = Divider)
-            ActionRow("Journées types", "Cercles personnalisés de 24 heures", Icons.Rounded.Schedule, { section = OrganizationSection.DAY_TEMPLATES }, accent = Amber, accentSoft = AmberSoft)
+            ActionRow("Tâches", "Échéances et suivi", Glyphs.Checklist, { section = OrganizationSection.TODOS }, accent = Sage, accentSoft = SageSoft)
+            ActionRow("Agenda & habitudes", "Calendrier et régularité", Glyphs.CalendarMonth, { section = OrganizationSection.AGENDA }, accent = Sage, accentSoft = SageSoft)
+            ActionRow("Journées types", "Cercles personnalisés de 24 heures", Glyphs.Schedule, { section = OrganizationSection.DAY_TEMPLATES }, accent = Sage, accentSoft = SageSoft)
             Spacer(Modifier.height(22.dp))
             SectionLabel("Prendre du recul")
-            ActionRow("Vie en semaines", "Visualiser le temps vécu", Icons.Rounded.FavoriteBorder, { section = OrganizationSection.LIFE }, accent = Coral, accentSoft = CoralSoft)
-            HorizontalDivider(color = Divider)
-            ActionRow("Statistiques", "Temps passé dans Opuscule", Icons.Rounded.BarChart, { section = OrganizationSection.USAGE }, accent = KnowledgeBlue, accentSoft = KnowledgeBlueSoft)
-            HorizontalDivider(color = Divider)
-            ActionRow("Élocution", "Cours, enregistrements et résultats", Icons.Rounded.GraphicEq, { section = OrganizationSection.ELOCUTION }, accent = Opuscule, accentSoft = OpusculeSoft)
+            ActionRow("Vie en semaines", "Visualiser le temps vécu", Glyphs.FavoriteBorder, { section = OrganizationSection.LIFE }, accent = Sage, accentSoft = SageSoft)
+            ActionRow("Statistiques", "Temps passé dans Opuscule", Glyphs.BarChart, { section = OrganizationSection.USAGE }, accent = KnowledgeBlue, accentSoft = KnowledgeBlueSoft)
+            ActionRow("Élocution", "Cours, enregistrements et résultats", Glyphs.GraphicEq, { section = OrganizationSection.ELOCUTION }, accent = Coral, accentSoft = CoralSoft)
             Spacer(Modifier.height(26.dp))
             } else {
                 SectionLabel("Résultats")
-                if (matches("Idées")) ActionRow("Idées", "Pensées rapides à reprendre", Icons.Rounded.Lightbulb, { section = OrganizationSection.IDEAS })
-                if (matches("Citations")) ActionRow("Citations", "Textes, auteurs et sources", Icons.AutoMirrored.Rounded.MenuBook, { section = OrganizationSection.QUOTES })
-                if (matches("Fact checks")) ActionRow("Fact checks", "Affirmations à vérifier", Icons.Rounded.Verified, { section = OrganizationSection.FACTS })
-                if (matches("Tâches")) ActionRow("Tâches", "Échéances et suivi", Icons.Rounded.Checklist, { section = OrganizationSection.TODOS })
-                if (matches("Agenda")) ActionRow("Agenda & habitudes", "Calendrier et régularité", Icons.Rounded.CalendarMonth, { section = OrganizationSection.AGENDA })
-                if (matches("Journées")) ActionRow("Journées types", "Cercles personnalisés de 24 heures", Icons.Rounded.Schedule, { section = OrganizationSection.DAY_TEMPLATES })
-                if (matches("Vie")) ActionRow("Vie en semaines", "Visualiser le temps vécu", Icons.Rounded.FavoriteBorder, { section = OrganizationSection.LIFE })
-                if (matches("Statistiques")) ActionRow("Statistiques", "Temps passé dans Opuscule", Icons.Rounded.BarChart, { section = OrganizationSection.USAGE })
-                if (matches("Élocution")) ActionRow("Élocution", "Cours, enregistrements et résultats", Icons.Rounded.GraphicEq, { section = OrganizationSection.ELOCUTION })
+                if (matches("Idées")) ActionRow("Idées", "Pensées rapides à reprendre", Glyphs.Lightbulb, { section = OrganizationSection.IDEAS })
+                if (matches("Citations")) ActionRow("Citations", "Textes, auteurs et sources", Glyphs.MenuBook, { section = OrganizationSection.QUOTES })
+                if (matches("Fact checks")) ActionRow("Fact checks", "Affirmations à vérifier", Glyphs.Verified, { section = OrganizationSection.FACTS })
+                if (matches("Tâches")) ActionRow("Tâches", "Échéances et suivi", Glyphs.Checklist, { section = OrganizationSection.TODOS })
+                if (matches("Agenda")) ActionRow("Agenda & habitudes", "Calendrier et régularité", Glyphs.CalendarMonth, { section = OrganizationSection.AGENDA })
+                if (matches("Journées")) ActionRow("Journées types", "Cercles personnalisés de 24 heures", Glyphs.Schedule, { section = OrganizationSection.DAY_TEMPLATES })
+                if (matches("Vie")) ActionRow("Vie en semaines", "Visualiser le temps vécu", Glyphs.FavoriteBorder, { section = OrganizationSection.LIFE })
+                if (matches("Statistiques")) ActionRow("Statistiques", "Temps passé dans Opuscule", Glyphs.BarChart, { section = OrganizationSection.USAGE })
+                if (matches("Élocution")) ActionRow("Élocution", "Cours, enregistrements et résultats", Glyphs.GraphicEq, { section = OrganizationSection.ELOCUTION })
                 if (listOf("Idées", "Citations", "Fact checks", "Tâches", "Agenda", "Journées", "Vie", "Statistiques", "Élocution").none { matches(it) }) Text("Aucune fonction trouvée.", color = Muted, modifier = Modifier.padding(vertical = 24.dp))
             }
+            Spacer(Modifier.height(LocalDockInset.current))
         }
     }
 }
@@ -225,7 +200,7 @@ private fun IdeasScreen(state: AppState, back: () -> Unit) {
     CollectionScaffold("Idées", back, { adding = true }) {
         when {
             loading -> LoadingPane()
-            rows.isEmpty() -> EmptyPane("Aucune idée", "Capturez une pensée avant qu’elle disparaisse.", Icons.Rounded.Lightbulb, "Ajouter") { adding = true }
+            rows.isEmpty() -> EmptyPane("Aucune idée", "Capturez une pensée avant qu’elle disparaisse.", Glyphs.Lightbulb, "Ajouter") { adding = true }
             else -> LazyColumn(Modifier.fillMaxSize(), contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 20.dp, vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 item { IdeaGardenHeader(rows.size) }
                 itemsIndexed(rows, key = { _, idea -> idea.id }) { index, row ->
@@ -261,7 +236,7 @@ private fun QuotesScreen(state: AppState, back: () -> Unit) {
     CollectionScaffold("Citations", back, { adding = true }) {
         when {
             loading -> LoadingPane()
-            rows.isEmpty() -> EmptyPane("Aucune citation", "Gardez les phrases qui méritent de rester.", Icons.AutoMirrored.Rounded.MenuBook, "Ajouter") { adding = true }
+            rows.isEmpty() -> EmptyPane("Aucune citation", "Gardez les phrases qui méritent de rester.", Glyphs.MenuBook, "Ajouter") { adding = true }
             else -> LazyColumn(Modifier.fillMaxSize(), contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 20.dp, vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
                 item { QuoteLibraryHeader(rows.size) }
                 itemsIndexed(rows, key = { _, quote -> quote.id }) { index, row ->
@@ -297,7 +272,7 @@ private fun FactsScreen(state: AppState, back: () -> Unit) {
     CollectionScaffold("Fact checks", back, { adding = true }) {
         when {
             loading -> LoadingPane()
-            rows.isEmpty() -> EmptyPane("Rien à vérifier", "Notez une affirmation sans interrompre votre lecture.", Icons.Rounded.Verified, "Ajouter") { adding = true }
+            rows.isEmpty() -> EmptyPane("Rien à vérifier", "Notez une affirmation sans interrompre votre lecture.", Glyphs.Verified, "Ajouter") { adding = true }
             else -> LazyColumn(Modifier.fillMaxSize(), contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 20.dp, vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 item { FactDashboard(rows) }
                 items(rows, key = FactCheck::id) { row ->
@@ -310,13 +285,13 @@ private fun FactsScreen(state: AppState, back: () -> Unit) {
                                 row.notes?.takeIf(String::isNotBlank)?.let { Text(it, color = Muted, style = MaterialTheme.typography.bodyMedium) }
                                 row.source?.takeIf(String::isNotBlank)?.let {
                                     Row(verticalAlignment = Alignment.CenterVertically) {
-                                        Icon(Icons.Rounded.Verified, null, tint = factColor(row.status), modifier = Modifier.size(15.dp))
+                                        Icon(Glyphs.Verified, null, tint = factColor(row.status), modifier = Modifier.size(15.dp))
                                         Text(" Source · $it", color = Muted, style = MaterialTheme.typography.bodyMedium)
                                     }
                                 }
                             }
                             Box {
-                                IconButton(onClick = { menu = true }) { Icon(Icons.Rounded.MoreHoriz, "Options") }
+                                IconButton(onClick = { menu = true }) { Icon(Glyphs.MoreHoriz, "Options") }
                                 DropdownMenu(menu, { menu = false }, containerColor = Canvas) {
                                     listOf("to_check", "true", "false", "partial").forEach { status ->
                                         DropdownMenuItem({ Text(factLabel(status)) }, onClick = {
@@ -327,7 +302,7 @@ private fun FactsScreen(state: AppState, back: () -> Unit) {
                                     DropdownMenuItem({ Text("Supprimer", color = Danger) }, onClick = {
                                         menu = false
                                         deleting = row
-                                    }, leadingIcon = { Icon(Icons.Rounded.Delete, null, tint = Danger) })
+                                    }, leadingIcon = { Icon(Glyphs.Delete, null, tint = Danger) })
                                 }
                             }
                         }
@@ -364,7 +339,7 @@ private fun TodosScreen(state: AppState, back: () -> Unit) {
     CollectionScaffold("Tâches", back, { adding = true }) {
         when {
             loading -> LoadingPane()
-            rows.isEmpty() -> EmptyPane("Aucune tâche", "Vous avez l’esprit libre.", Icons.Rounded.CheckCircle, "Ajouter") { adding = true }
+            rows.isEmpty() -> EmptyPane("Aucune tâche", "Vous avez l’esprit libre.", Glyphs.CheckCircle, "Ajouter") { adding = true }
             else -> LazyColumn(Modifier.fillMaxSize(), contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 20.dp, vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
                 item { TodoDashboard(rows) }
                 todoGroups(rows).forEach { (label, group) ->
@@ -433,7 +408,7 @@ private fun AgendaScreen(state: AppState, back: () -> Unit) {
     LaunchedEffect(Unit) { load() }
     DetailScaffold("Agenda", back, action = {
         IconButton(onClick = { addingEvent = true }, modifier = Modifier.clip(CircleShape).background(Surface)) {
-            Icon(Icons.Rounded.Add, "Nouvel événement")
+            Icon(Glyphs.Add, "Nouvel événement")
         }
     }) { padding ->
         if (data == null) Box(Modifier.fillMaxSize().padding(padding)) { LoadingPane() }
@@ -447,7 +422,7 @@ private fun AgendaScreen(state: AppState, back: () -> Unit) {
                 SectionLabel("Tâches")
                 dayTodos.forEach { todo ->
                     Row(Modifier.fillMaxWidth().padding(vertical = 9.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Icon(if (todo.status == "done") Icons.Rounded.CheckCircle else Icons.Rounded.RadioButtonUnchecked, null, tint = if (todo.status == "done") Success else Muted)
+                        Icon(if (todo.status == "done") Glyphs.CheckCircle else Glyphs.RadioButtonUnchecked, null, tint = if (todo.status == "done") Success else Muted)
                         Text(todo.title, Modifier.padding(start = 9.dp), style = MaterialTheme.typography.bodyLarge)
                     }
                 }
@@ -461,8 +436,8 @@ private fun AgendaScreen(state: AppState, back: () -> Unit) {
                             Text(event.title, style = MaterialTheme.typography.titleMedium)
                             event.notes?.takeIf(String::isNotBlank)?.let { Text(it, color = Muted, style = MaterialTheme.typography.bodySmall) }
                         }
-                        IconButton(onClick = { editingEvent = event }) { Icon(Icons.Rounded.Edit, "Modifier", tint = Muted) }
-                        IconButton(onClick = { deletingEvent = event }) { Icon(Icons.Rounded.Delete, "Supprimer", tint = Muted) }
+                        IconButton(onClick = { editingEvent = event }) { Icon(Glyphs.Edit, "Modifier", tint = Muted) }
+                        IconButton(onClick = { deletingEvent = event }) { Icon(Glyphs.Delete, "Supprimer", tint = Muted) }
                     }
                 }
             }
@@ -477,13 +452,13 @@ private fun AgendaScreen(state: AppState, back: () -> Unit) {
                         }
                     }.padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                         Box(Modifier.size(28.dp).clip(RoundedCornerShape(9.dp)).background(if (done) Opuscule else Surface), contentAlignment = Alignment.Center) {
-                            if (done) Icon(Icons.Rounded.Check, null, tint = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.size(17.dp))
+                            if (done) Icon(Glyphs.Check, null, tint = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.size(17.dp))
                         }
                         Text(practice.title, Modifier.padding(start = 11.dp), style = MaterialTheme.typography.titleMedium)
                     }
                     var menu by remember(practice.id) { mutableStateOf(false) }
                     Box {
-                        IconButton(onClick = { menu = true }) { Icon(Icons.Rounded.MoreHoriz, "Options") }
+                        IconButton(onClick = { menu = true }) { Icon(Glyphs.MoreHoriz, "Options") }
                         DropdownMenu(menu, { menu = false }, containerColor = Canvas) {
                             DropdownMenuItem({ Text("Modifier") }, onClick = { menu = false; editingPractice = practice })
                             DropdownMenuItem({ Text("Supprimer", color = Danger) }, onClick = { menu = false; deletingPractice = practice })
@@ -491,7 +466,7 @@ private fun AgendaScreen(state: AppState, back: () -> Unit) {
                     }
                 }
             }
-            TextButton(onClick = { addingPractice = true }) { Icon(Icons.Rounded.Add, null); Text(" Ajouter une habitude") }
+            TextButton(onClick = { addingPractice = true }) { Icon(Glyphs.Add, null); Text(" Ajouter une habitude") }
             Spacer(Modifier.height(16.dp))
             SectionLabel("Rythme · 42 derniers jours")
             HabitRhythm(data!!)
@@ -602,7 +577,7 @@ private fun UsageScreen(state: AppState, back: () -> Unit) {
     }
     LaunchedEffect(Unit) { load() }
     DetailScaffold("Statistiques", back, action = {
-        IconButton(onClick = { load() }) { Icon(Icons.Rounded.Refresh, "Actualiser") }
+        IconButton(onClick = { load() }) { Icon(Glyphs.Refresh, "Actualiser") }
     }) { padding ->
         when {
             data != null -> Column(Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
@@ -630,7 +605,7 @@ private fun UsageScreen(state: AppState, back: () -> Unit) {
 private fun CollectionScaffold(title: String, back: () -> Unit, add: () -> Unit, content: @Composable () -> Unit) {
     BackHandler(onBack = back)
     DetailScaffold(title, back, action = {
-        IconButton(onClick = add, modifier = Modifier.clip(CircleShape).background(Surface)) { Icon(Icons.Rounded.Add, "Ajouter") }
+        IconButton(onClick = add, modifier = Modifier.clip(CircleShape).background(Surface)) { Icon(Glyphs.Add, "Ajouter") }
     }) { padding -> Box(Modifier.fillMaxSize().padding(padding)) { content() } }
 }
 
@@ -641,7 +616,7 @@ private fun CollectionItem(title: String, subtitle: String, delete: () -> Unit) 
             Text(title, style = MaterialTheme.typography.titleMedium)
             if (subtitle.isNotBlank()) Text(subtitle, color = Muted, style = MaterialTheme.typography.bodyMedium)
         }
-        IconButton(onClick = delete) { Icon(Icons.Rounded.Delete, "Supprimer", tint = Muted) }
+        IconButton(onClick = delete) { Icon(Glyphs.Delete, "Supprimer", tint = Muted) }
     }
     HorizontalDivider(color = Divider)
 }
@@ -653,7 +628,7 @@ private fun IdeaGardenHeader(count: Int) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(Modifier.size(48.dp).clip(RoundedCornerShape(15.dp)).background(Amber).padding(11.dp)) {
-            Icon(Icons.Rounded.Lightbulb, null, tint = MaterialTheme.colorScheme.onPrimary)
+            Icon(Glyphs.Lightbulb, null, tint = MaterialTheme.colorScheme.onPrimary)
         }
         Column(Modifier.padding(start = 14.dp).weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
             Text("Jardin d’idées", color = Amber, style = MaterialTheme.typography.titleLarge)
@@ -673,10 +648,10 @@ private fun IdeaCard(idea: Idea, index: Int, delete: () -> Unit) {
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("GRAINE ${index + 1}", color = accent, style = MaterialTheme.typography.labelMedium, letterSpacing = .8.sp)
+            Text("Graine ${index + 1}", color = accent, style = MaterialTheme.typography.labelMedium)
             Spacer(Modifier.weight(1f))
             Text(formatDate(idea.createdAt), color = Muted, style = MaterialTheme.typography.labelMedium)
-            IconButton(onClick = delete, modifier = Modifier.size(38.dp)) { Icon(Icons.Rounded.Delete, "Supprimer", tint = Muted, modifier = Modifier.size(18.dp)) }
+            IconButton(onClick = delete, modifier = Modifier.size(38.dp)) { Icon(Glyphs.Delete, "Supprimer", tint = Muted, modifier = Modifier.size(18.dp)) }
         }
         Text(idea.content, style = MaterialTheme.typography.titleLarge)
         val tags = idea.tags.split(',', ' ', '[', ']', '"').map(String::trim).filter(String::isNotBlank).take(4)
@@ -705,11 +680,11 @@ private fun QuoteCard(quote: Quote, index: Int, delete: () -> Unit) {
         Box(Modifier.width(5.dp).height(180.dp).background(accent))
         Column(Modifier.weight(1f).padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Row {
-                Text("“", color = accent, fontFamily = FontFamily.Serif, fontSize = 42.sp, lineHeight = 34.sp)
+                Text("“", color = accent, fontFamily = Literata, fontSize = 42.sp, lineHeight = 34.sp)
                 Spacer(Modifier.weight(1f))
-                IconButton(onClick = delete, modifier = Modifier.size(36.dp)) { Icon(Icons.Rounded.Delete, "Supprimer", tint = Muted, modifier = Modifier.size(17.dp)) }
+                IconButton(onClick = delete, modifier = Modifier.size(36.dp)) { Icon(Glyphs.Delete, "Supprimer", tint = Muted, modifier = Modifier.size(17.dp)) }
             }
-            Text(quote.quote, fontFamily = FontFamily.Serif, fontSize = 20.sp, lineHeight = 29.sp, color = Ink)
+            Text(quote.quote, fontFamily = Literata, fontSize = 20.sp, lineHeight = 29.sp, color = Ink)
             quote.author?.takeIf(String::isNotBlank)?.let { Text("— $it", color = accent, style = MaterialTheme.typography.titleMedium) }
             quote.source?.takeIf(String::isNotBlank)?.let { Text(it, color = Muted, style = MaterialTheme.typography.bodyMedium, fontStyle = FontStyle.Italic) }
             quote.notes?.takeIf(String::isNotBlank)?.let {
@@ -732,7 +707,7 @@ private fun FactDashboard(rows: List<FactCheck>) {
 @Composable
 private fun FactStatusChip(status: String) {
     Text(
-        factLabel(status).uppercase(),
+        factLabel(status),
         color = factColor(status),
         style = MaterialTheme.typography.labelMedium,
         modifier = Modifier.clip(CircleShape).background(ReadingPaper.copy(alpha = .78f)).padding(horizontal = 10.dp, vertical = 6.dp),
@@ -782,7 +757,7 @@ private fun TodoActionCard(todo: Todo, toggle: () -> Unit, edit: () -> Unit, del
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(Modifier.size(34.dp).clip(CircleShape).background(if (done) accent else Color.Transparent), contentAlignment = Alignment.Center) {
-            Icon(if (done) Icons.Rounded.Check else Icons.Rounded.RadioButtonUnchecked, null, tint = if (done) MaterialTheme.colorScheme.onPrimary else accent)
+            Icon(if (done) Glyphs.Check else Glyphs.RadioButtonUnchecked, null, tint = if (done) MaterialTheme.colorScheme.onPrimary else accent)
         }
         Column(Modifier.padding(start = 12.dp).weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(todo.title, style = MaterialTheme.typography.titleMedium, color = if (done) Muted else Ink, textDecoration = if (done) TextDecoration.LineThrough else null)
@@ -793,8 +768,8 @@ private fun TodoActionCard(todo: Todo, toggle: () -> Unit, edit: () -> Unit, del
                 style = MaterialTheme.typography.labelMedium,
             )
         }
-        IconButton(onClick = edit) { Icon(Icons.Rounded.Edit, "Modifier", tint = Muted, modifier = Modifier.size(18.dp)) }
-        IconButton(onClick = delete) { Icon(Icons.Rounded.Delete, "Supprimer", tint = Muted, modifier = Modifier.size(18.dp)) }
+        IconButton(onClick = edit) { Icon(Glyphs.Edit, "Modifier", tint = Muted, modifier = Modifier.size(18.dp)) }
+        IconButton(onClick = delete) { Icon(Glyphs.Delete, "Supprimer", tint = Muted, modifier = Modifier.size(18.dp)) }
     }
 }
 
@@ -1048,7 +1023,7 @@ private fun DayTemplatesScreen(state: AppState, back: () -> Unit) {
         return
     }
     CollectionScaffold("Journées types", back, { start(null) }) {
-        when { loading -> LoadingPane(); rows.isEmpty() -> EmptyPane("Aucune journée type", "Dessinez votre rythme de sommeil, travail et repos.", Icons.Rounded.Schedule, "Créer") { start(null) }; else -> LazyColumn(Modifier.fillMaxSize(), contentPadding = androidx.compose.foundation.layout.PaddingValues(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) { items(rows, key = { it.id }) { template -> DayTemplateCard(template, { start(template) }, { choose(template) }) } } }
+        when { loading -> LoadingPane(); rows.isEmpty() -> EmptyPane("Aucune journée type", "Dessinez votre rythme de sommeil, travail et repos.", Glyphs.Schedule, "Créer") { start(null) }; else -> LazyColumn(Modifier.fillMaxSize(), contentPadding = androidx.compose.foundation.layout.PaddingValues(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) { items(rows, key = { it.id }) { template -> DayTemplateCard(template, { start(template) }, { choose(template) }) } } }
     }
 }
 
@@ -1113,7 +1088,7 @@ private fun DayTemplateEditor(title: String, segments: List<DayTemplateSegment>,
                 Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Surface).padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         OutlinedTextField(segment.name, { value -> setSegments(segments.mapIndexed { i, item -> if (i == index) item.copy(name = value) else item }) }, Modifier.weight(1f), label = { Text("Activité") }, singleLine = true)
-                        IconButton({ setSegments(segments.filterIndexed { i, _ -> i != index }) }) { Icon(Icons.Rounded.Delete, "Supprimer", tint = Danger) }
+                        IconButton({ setSegments(segments.filterIndexed { i, _ -> i != index }) }) { Icon(Glyphs.Delete, "Supprimer", tint = Danger) }
                     }
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         OutlinedTextField(segment.startTime, { value -> setSegments(segments.mapIndexed { i, item -> if (i == index) item.copy(startTime = value, minutes = templateSegmentDuration(item.copy(startTime = value))) else item }) }, Modifier.weight(1f), label = { Text("De") }, singleLine = true)

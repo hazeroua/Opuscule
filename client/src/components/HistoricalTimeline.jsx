@@ -7,18 +7,18 @@ import * as api from '../api'
 const COLORS = ['#6ba3e8', '#7c64f0', '#4caf7d', '#e0a84f', '#e05555', '#59b6a9']
 const MONTH_LABELS = ['Jan', 'Fev', 'Mar', 'Avr', 'Mai', 'Juin', 'Juil', 'Aout', 'Sep', 'Oct', 'Nov', 'Dec']
 const MONTH_LABELS_SHORT = ['J', 'F', 'M', 'A', 'M', 'J', 'J', 'A', 'S', 'O', 'N', 'D']
-const IMPORT_PROMPT = `Cree un JSON pour importer des reperes dans une frise historique Opuscule.
+const IMPORT_PROMPT = `Cree un JSON pour importer des repères dans une frise historique Opuscule.
 Retourne uniquement du JSON valide, sans markdown, sous cette forme:
 {"events":[{"title":"","start":"","end":"","category":"","color":"#6ba3e8","description":"","image_caption":"","tags":[]}]}
 
 Regles:
-- start est obligatoire au format annee, annee-MM ou annee-MM-JJ; les annees negatives sont acceptees.
-- end est vide sauf pour une periode.
+- start est obligatoire au format année, annee-MM ou annee-MM-JJ; les années negatives sont acceptees.
+- end est vide sauf pour une période.
 - title est court et precis.
-- category est un theme court.
+- category est un thème court.
 - color est un hex parmi #6ba3e8, #7c64f0, #4caf7d, #e0a84f, #e05555, #59b6a9.
 - description fait 1 ou 2 phrases utiles maximum, jamais de long texte.
-- image_caption est une suggestion courte d'image a ajouter plus tard, sans image_data.
+- image_caption est une suggestion courte d'image à ajouter plus tard, sans image_data.
 - tags contient 2 a 5 tags courts.
 - Ne mets jamais de champ image_data.`
 
@@ -181,7 +181,7 @@ export default function HistoricalTimeline() {
       await loadEvents()
       setFocusId(saved.id)
       resetForm()
-      toast(editingId ? 'Date modifiee' : 'Date ajoutee')
+      toast(editingId ? 'Date modifiée' : 'Date ajoutée')
     } catch (err) {
       toast(err.message || 'Date invalide', 'error')
     }
@@ -196,7 +196,7 @@ export default function HistoricalTimeline() {
     try {
       await api.deleteHistoricalEvent(event.id)
       await loadEvents()
-      toast('Date supprimee')
+      toast('Date supprimée')
     } catch (err) {
       toast(err.message, 'error')
     }
@@ -238,7 +238,7 @@ export default function HistoricalTimeline() {
     const items = parseImportJson(text)
     setImportQueue(items)
     setImportSourceName(sourceName)
-    toast(`${items.length} repere${items.length > 1 ? 's' : ''} a confirmer`)
+    toast(`${items.length} repère${items.length > 1 ? 's' : ''} à confirmer`)
   }
 
   const handleImportFile = async (file) => {
@@ -255,7 +255,7 @@ export default function HistoricalTimeline() {
 
   const submitPastedJson = () => {
     try {
-      loadImportItems(pasteText, 'JSON colle')
+      loadImportItems(pasteText, 'JSON collé')
       setPasteOpen(false)
       setPasteText('')
     } catch (err) {
@@ -297,12 +297,12 @@ export default function HistoricalTimeline() {
   const confirmImport = async () => {
     const selected = importQueue.filter(item => item.selected)
     if (!selected.length) {
-      toast('Aucun repere selectionne', 'error')
+      toast('Aucun repère sélectionné', 'error')
       return
     }
     const invalid = selected.find(item => !item.title.trim() || !item.start_year.trim())
     if (invalid) {
-      toast('Chaque repere selectionne doit avoir un titre et une annee de debut.', 'error')
+      toast('Chaque repère sélectionné doit avoir un titre et une année de début.', 'error')
       return
     }
     setImportBusy(true)
@@ -315,7 +315,7 @@ export default function HistoricalTimeline() {
       await loadEvents()
       if (lastId) setFocusId(lastId)
       closeImportReview()
-      toast(`${selected.length} repere${selected.length > 1 ? 's' : ''} ajoute${selected.length > 1 ? 's' : ''}`)
+      toast(`${selected.length} repère${selected.length > 1 ? 's' : ''} ajouté${selected.length > 1 ? 's' : ''}`)
     } catch (err) {
       toast(err.message || 'Import impossible', 'error')
     } finally {
@@ -360,7 +360,7 @@ export default function HistoricalTimeline() {
     <div className="timeline-page">
       <header className="timeline-header">
         <div>
-          <span className="timeline-kicker">Frise memoire</span>
+          <span className="timeline-kicker">Frise mémoire</span>
           <h1>Dates historiques</h1>
         </div>
         <div className="timeline-actions">
@@ -368,7 +368,7 @@ export default function HistoricalTimeline() {
             className="timeline-search"
             value={query}
             onChange={event => setQuery(event.target.value)}
-            placeholder="Rechercher une date, un theme..."
+            placeholder="Rechercher une date, un thème..."
           />
           <button type="button" className="btn-ghost" onClick={copyJsonPrompt}>
             <Icon name="copy" size={16} /> Prompt JSON
@@ -391,7 +391,7 @@ export default function HistoricalTimeline() {
 
       <section className="timeline-focus">
         <button type="button" className="timeline-jump" onClick={() => jump(-1)} disabled={!focused}>
-          ‹
+          <Icon name="caretLeft" size={18} />
         </button>
         <div className="timeline-focus-card">
           {focused ? (
@@ -409,12 +409,12 @@ export default function HistoricalTimeline() {
           ) : (
             <div>
               <span>Aucune date</span>
-              <h2>Ajoute ton premier repere</h2>
+              <h2>Ajoute ton premier repère</h2>
             </div>
           )}
         </div>
         <button type="button" className="timeline-jump next" onClick={() => jump(1)} disabled={!focused}>
-          ›
+          <Icon name="caretRight" size={18} />
         </button>
       </section>
 
@@ -522,8 +522,8 @@ export default function HistoricalTimeline() {
           <form onSubmit={submit} className="timeline-form">
             <input value={form.title} onChange={event => setForm({ ...form, title: event.target.value })} placeholder="Titre" />
             <div className="timeline-date-fields">
-              <span>Debut</span>
-              <input value={form.start_year} onChange={event => setForm({ ...form, start_year: event.target.value })} placeholder="Annee" inputMode="numeric" />
+              <span>Début</span>
+              <input value={form.start_year} onChange={event => setForm({ ...form, start_year: event.target.value })} placeholder="Année" inputMode="numeric" />
               <select value={form.start_month} onChange={event => setForm({ ...form, start_month: event.target.value, start_day: event.target.value ? form.start_day : '' })}>
                 <option value="">Mois</option>
                 {MONTH_LABELS.map((month, index) => <option key={month} value={String(index + 1).padStart(2, '0')}>{month}</option>)}
@@ -532,16 +532,16 @@ export default function HistoricalTimeline() {
             </div>
             <div className="timeline-date-fields">
               <span>Fin</span>
-              <input value={form.end_year} onChange={event => setForm({ ...form, end_year: event.target.value })} placeholder="Annee" inputMode="numeric" />
+              <input value={form.end_year} onChange={event => setForm({ ...form, end_year: event.target.value })} placeholder="Année" inputMode="numeric" />
               <select value={form.end_month} onChange={event => setForm({ ...form, end_month: event.target.value, end_day: event.target.value ? form.end_day : '' })} disabled={!form.end_year.trim()}>
                 <option value="">Mois</option>
                 {MONTH_LABELS.map((month, index) => <option key={month} value={String(index + 1).padStart(2, '0')}>{month}</option>)}
               </select>
               <input value={form.end_day} onChange={event => setForm({ ...form, end_day: event.target.value })} placeholder="Jour" inputMode="numeric" disabled={!form.end_month} />
             </div>
-            <input value={form.category} onChange={event => setForm({ ...form, category: event.target.value })} placeholder="Theme: Rome, Revolution..." />
+            <input value={form.category} onChange={event => setForm({ ...form, category: event.target.value })} placeholder="Thème: Rome, Revolution..." />
             <textarea value={form.description} onChange={event => setForm({ ...form, description: event.target.value })} placeholder="Ce qu'il faut retenir" />
-            <input value={form.tags} onChange={event => setForm({ ...form, tags: event.target.value })} placeholder="Tags separes par virgules" />
+            <input value={form.tags} onChange={event => setForm({ ...form, tags: event.target.value })} placeholder="Tags séparés par virgules" />
             <div className="timeline-colors">
               {COLORS.map(color => (
                 <button
@@ -572,7 +572,7 @@ export default function HistoricalTimeline() {
                 </button>
               </div>
             )}
-            <input value={form.image_caption} onChange={event => setForm({ ...form, image_caption: event.target.value })} placeholder="Legende photo" />
+            <input value={form.image_caption} onChange={event => setForm({ ...form, image_caption: event.target.value })} placeholder="Légende photo" />
             <div className="timeline-form-actions">
               <button type="submit" className="btn-primary" disabled={!form.title.trim() || !form.start_year.trim()}>
                 {editingId ? 'Enregistrer' : 'Ajouter'}
@@ -662,7 +662,7 @@ function TimelineImportReview({ items, sourceName, busy, onUpdate, onToggle, onR
         <header className="timeline-import-head">
           <div>
             <span>Import JSON</span>
-            <h2>Confirmer les reperes</h2>
+            <h2>Confirmer les repères</h2>
             {sourceName && <p>{sourceName}</p>}
           </div>
           <button type="button" className="icon-btn" onClick={onClose} disabled={busy}>
@@ -686,8 +686,8 @@ function TimelineImportReview({ items, sourceName, busy, onUpdate, onToggle, onR
               <input value={item.title} onChange={event => onUpdate(item.client_id, { title: event.target.value })} placeholder="Titre" />
               <div className="timeline-import-dates">
                 <div className="timeline-date-fields">
-                  <span>Debut</span>
-                  <input value={item.start_year} onChange={event => onUpdate(item.client_id, { start_year: event.target.value })} placeholder="Annee" inputMode="numeric" />
+                  <span>Début</span>
+                  <input value={item.start_year} onChange={event => onUpdate(item.client_id, { start_year: event.target.value })} placeholder="Année" inputMode="numeric" />
                   <select value={item.start_month} onChange={event => onUpdate(item.client_id, { start_month: event.target.value, start_day: event.target.value ? item.start_day : '' })}>
                     <option value="">Mois</option>
                     {MONTH_LABELS.map((month, monthIndex) => <option key={month} value={String(monthIndex + 1).padStart(2, '0')}>{month}</option>)}
@@ -696,7 +696,7 @@ function TimelineImportReview({ items, sourceName, busy, onUpdate, onToggle, onR
                 </div>
                 <div className="timeline-date-fields">
                   <span>Fin</span>
-                  <input value={item.end_year} onChange={event => onUpdate(item.client_id, { end_year: event.target.value })} placeholder="Annee" inputMode="numeric" />
+                  <input value={item.end_year} onChange={event => onUpdate(item.client_id, { end_year: event.target.value })} placeholder="Année" inputMode="numeric" />
                   <select value={item.end_month} onChange={event => onUpdate(item.client_id, { end_month: event.target.value, end_day: event.target.value ? item.end_day : '' })} disabled={!item.end_year.trim()}>
                     <option value="">Mois</option>
                     {MONTH_LABELS.map((month, monthIndex) => <option key={month} value={String(monthIndex + 1).padStart(2, '0')}>{month}</option>)}
@@ -704,9 +704,9 @@ function TimelineImportReview({ items, sourceName, busy, onUpdate, onToggle, onR
                   <input value={item.end_day} onChange={event => onUpdate(item.client_id, { end_day: event.target.value })} placeholder="Jour" inputMode="numeric" disabled={!item.end_month} />
                 </div>
               </div>
-              <input value={item.category} onChange={event => onUpdate(item.client_id, { category: event.target.value })} placeholder="Theme" />
+              <input value={item.category} onChange={event => onUpdate(item.client_id, { category: event.target.value })} placeholder="Thème" />
               <textarea value={item.description} onChange={event => onUpdate(item.client_id, { description: event.target.value })} placeholder="Description courte" />
-              <input value={item.tags} onChange={event => onUpdate(item.client_id, { tags: event.target.value })} placeholder="Tags separes par virgules" />
+              <input value={item.tags} onChange={event => onUpdate(item.client_id, { tags: event.target.value })} placeholder="Tags séparés par virgules" />
               <div className="timeline-colors">
                 {COLORS.map(color => (
                   <button
@@ -737,17 +737,17 @@ function TimelineImportReview({ items, sourceName, busy, onUpdate, onToggle, onR
                   </button>
                 </div>
               )}
-              <input value={item.image_caption} onChange={event => onUpdate(item.client_id, { image_caption: event.target.value })} placeholder="Legende photo" />
+              <input value={item.image_caption} onChange={event => onUpdate(item.client_id, { image_caption: event.target.value })} placeholder="Légende photo" />
             </article>
           ))}
         </div>
 
         <footer className="timeline-import-footer">
-          <span>{selectedCount} sur {items.length} selectionne{items.length > 1 ? 's' : ''}</span>
+          <span>{selectedCount} sur {items.length} sélectionné{items.length > 1 ? 's' : ''}</span>
           <div>
             <button type="button" className="btn-ghost" onClick={onClose} disabled={busy}>Annuler</button>
             <button type="button" className="btn-primary" onClick={onConfirm} disabled={busy || selectedCount === 0}>
-              {busy ? 'Import...' : 'Ajouter a la frise'}
+              {busy ? 'Import...' : 'Ajouter à la frise'}
             </button>
           </div>
         </footer>
@@ -774,7 +774,7 @@ function parseImportJson(text) {
           ? parsed.timeline
           : null
 
-  if (!rows?.length) throw new Error('Le JSON doit contenir un tableau de reperes.')
+  if (!rows?.length) throw new Error('Le JSON doit contenir un tableau de repères.')
   return rows.map(normalizeImportItem).filter(Boolean)
 }
 

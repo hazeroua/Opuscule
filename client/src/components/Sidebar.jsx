@@ -1,51 +1,17 @@
-import { useState, useCallback, useRef } from 'react'
+import { useState, useCallback } from 'react'
 import { useApp } from '../context/useApp'
+import { CREATABLE } from '../utils/features'
 import FileTree from './FileTree'
 import Icon from './Icons'
-import * as api from '../api'
+import Logo from './Logo'
 
 export default function Sidebar() {
   const {
-    tree, theme, sidebarOpen, featuresOpen, loadTree, toast,
-    dispatch, showModal, showContextMenu, openJournalToday, openFile, view, batchTrashFiles
+    tree, theme, sidebarOpen, featuresOpen, showQuizLauncher, currentUser, currentFile, toast,
+    dispatch, showModal, showContextMenu, view, batchTrashFiles,
   } = useApp()
-  const [searchQ, setSearchQ] = useState('')
-  const [searchResults, setSearchResults] = useState(null)
-  const [importing, setImporting] = useState(false)
   const [selectionMode, setSelectionMode] = useState(false)
   const [selectedIds, setSelectedIds] = useState(() => new Set())
-  const importInputRef = useRef(null)
-
-  const handleSearch = useCallback(async (q) => {
-    setSearchQ(q)
-    if (q.length < 2) { setSearchResults(null); return }
-    const res = await api.searchFiles(q)
-    setSearchResults(res)
-  }, [])
-
-  const handleImport = useCallback(async (e) => {
-    const file = e.target.files[0]
-    if (!file) return
-    setImporting(true)
-    try {
-      let result
-      try {
-        result = await api.importObsidian(file, 'overwrite')
-      } catch (error) {
-        if (error.code !== 'VAULT_PASSWORD_REQUIRED_FOR_IMPORT') throw error
-        const password = window.prompt('Ce ZIP contient des dossiers chiffrés. Mot de passe du coffre :')
-        if (!password) throw new Error('Import annulé : mot de passe du coffre requis')
-        result = await api.importObsidian(file, 'overwrite', password)
-      }
-      await loadTree()
-      toast(`Import terminé : ${result.report.imported} fichiers, ${result.report.linksResolved} liens résolus`)
-    } catch (err) {
-      toast(err.message, 'error')
-    } finally {
-      setImporting(false)
-      e.target.value = ''
-    }
-  }, [loadTree, toast])
 
   const toggleSelected = useCallback((id) => {
     setSelectedIds(current => {
@@ -79,170 +45,102 @@ export default function Sidebar() {
     }
   }, [batchTrashFiles, selectedIds, toast])
 
-  const handleAreaContextMenu = useCallback((e) => {
-    e.preventDefault()
-    showContextMenu(e.clientX, e.clientY, [
-      { label: 'Nouveau fichier', action: () => showModal('new-file', {}) },
-      { label: 'Nouveau carnet', action: () => showModal('new-notebook', {}) },
-      { label: 'Nouveau graphe', action: () => showModal('new-graph', {}) },
-      { label: 'Nouveau réseau d’acteurs', action: () => showModal('new-actor-network', {}) },
-      { label: 'Nouveau questionnaire', action: () => showModal('new-questionnaire', {}) },
-      { label: 'Nouvelles definitions', action: () => showModal('new-definitions', {}) },
-      { label: 'Nouveau tableur Excel', action: () => showModal('new-spreadsheet', {}) },
-      { label: 'Nouveau dossier', action: () => showModal('new-folder', {}) },
+  const creations = CREATABLE.map(item => ({ icon: item.icon, hue: item.hue, label: item.label, action: () => showModal(item.modal, {}) }))
+
+  const openCreateMenu = event => {
+    event.stopPropagation()
+    const rect = event.currentTarget.getBoundingClientRect()
+    showContextMenu(rect.left, rect.bottom + 6, creations)
+  }
+
+  const handleAreaContextMenu = event => {
+    event.preventDefault()
+    showContextMenu(event.clientX, event.clientY, [
+      ...creations,
       { separator: true },
-      { label: 'Importer (.zip)', action: () => importInputRef.current?.click() },
-      { label: 'Exporter', action: () => showModal('export-vault', {}) },
+      { icon: 'download', label: 'Exporter', action: () => showModal('export-vault', {}) },
     ])
-  }, [showModal, showContextMenu])
+  }
 
-  const runFeature = useCallback((action) => {
-    action()
-  }, [])
+  const goHome = () => {
+    dispatch({ type: 'CLEAR_OPEN_FILE' })
+    dispatch({ type: 'SET_VIEW', payload: 'editor' })
+  }
+  const openView = payload => () => dispatch({ type: 'SET_VIEW', payload })
+  const openCommands = () => dispatch({ type: 'SET_FEATURES_OPEN', payload: !featuresOpen })
 
-  const createActions = [
-    { icon: 'file', label: 'Note', action: () => showModal('new-file', {}) },
-    { icon: 'file', label: 'Carnet', action: () => showModal('new-notebook', {}) },
-    { icon: 'graph', label: 'Graphe d’idées', action: () => showModal('new-graph', {}) },
-    { icon: 'graph', label: 'Réseau d’acteurs', action: () => showModal('new-actor-network', {}) },
-    { icon: 'question', label: 'Questionnaire', action: () => showModal('new-questionnaire', {}) },
-    { icon: 'book', label: 'Definitions', action: () => showModal('new-definitions', {}) },
-    { icon: 'spreadsheet', label: 'Tableur Excel', action: () => showModal('new-spreadsheet', {}) },
-    { icon: 'folder', label: 'Dossier', action: () => showModal('new-folder', {}) },
+  const places = [
+    { icon: 'home', label: 'Accueil', active: view === 'editor' && !currentFile && !showQuizLauncher, action: goHome },
+    { icon: 'calendar', label: 'Agenda', active: view === 'agenda' && !showQuizLauncher, action: openView('agenda') },
+    { icon: 'review', label: 'Réviser', active: showQuizLauncher, action: () => dispatch({ type: 'TOGGLE_QUIZ_LAUNCHER' }) },
+    { icon: 'newspaper', label: 'Articles', active: view === 'social-journal' && !showQuizLauncher, action: openView('social-journal') },
+    { icon: 'grid', label: 'Toutes les fonctions', active: featuresOpen, action: openCommands },
   ]
-
-  const viewActions = [
-    { icon: 'journal', label: 'Journal', active: view === 'journal', action: openJournalToday },
-    { icon: 'idea', label: 'Boîte à idées', active: view === 'inbox', action: () => dispatch({ type: 'SET_VIEW', payload: 'inbox' }) },
-    { icon: 'quote', label: 'Citations', active: view === 'life', action: () => dispatch({ type: 'SET_VIEW', payload: 'life' }) },
-    { icon: 'listCheck', label: 'Tâches', active: view === 'todos', action: () => dispatch({ type: 'SET_VIEW', payload: 'todos' }) },
-    { icon: 'calendar', label: 'Agenda', active: view === 'agenda', action: () => dispatch({ type: 'SET_VIEW', payload: 'agenda' }) },
-    { icon: 'clock', label: 'Journées types', active: view === 'day-templates', action: () => dispatch({ type: 'SET_VIEW', payload: 'day-templates' }) },
-    { icon: 'life', label: 'Vie perso', active: view === 'life-grid', action: () => dispatch({ type: 'SET_VIEW', payload: 'life-grid' }) },
-    { icon: 'timer', label: 'Focus', active: view === 'timer', action: () => dispatch({ type: 'SET_VIEW', payload: 'timer' }) },
-    { icon: 'database', label: 'Base de liens', active: view === 'knowledge-graph', action: () => dispatch({ type: 'SET_VIEW', payload: 'knowledge-graph' }) },
-    { icon: 'timeline', label: 'Frise historique', active: view === 'timeline', action: () => dispatch({ type: 'SET_VIEW', payload: 'timeline' }) },
-    { icon: 'play', label: 'Élocution', active: view === 'elocution', action: () => dispatch({ type: 'SET_VIEW', payload: 'elocution' }) },
-    { icon: 'map', label: 'Carnet de voyage', active: view === 'roadtrips', action: () => dispatch({ type: 'SET_VIEW', payload: 'roadtrips' }) },
-    { icon: 'newspaper', label: 'Journal public', active: view === 'social-journal', action: () => dispatch({ type: 'SET_VIEW', payload: 'social-journal' }) },
-    { icon: 'trash', label: 'Corbeille', active: view === 'trash', action: () => dispatch({ type: 'SET_VIEW', payload: 'trash' }) },
-    { icon: 'shield', label: 'Sécurité', active: view === 'security', action: () => dispatch({ type: 'SET_VIEW', payload: 'security' }) },
-    { icon: 'thought', label: 'Aide', active: view === 'tutorial', action: () => dispatch({ type: 'SET_VIEW', payload: 'tutorial' }) },
-  ]
-
-  const toolActions = [
-    { icon: 'play', label: 'Réviser', action: () => dispatch({ type: 'TOGGLE_QUIZ_LAUNCHER' }) },
-    { icon: 'edit', label: 'À modifier', active: view === 'required-changes', action: () => dispatch({ type: 'SET_VIEW', payload: 'required-changes' }) },
-    { icon: 'copy', label: 'Copier notes', action: () => dispatch({ type: 'TOGGLE_FILE_PICKER' }) },
-    { icon: 'download', label: 'Exporter', action: () => showModal('export-vault', {}) },
-    { icon: 'download', label: 'Télécharger l’APK Android', action: () => { window.location.href = '/download/android' } },
-    { icon: 'upload', label: importing ? 'Import...' : 'Importer', action: () => importInputRef.current?.click() },
-    { icon: theme === 'dark' ? 'sun' : 'moon', label: theme === 'dark' ? 'Clair' : 'Sombre', action: () => dispatch({ type: 'SET_THEME', payload: theme === 'dark' ? 'light' : 'dark' }) },
-    { icon: 'compass', label: 'Compte', action: () => showModal('account', {}) },
-  ]
+  const darkTheme = theme === 'dark'
 
   return (
-    <aside className={`sidebar ${sidebarOpen ? '' : 'hidden'}`}>
+    <aside className={`sidebar glass ${sidebarOpen ? '' : 'rail'}`} aria-label="Navigation">
       <div className="sidebar-header">
-        <span className="sidebar-logo"><Icon name="ai" size={20} /></span>
-        <div className="sidebar-actions">
-          <button
-            type="button"
-            title="Journal public"
-            className={`feature-toggle icon-only ${view === 'social-journal' ? 'active' : ''}`}
-            onClick={() => dispatch({ type: 'SET_VIEW', payload: 'social-journal' })}
-          >
-            <Icon name="newspaper" size={16} />
-          </button>
-          <button
-            type="button"
-            title="Fonctionnalités"
-            className={`feature-toggle ${featuresOpen ? 'active' : ''}`}
-            onClick={() => dispatch({ type: 'SET_FEATURES_OPEN', payload: !featuresOpen })}
-          >
-            <Icon name="compass" size={16} />
-            <span>Fonctions</span>
-          </button>
-        </div>
+        <button type="button" className="sidebar-brand" onClick={goHome} title="Accueil d’Opuscule">
+          <Logo size={26} /><span>Opuscule</span>
+        </button>
+        <button type="button" className="icon-btn sidebar-collapse" onClick={() => dispatch({ type: 'TOGGLE_SIDEBAR' })}
+          title={sidebarOpen ? 'Réduire la barre latérale' : 'Déployer la barre latérale'} aria-label={sidebarOpen ? 'Réduire la barre latérale' : 'Déployer la barre latérale'}>
+          <Icon name="sidebar" size={18} />
+        </button>
       </div>
 
-      {featuresOpen && (
-        <div className="feature-panel">
-          <FeatureGroup title="Créer" actions={createActions} runFeature={runFeature} />
-          <FeatureGroup title="Vues" actions={viewActions} runFeature={runFeature} />
-          <FeatureGroup title="Outils" actions={toolActions} runFeature={runFeature} />
-        </div>
-      )}
-
-      <div className="sidebar-search">
-        <input
-          type="text"
-          placeholder="Rechercher..."
-          value={searchQ}
-          onChange={e => handleSearch(e.target.value)}
-          className="search-input"
-        />
+      <div className="sidebar-quick">
+        <button type="button" className="sidebar-create" onClick={openCreateMenu} title="Créer" aria-label="Créer"><Icon name="plus" size={16} /><span>Créer</span></button>
+        <button type="button" className="sidebar-find" onClick={openCommands} title="Rechercher (Ctrl+K)" aria-label="Rechercher">
+          <Icon name="search" size={16} /><span>Rechercher</span><kbd>Ctrl K</kbd>
+        </button>
       </div>
+
+      <nav className="sidebar-places" aria-label="Pages principales">
+        {places.map(place => (
+          <button key={place.label} type="button" className={`sidebar-place ${place.active ? 'active' : ''}`} onClick={place.action} title={place.label} aria-current={place.active ? 'page' : undefined}>
+            <Icon name={place.icon} size={18} /><span>{place.label}</span>
+          </button>
+        ))}
+      </nav>
 
       <div className="sidebar-content" onContextMenu={handleAreaContextMenu}>
-        {searchResults ? (
-          <div className="search-results">
-            {searchResults.length === 0 && (
-              <div className="search-empty">Aucun résultat</div>
-            )}
-            {searchResults.map(r => (
-              <div
-                key={r.id}
-                className="search-result"
-                onClick={() => { openFile(r.id); setSearchQ(''); setSearchResults(null) }}
-              >
-                <div className="search-result-name">{r.name}</div>
-                {r.excerpt && <div className="search-result-excerpt">{r.excerpt}</div>}
-              </div>
-            ))}
+        <div className="file-section-label file-section-heading">
+          <span>Mes fichiers</span>
+          <button type="button" className={`file-selection-button ${selectionMode ? 'active' : ''}`} onClick={toggleSelectionMode}>
+            {selectionMode ? 'Annuler' : 'Sélectionner'}
+          </button>
+        </div>
+        {selectionMode && (
+          <div className="batch-actions" role="toolbar" aria-label="Actions groupées">
+            <span>{selectedIds.size} sélectionné(s)</span>
+            <button type="button" onClick={selectAllOwned}>Tout</button>
+            <button type="button" className="danger" disabled={selectedIds.size === 0} onClick={trashSelection}>Corbeille</button>
           </div>
-        ) : (
+        )}
+        <FileTree
+          nodes={tree.filter(node => !node.shared_root)}
+          selectionMode={selectionMode}
+          selectedIds={selectedIds}
+          onToggleSelected={toggleSelected}
+        />
+        {tree.some(node => node.shared_root) && (
           <>
-            <div className="file-section-label file-section-heading">
-              <span>Mes fichiers</span>
-              <button type="button" className={`file-selection-button ${selectionMode ? 'active' : ''}`} onClick={toggleSelectionMode}>
-                {selectionMode ? 'Annuler' : 'Sélectionner'}
-              </button>
-            </div>
-            {selectionMode && (
-              <div className="batch-actions" role="toolbar" aria-label="Actions groupées">
-                <span>{selectedIds.size} sélectionné(s)</span>
-                <button type="button" onClick={selectAllOwned}>Tout</button>
-                <button type="button" className="danger" disabled={selectedIds.size === 0} onClick={trashSelection}>Corbeille</button>
-              </div>
-            )}
-            <FileTree
-              nodes={tree.filter(node => !node.shared_root)}
-              selectionMode={selectionMode}
-              selectedIds={selectedIds}
-              onToggleSelected={toggleSelected}
-            />
-            {tree.some(node => node.shared_root) && (
-              <>
-                <div className="file-section-label shared"><Icon name="cloud" size={13} /> Partagés avec moi</div>
-                <FileTree nodes={tree.filter(node => node.shared_root)} />
-              </>
-            )}
+            <div className="file-section-label shared"><Icon name="cloud" size={14} /> Partagés avec moi</div>
+            <FileTree nodes={tree.filter(node => node.shared_root)} />
           </>
         )}
       </div>
 
-      <input ref={importInputRef} type="file" accept=".zip" hidden onChange={handleImport} />
-
-      <div className="sidebar-version" title="Version déployée">v2.0.2</div>
-
-      <button
-        className="sidebar-toggle"
-        onClick={() => dispatch({ type: 'TOGGLE_SIDEBAR' })}
-        title={sidebarOpen ? 'Masquer la sidebar' : 'Afficher la sidebar'}
-      >
-        {sidebarOpen ? '‹' : '›'}
-      </button>
+      <div className="sidebar-footer">
+        <button type="button" className="sidebar-account" onClick={() => showModal('account', {})} title="Compte">
+          <span className="avatar">{(currentUser?.username || '?').slice(0, 1).toUpperCase()}</span><span>{currentUser?.username}</span>
+        </button>
+        <button type="button" className={`icon-btn ${view === 'trash' ? 'active' : ''}`} title="Corbeille" aria-label="Corbeille" onClick={openView('trash')}><Icon name="trash" size={17} /></button>
+        <button type="button" className="icon-btn" title={darkTheme ? 'Thème clair' : 'Thème sombre'} aria-label={darkTheme ? 'Thème clair' : 'Thème sombre'}
+          onClick={() => dispatch({ type: 'SET_THEME', payload: darkTheme ? 'light' : 'dark' })}><Icon name={darkTheme ? 'sun' : 'moon'} size={17} /></button>
+      </div>
     </aside>
   )
 }
@@ -252,25 +150,4 @@ function collectOwnedIds(nodes) {
     ...(node.is_owner !== false && !node.is_locked ? [node.id] : []),
     ...collectOwnedIds(node.children || []),
   ])
-}
-
-function FeatureGroup({ title, actions, runFeature }) {
-  return (
-    <section className="feature-group">
-      <h3>{title}</h3>
-      <div className="feature-grid">
-        {actions.map(action => (
-          <button
-            key={action.label}
-            type="button"
-            className={`feature-action ${action.active ? 'active' : ''}`}
-            onClick={() => runFeature(action.action)}
-          >
-            <Icon name={action.icon} size={17} />
-            <span>{action.label}</span>
-          </button>
-        ))}
-      </div>
-    </section>
-  )
 }

@@ -41,7 +41,7 @@ export default function ElocutionPage() {
         <button className="btn-primary" onClick={() => importRef.current?.click()}><Icon name="upload" size={17} /> Importer un cours JSON</button>
         <input ref={importRef} hidden type="file" accept="application/json,.json" onChange={importCourse} />
       </header>
-      {error && <div className="elocution-error">{error}<button onClick={() => setError('')}>×</button></div>}
+      {error && <div className="elocution-error">{error}<button onClick={() => setError('')}><Icon name="close" size={15} /></button></div>}
       {!courses.length ? <EmptyImport onImport={() => importRef.current?.click()} /> : (
         <div className="elocution-layout">
           <aside className="elocution-courses">

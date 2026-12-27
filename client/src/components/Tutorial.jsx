@@ -2,12 +2,32 @@ import Icon from './Icons'
 
 const SECTIONS = [
   {
+    title: 'Se repérer',
+    items: [
+      {
+        icon: 'search',
+        title: 'Tout trouver avec Ctrl+K',
+        text: "Une seule barre cherche tes notes, les pages et les actions. Sans rien taper, elle montre toutes les fonctions rangées par usage : créer, écrire, apprendre, s’organiser, relier et partager. Flèches pour choisir, Entrée pour ouvrir. Sur téléphone, touche la loupe à droite du dock.",
+      },
+      {
+        icon: 'sidebar',
+        title: 'Une barre latérale qui se replie',
+        text: "Accueil, Agenda, Réviser et Articles restent à portée au-dessus de tes fichiers. Le bouton en haut à droite réduit la barre à une colonne d’icônes pour laisser la place à ta page. « Créer » rassemble tous les types de fichiers.",
+      },
+      {
+        icon: 'paint',
+        title: 'Une couleur par usage',
+        text: "Violet pour écrire, orange pour apprendre, vert pour organiser, bleu pour relier, rose pour publier. Tu les retrouves dans l’arbre, les onglets et l’app Android. Le thème clair ou sombre se change en bas de la barre latérale.",
+      },
+    ],
+  },
+  {
     title: 'Explorateur de fichiers',
     items: [
       {
         icon: 'folder',
         title: 'Arborescence & recherche',
-        text: "Dossiers et notes s'organisent librement, comme sur un disque. La barre de recherche cherche dans les titres ET le contenu. Sur mobile, la barre basse garde quatre accès : Fichiers, Fonctions, Articles et Réviser.",
+        text: "Dossiers et notes s'organisent librement, comme sur un disque. La recherche regarde dans les titres et dans le contenu. Sur téléphone, le dock garde quatre accès : Articles, Fichiers, Réviser et Capturer, avec la loupe à côté.",
       },
       {
         icon: 'edit',
@@ -25,7 +45,7 @@ const SECTIONS = [
         text: "Le dossier racine _Opuscule reste toujours visible dans l’arbre de la barre latérale gauche. Ses manifests système, dont GeneratedQuizzes.json, sont initialisés depuis les données actives puis restent modifiables comme les autres fichiers. Enregistrer GeneratedQuizzes.json actualise immédiatement les liaisons note–quiz.",
       },
       {
-        icon: 'close',
+        icon: 'lock',
         title: 'Chiffrement et verrouillage',
         text: "« Chiffrer » protège récursivement le dossier, ses fichiers et leur historique dans SQLite. Le petit bouclier reste visible même quand le dossier est ouvert. « Verrouiller maintenant » ferme seulement l'accès dans ta session : les données, elles, ne cessent jamais d'être chiffrées. Sans le mot de passe du coffre, elles sont irrécupérables.",
       },
@@ -47,7 +67,7 @@ const SECTIONS = [
       {
         icon: 'compass',
         title: 'Fichiers et pages Fonction',
-        text: "Les pages ouvertes depuis Fonctions ont aussi leur onglet. L'onglet réellement affiché est le seul marqué actif; ferme une page ou reviens à un fichier depuis la même barre.",
+        text: "Les pages ouvertes depuis « Toutes les fonctions » ont aussi leur onglet. L'onglet réellement affiché est le seul marqué actif; ferme une page ou reviens à un fichier depuis la même barre.",
       },
       {
         icon: 'file',
@@ -87,7 +107,7 @@ const SECTIONS = [
       {
         icon: 'file',
         title: 'Un fichier commun à la tablette et au web',
-        text: 'Crée un Carnet depuis Fonctions > Créer ou le clic droit. Le texte, les photos importées et l’encre partagent la même feuille. Ajoute autant de carnets que nécessaire et utilise + Page pour continuer dans le même carnet.',
+        text: 'Crée un Carnet depuis Toutes les fonctions > Créer ou le clic droit. Le texte, les photos importées et l’encre partagent la même feuille. Ajoute autant de carnets que nécessaire et utilise + Page pour continuer dans le même carnet.',
       },
       {
         icon: 'edit',
@@ -137,7 +157,7 @@ const SECTIONS = [
       {
         icon: 'download',
         title: 'Installer l’APK',
-        text: 'Depuis Fonctions > Outils > Télécharger l’APK Android, télécharge puis installe l’application native sur ta tablette. Le même lien est visible sur la page d’accueil.',
+        text: 'Depuis Toutes les fonctions > Outils > Télécharger l’APK Android, télécharge puis installe l’application native sur ta tablette. Le même lien est visible sur la page d’accueil.',
       },
       {
         icon: 'undo',
@@ -152,7 +172,7 @@ const SECTIONS = [
       {
         icon: 'spreadsheet',
         title: 'Créer ou importer un classeur',
-        text: "Depuis Fonctions > Créer ou le clic droit, crée un tableur vide ou importe un vrai fichier .xlsx. Le bouton XLSX de l’éditeur télécharge une version ouvrable dans Excel, LibreOffice ou Google Sheets.",
+        text: "Depuis Toutes les fonctions > Créer ou le clic droit, crée un tableur vide ou importe un vrai fichier .xlsx. Le bouton XLSX de l’éditeur télécharge une version ouvrable dans Excel, LibreOffice ou Google Sheets.",
       },
       {
         icon: 'spreadsheet',
@@ -187,12 +207,12 @@ const SECTIONS = [
       {
         icon: 'graph',
         title: 'Graphe de la base',
-        text: "Le bouton Base affiche tous les fichiers, questionnaires et graphes comme un reseau navigable. Clique un noeud pour voir les fichiers qui l'appellent, avec le paragraphe de contexte.",
+        text: "Le bouton Base affiche tous les fichiers, questionnaires et graphes comme un réseau navigable. Clique un nœud pour voir les fichiers qui l'appellent, avec le paragraphe de contexte.",
       },
       {
         icon: 'copy',
-        title: "Copier autour d'un noeud",
-        text: "Depuis le graphe de la base, choisis une profondeur et un preprompt pour copier le fichier selectionne avec tout ce qui lui est lie.",
+        title: "Copier autour d'un nœud",
+        text: "Depuis le graphe de la base, choisis une profondeur et un preprompt pour copier le fichier sélectionné avec tout ce qui lui est lié.",
       },
       {
         icon: 'graph',
@@ -227,7 +247,7 @@ const SECTIONS = [
       {
         icon: 'graph',
         title: 'Personnes, organisations et postes',
-        text: "Crée un Réseau d’acteurs depuis Fonctions ou le clic droit. Chaque fichier JSON garde ses personnes, organisations et postes avec texte, dates clés, plusieurs images et relations causales.",
+        text: "Crée un Réseau d’acteurs depuis Créer ou le clic droit. Chaque fichier JSON garde ses personnes, organisations et postes avec texte, dates clés, plusieurs images et relations causales.",
       },
       {
         icon: 'timeline',
@@ -397,7 +417,7 @@ const SECTIONS = [
       {
         icon: 'newspaper',
         title: 'Accès rapide',
-        text: "Le journal public rassemble les articles publiés par tous les comptes. Ouvre-le d'un clic via l'icône journal en haut de la barre latérale, ou dans Fonctions › Vues.",
+        text: "Le journal public rassemble les articles publiés par tous les comptes. Ouvre-le depuis « Articles ».",
       },
       {
         icon: 'edit',
@@ -455,7 +475,7 @@ const SECTIONS = [
     title: 'Compte',
     items: [
       {
-        icon: 'close',
+        icon: 'user',
         title: 'Ton espace est privé',
         text: "Chaque compte a son propre coffre : notes, journal, timer, notes vocales, idées et citations ne sont visibles que par toi.",
       },
@@ -472,7 +492,7 @@ const SECTIONS = [
       {
         icon: 'shield',
         title: 'Comprendre la sécurité',
-        text: "Ouvre Fonctions → Sécurité pour découvrir les protections actives, le fonctionnement des dossiers chiffrés, les limites à connaître et les bons réflexes de sauvegarde.",
+        text: "Ouvre Toutes les fonctions → Sécurité pour découvrir les protections actives, le fonctionnement des dossiers chiffrés, les limites à connaître et les bons réflexes de sauvegarde.",
       },
       {
         icon: 'edit',

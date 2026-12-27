@@ -9,10 +9,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.MenuBook
-import androidx.compose.material.icons.rounded.ZoomIn
-import androidx.compose.material.icons.rounded.ZoomOut
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -108,17 +104,17 @@ internal fun MarkdownFileEditor(
         action = {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onClick = { choosing = true }, enabled = !converting, modifier = Modifier.size(36.dp)) {
-                    Icon(Icons.AutoMirrored.Rounded.MenuBook, "Transformer en carnet", modifier = Modifier.size(20.dp))
+                    Icon(Glyphs.MenuBook, "Transformer en carnet", modifier = Modifier.size(20.dp))
                 }
                 IconButton(onClick = { zoomBy(1f / 1.15f) }, enabled = zoom > .65f, modifier = Modifier.size(36.dp)) {
-                    Icon(Icons.Rounded.ZoomOut, "Dézoomer le Markdown", modifier = Modifier.size(20.dp))
+                    Icon(Glyphs.ZoomOut, "Dézoomer le Markdown", modifier = Modifier.size(20.dp))
                 }
                 TextButton(onClick = { zoom = 1f }, contentPadding = PaddingValues(horizontal = 3.dp),
                     modifier = Modifier.widthIn(min = 45.dp)) {
                     Text("${(zoom * 100).roundToInt()} %", style = MaterialTheme.typography.labelSmall)
                 }
                 IconButton(onClick = { zoomBy(1.15f) }, enabled = zoom < 2.1f, modifier = Modifier.size(36.dp)) {
-                    Icon(Icons.Rounded.ZoomIn, "Zoomer le Markdown", modifier = Modifier.size(20.dp))
+                    Icon(Glyphs.ZoomIn, "Zoomer le Markdown", modifier = Modifier.size(20.dp))
                 }
             }
         },

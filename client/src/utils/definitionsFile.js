@@ -24,7 +24,7 @@ export function createDefinitionsJson(title) {
       {
         id: 'd1',
         term: 'Concept',
-        definition: 'Definition courte et precise.',
+        definition: 'Définition courte et précise.',
         example: '',
         tags: [],
       },

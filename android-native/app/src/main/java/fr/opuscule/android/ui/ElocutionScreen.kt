@@ -21,13 +21,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.rounded.GraphicEq
-import androidx.compose.material.icons.rounded.KeyboardArrowDown
-import androidx.compose.material.icons.rounded.KeyboardArrowUp
-import androidx.compose.material.icons.rounded.Mic
-import androidx.compose.material.icons.rounded.Stop
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -85,7 +78,7 @@ fun ElocutionScreen(state: AppState, back: () -> Unit) {
         when {
             loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = Opuscule) }
             error != null -> ErrorPane(error.orEmpty(), ::load)
-            courses.isEmpty() -> EmptyPane("Aucun cours", "Importez un cours JSON depuis la version web. Il apparaîtra ici automatiquement.", Icons.Rounded.GraphicEq)
+            courses.isEmpty() -> EmptyPane("Aucun cours", "Importez un cours JSON depuis la version web. Il apparaîtra ici automatiquement.", Glyphs.GraphicEq)
             else -> LazyColumn(Modifier.fillMaxSize(), contentPadding = androidx.compose.foundation.layout.PaddingValues(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 item { Text("Vos cours importés sur le web", color = Muted) }
                 items(courses, key = ElocutionCourse::id) { course ->
@@ -113,7 +106,7 @@ private fun ElocutionCourseDetail(state: AppState, course: ElocutionCourse, back
                 Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(ReadingPaper)) {
                     Row(Modifier.fillMaxWidth().clickable { expanded = if (expanded == chapter.id) null else chapter.id }.padding(17.dp), verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) { Text("Jour ${chapter.number}", color = Opuscule, style = MaterialTheme.typography.labelMedium); Text(chapter.title, style = MaterialTheme.typography.titleLarge) }
-                        Icon(if (expanded == chapter.id) Icons.Rounded.KeyboardArrowUp else Icons.Rounded.KeyboardArrowDown, null, tint = Muted)
+                        Icon(if (expanded == chapter.id) Glyphs.KeyboardArrowUp else Glyphs.KeyboardArrowDown, null, tint = Muted)
                     }
                     if (expanded == chapter.id) {
                         chapter.description?.let { Text(it, color = Muted, modifier = Modifier.padding(horizontal = 17.dp, vertical = 6.dp)) }
@@ -177,7 +170,7 @@ private fun MobileElocutionExercise(state: AppState, exercise: ElocutionExercise
     DisposableEffect(Unit) { onDispose { runCatching { recorder?.stop() }; recorder?.release(); output?.delete() } }
 
     Column(Modifier.fillMaxWidth().padding(17.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Text(exercise.type.replace('_', ' ').uppercase(), color = Opuscule, style = MaterialTheme.typography.labelMedium)
+        Text(exercise.type.replace('_', ' ').replaceFirstChar(Char::uppercase), color = Opuscule, style = MaterialTheme.typography.labelMedium)
         Text(exercise.instruction, style = MaterialTheme.typography.titleMedium)
         exercise.supportText?.let { Text(it, color = Muted, modifier = Modifier.clip(RoundedCornerShape(12.dp)).background(Surface).padding(12.dp)) }
         if (!recording) PrimaryButton("Enregistrer cet exercice", ::requestStart, Modifier.fillMaxWidth())
@@ -194,7 +187,7 @@ private fun MobileAudioResult(audio: ElocutionAudio, open: () -> Unit) {
             .clickable(enabled = audio.evaluation != null, onClick = open).padding(13.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(Icons.Rounded.Mic, null, tint = Opuscule, modifier = Modifier.size(20.dp))
+        Icon(Glyphs.Mic, null, tint = Opuscule, modifier = Modifier.size(20.dp))
         Column(Modifier.weight(1f).padding(start = 10.dp)) { Text("${audio.durationSeconds / 60}:${String.format("%02d", audio.durationSeconds % 60)} · ${audio.source}"); Text(audio.recordedAt?.take(16)?.replace('T', ' ').orEmpty(), color = Muted, style = MaterialTheme.typography.labelMedium) }
         Text(audio.evaluation?.let { "%.1f/10".format(it.globalScore) } ?: "À analyser sur le web", color = if (audio.evaluation == null) Warning else Success, style = MaterialTheme.typography.labelMedium)
     }
@@ -220,7 +213,7 @@ private fun EvaluationDialog(evaluation: ElocutionEvaluation, close: () -> Unit)
 private fun ElocutionHeader(title: String, subtitle: String, back: () -> Unit) {
     Column(Modifier.fillMaxWidth().background(Surface)) {
         Row(Modifier.fillMaxWidth().height(62.dp).padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            IconButton(back) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Retour") }
+            IconButton(back) { Icon(Glyphs.ArrowBack, "Retour") }
             Column { Text(title, style = MaterialTheme.typography.titleLarge); Text(subtitle, color = Muted, style = MaterialTheme.typography.labelMedium) }
         }
         HorizontalDivider(color = Divider)

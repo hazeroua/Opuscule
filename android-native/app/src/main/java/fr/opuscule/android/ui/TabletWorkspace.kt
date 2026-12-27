@@ -6,21 +6,36 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ViewSidebar
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import fr.opuscule.android.AppState
+import fr.opuscule.android.data.FileCreationKind
+import java.time.LocalTime
 
-private enum class WorkspaceView(val title: String) {
-    HOME("Accueil"), FILE("Fichiers"), REVIEW("Réviser"), ORGANIZE("Organiser"),
-    ARTICLES("Articles"), TIMELINE("Frise historique"), SETTINGS("Réglages"),
+private enum class WorkspaceView(val title: String, val icon: ImageVector) {
+    HOME("Accueil", Glyphs.Home), REVIEW("Réviser", Glyphs.Quiz), ORGANIZE("Organiser", Glyphs.CalendarMonth),
+    ARTICLES("Articles", Glyphs.Newspaper), TIMELINE("Frise historique", Glyphs.HistoryEdu),
+    FILE("Fichiers", Glyphs.FolderOpen), SETTINGS("Réglages", Glyphs.Tune);
+
+    companion object { val places = entries.filter { it != FILE && it != SETTINGS } }
 }
 
 @Composable
@@ -30,7 +45,7 @@ internal fun TabletWorkspace(state: AppState) {
     var tabs by remember { mutableStateOf(linkedMapOf<String, String>()) }
     var linkedTrail by remember { mutableStateOf<List<String>>(emptyList()) }
     var sidebar by rememberSaveable { mutableStateOf(true) }
-    var functions by remember { mutableStateOf(false) }
+    var creating by remember { mutableStateOf<FileCreationKind?>(null) }
     var capture by remember { mutableStateOf(false) }
     var section by remember { mutableStateOf<OrganizationSection?>(null) }
     val navigation = remember { NotebookNavigation() }
@@ -85,86 +100,112 @@ internal fun TabletWorkspace(state: AppState) {
         state.notify(null)
     }
     UsageTracker(state)
-    BackHandler(enabled = view != WorkspaceView.HOME || functions) {
-        if (functions) functions = false
-        else if (view == WorkspaceView.FILE) returnToFiles()
+    BackHandler(enabled = view != WorkspaceView.HOME) {
+        if (view == WorkspaceView.FILE) returnToFiles()
         else show(WorkspaceView.HOME)
     }
 
+    val accent = Opuscule
+    val warm = Coral
+    val cool = KnowledgeBlue
     Scaffold(
-        containerColor = Canvas,
+        modifier = Modifier.background(Backdrop).drawBehind {
+            fun glow(color: Color, x: Float, y: Float, alpha: Float) = drawRect(Brush.radialGradient(
+                listOf(color.copy(alpha = alpha), Color.Transparent), Offset(size.width * x, size.height * y), size.maxDimension * .5f))
+            glow(accent, 0f, 0f, .2f)
+            glow(warm, .04f, 1f, .14f)
+            glow(cool, 1f, 1f, .1f)
+        },
+        containerColor = Color.Transparent,
         snackbarHost = { SnackbarHost(snackbar) },
         contentWindowInsets = WindowInsets.safeDrawing,
     ) { insets ->
         BoxWithConstraints(Modifier.fillMaxSize().padding(insets)) {
-        val sidebarWidth = if (maxWidth < 760.dp) 205.dp else 254.dp
-            Row(Modifier.fillMaxSize()) {
-                if (sidebar) {
-                    Column(Modifier.width(sidebarWidth).fillMaxHeight().background(Surface)) {
-                        sidebarState.SaveableStateProvider("file-tree") {
-                            FilesScreen(
-                                state, { open(it) }, workspace = true, selectedFile = selected.takeIf { view == WorkspaceView.FILE },
-                                openFunctions = { functions = !functions },
-                                functionsContent = if (functions) ({
-                                    Column(Modifier.fillMaxWidth().padding(horizontal = 10.dp)) {
-                                        WorkspaceView.entries.filter { it != WorkspaceView.FILE }.chunked(2).forEach { group ->
-                                            Row {
-                                                group.forEach { item ->
-                                                    TextButton(onClick = { show(item) }, modifier = Modifier.weight(1f)) {
-                                                        Text(item.title, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                                    }
-                                                }
+            val sidebarWidth = if (maxWidth < 760.dp) 226.dp else 268.dp
+            val sheet = RoundedCornerShape(24.dp)
+            Row(Modifier.fillMaxSize().padding(8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(Modifier.width(if (sidebar) sidebarWidth else 60.dp).fillMaxHeight().glass(sheet, 24.dp, elevation = 6.dp)) {
+                    if (sidebar) {
+                        Box(Modifier.weight(1f)) {
+                            sidebarState.SaveableStateProvider("file-tree") {
+                                FilesScreen(
+                                    state, { open(it) }, workspace = true, selectedFile = selected.takeIf { view == WorkspaceView.FILE },
+                                    top = {
+                                        Row(Modifier.fillMaxWidth().height(58.dp).padding(start = 18.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                                            OpusculeLogo(compact = true)
+                                            Text("Opuscule", Modifier.weight(1f).padding(start = 10.dp), style = MaterialTheme.typography.titleLarge)
+                                            IconButton(onClick = { sidebar = false }) {
+                                                Icon(Glyphs.ViewSidebar, "Réduire la barre latérale", tint = Muted, modifier = Modifier.size(20.dp))
                                             }
                                         }
-                                        TextButton(onClick = { navigation.leave { capture = true } }) { Text("Capturer") }
-                                    }
-                                    Spacer(Modifier.height(6.dp))
-                                }) else null,
-                            )
+                                    },
+                                    places = {
+                                        Column(Modifier.padding(start = 8.dp, end = 8.dp, top = 8.dp)) {
+                                            WorkspaceView.places.forEach { item -> Place(item, view == item) { show(item) } }
+                                        }
+                                    },
+                                    requested = creating,
+                                    onRequestTaken = { creating = null },
+                                )
+                            }
                         }
-                    }
-                }
-                Column(Modifier.width(35.dp).fillMaxHeight().background(Surface), horizontalAlignment = Alignment.CenterHorizontally) {
-                    IconButton(onClick = { sidebar = !sidebar }, modifier = Modifier.height(43.dp).fillMaxWidth()) {
-                        Icon(Icons.AutoMirrored.Rounded.ViewSidebar, if (sidebar) "Fermer la barre latérale" else "Ouvrir la barre latérale",
-                            tint = Muted, modifier = Modifier.size(18.dp))
-                    }
-                }
-                VerticalDivider(color = Divider)
-                Column(Modifier.weight(1f).fillMaxHeight()) {
-                    Row(
-                        Modifier.fillMaxWidth().height(43.dp).background(Surface).padding(horizontal = 4.dp),
-                        verticalAlignment = Alignment.CenterVertically,
+                        HorizontalDivider(color = Ink.copy(alpha = .08f))
+                        Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Row(
+                                Modifier.weight(1f).clip(RoundedCornerShape(13.dp)).clickable(role = Role.Button) { show(WorkspaceView.SETTINGS) }.padding(6.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Box(Modifier.size(32.dp).clip(CircleShape).background(OpusculeSoft), contentAlignment = Alignment.Center) {
+                                    Text(state.user?.username?.take(1)?.uppercase().orEmpty(), color = Opuscule, style = MaterialTheme.typography.labelLarge)
+                                }
+                                Text(state.user?.username.orEmpty(), Modifier.padding(start = 9.dp), maxLines = 1, overflow = TextOverflow.Ellipsis,
+                                    style = MaterialTheme.typography.labelLarge)
+                            }
+                            IconButton(onClick = { navigation.leave { capture = true } }) {
+                                Icon(Glyphs.Lightbulb, "Capturer", tint = Muted, modifier = Modifier.size(21.dp))
+                            }
+                        }
+                    } else Column(
+                        Modifier.fillMaxSize().padding(vertical = 8.dp).verticalScroll(rememberScrollState()),
+                        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp),
                     ) {
-                        Row(Modifier.weight(1f).horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically) {
-                            TextButton(onClick = { show(WorkspaceView.HOME) }) { Text("Accueil") }
+                        IconButton(onClick = { sidebar = true }) { Icon(Glyphs.ViewSidebar, "Déployer la barre latérale", tint = Muted, modifier = Modifier.size(20.dp)) }
+                        WorkspaceView.places.forEach { item -> RailButton(item.icon, item.title, view == item) { show(item) } }
+                        RailButton(Glyphs.Lightbulb, "Capturer", false) { navigation.leave { capture = true } }
+                        RailButton(WorkspaceView.SETTINGS.icon, WorkspaceView.SETTINGS.title, view == WorkspaceView.SETTINGS) { show(WorkspaceView.SETTINGS) }
+                    }
+                }
+                Column(Modifier.weight(1f).fillMaxHeight().shadow(6.dp, sheet, ambientColor = Color(0xFF231455), spotColor = Color(0xFF231455)).clip(sheet).background(Canvas)) {
+                    if (tabs.isNotEmpty()) {
+                        Row(
+                            Modifier.fillMaxWidth().height(50.dp).horizontalScroll(rememberScrollState()).padding(horizontal = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
                             tabs.forEach { (id, name) ->
                                 val active = view == WorkspaceView.FILE && selected == id
                                 Row(
-                                    Modifier.height(36.dp).background(if (active) OpusculeSoft else Surface),
+                                    Modifier.height(36.dp).clip(RoundedCornerShape(12.dp)).background(if (active) OpusculeSoft else Color.Transparent)
+                                        .clickable(role = Role.Tab) { open(id) }.padding(start = 13.dp, end = 3.dp),
                                     verticalAlignment = Alignment.CenterVertically,
                                 ) {
-                                    Text(
-                                        name, Modifier.widthIn(max = 170.dp).clickable { open(id) }.padding(horizontal = 11.dp, vertical = 7.dp),
-                                        maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.labelLarge,
-                                    )
-                                    IconButton(onClick = { close(id) }, modifier = Modifier.size(32.dp)) { Text("×") }
+                                    Text(name, Modifier.widthIn(max = 170.dp), maxLines = 1, overflow = TextOverflow.Ellipsis,
+                                        color = if (active) Opuscule else Muted, style = MaterialTheme.typography.labelLarge)
+                                    IconButton(onClick = { close(id) }, modifier = Modifier.size(32.dp)) {
+                                        Icon(Glyphs.Close, "Fermer $name", tint = Muted, modifier = Modifier.size(14.dp))
+                                    }
                                 }
                             }
-                            if (view !in listOf(WorkspaceView.HOME, WorkspaceView.FILE)) Text(view.title, Modifier.padding(horizontal = 12.dp))
                         }
+                        HorizontalDivider(color = Divider)
                     }
-                    HorizontalDivider(color = Divider)
                     Box(Modifier.weight(1f).fillMaxWidth()) {
                         when (view) {
-                            WorkspaceView.HOME -> Column(
-                                Modifier.align(Alignment.Center).padding(24.dp),
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                            ) {
-                                Text("Opuscule", style = MaterialTheme.typography.headlineLarge)
-                                Spacer(Modifier.height(8.dp))
-                                Text("Choisis un fichier ou crée un carnet dans la barre latérale.", color = Muted)
-                            }
+                            WorkspaceView.HOME -> WorkspaceHome(
+                                state.user?.username.orEmpty(),
+                                create = { sidebar = true; creating = it },
+                                capture = { capture = true },
+                                review = { show(WorkspaceView.REVIEW) },
+                            )
                             WorkspaceView.FILE -> selected?.let { id ->
                                 key(id) {
                                     FileViewerScreen(state, id, ::returnToFiles, { open(it, fromLink = true) }, navigation) { file ->
@@ -183,5 +224,60 @@ internal fun TabletWorkspace(state: AppState) {
             }
         }
         if (capture) QuickCaptureSheet(state) { capture = false }
+    }
+}
+
+@Composable
+private fun Place(item: WorkspaceView, active: Boolean, open: () -> Unit) {
+    val tint = if (active) Opuscule else Ink
+    Row(
+        Modifier.fillMaxWidth().height(40.dp).clip(RoundedCornerShape(12.dp)).background(if (active) Opuscule.copy(alpha = .13f) else Color.Transparent)
+            .selectable(active, role = Role.Tab, onClick = open).padding(horizontal = 11.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(item.icon, null, tint = if (active) Opuscule else Muted, modifier = Modifier.size(20.dp))
+        Text(item.title, Modifier.padding(start = 11.dp), color = tint, style = MaterialTheme.typography.labelLarge, maxLines = 1)
+    }
+}
+
+@Composable
+private fun RailButton(icon: ImageVector, label: String, active: Boolean, open: () -> Unit) {
+    Box(
+        Modifier.size(44.dp).clip(RoundedCornerShape(14.dp)).background(if (active) Opuscule.copy(alpha = .13f) else Color.Transparent)
+            .selectable(active, role = Role.Tab, onClick = open),
+        contentAlignment = Alignment.Center,
+    ) { Icon(icon, label, tint = if (active) Opuscule else Muted, modifier = Modifier.size(22.dp)) }
+}
+
+/** A quiet first page: who, and the four things one opens a tablet for. */
+@Composable
+private fun BoxScope.WorkspaceHome(name: String, create: (FileCreationKind) -> Unit, capture: () -> Unit, review: () -> Unit) {
+    val greeting = if (LocalTime.now().hour in 5..17) "Bonjour" else "Bonsoir"
+    Column(Modifier.align(Alignment.Center).widthIn(max = 560.dp).verticalScroll(rememberScrollState()).padding(28.dp)) {
+        OpusculeLogo()
+        Text("$greeting $name", Modifier.padding(top = 22.dp), style = MaterialTheme.typography.displaySmall)
+        Text("Qu’est-ce que tu veux garder aujourd’hui ?", Modifier.padding(top = 6.dp, bottom = 26.dp),
+            style = MaterialTheme.typography.bodyLarge.copy(fontFamily = Literata), color = Muted)
+        val actions = listOf<Triple<Pair<String, ImageVector>, Color, () -> Unit>>(
+            Triple("Nouvelle note" to Glyphs.Description, Opuscule) { create(FileCreationKind.NOTE) },
+            Triple("Nouveau carnet" to Glyphs.Notebook, Opuscule) { create(FileCreationKind.NOTEBOOK) },
+            Triple("Capturer" to Glyphs.Lightbulb, Sage, capture),
+            Triple("Réviser" to Glyphs.Quiz, Coral, review),
+        )
+        actions.chunked(2).forEach { pair ->
+            Row(Modifier.padding(bottom = 10.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                pair.forEach { (label, hue, act) ->
+                    Row(
+                        Modifier.weight(1f).height(64.dp).clip(RoundedCornerShape(18.dp)).background(Surface).clickable(role = Role.Button, onClick = act).padding(horizontal = 13.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Box(Modifier.size(38.dp).clip(RoundedCornerShape(12.dp)).background(softOf(hue)), contentAlignment = Alignment.Center) {
+                            Icon(label.second, null, tint = hue, modifier = Modifier.size(21.dp))
+                        }
+                        Text(label.first, Modifier.padding(start = 12.dp), style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                }
+            }
+        }
     }
 }

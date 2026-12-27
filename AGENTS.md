@@ -106,6 +106,30 @@ modified: 2025-01-15T14:22:00Z
 Contenu Markdown avec [[liens-wiki]] et #tags inline...
 ```
 
+## Direction artistique (« encre violette »)
+
+- Une seule identité pour le web, la PWA et l'APK. Le contenu vit sur une feuille
+  opaque; seule la navigation est en verre (sidebar, dock, menus, palette, fenêtres).
+  Ne pas mettre de verre sous du texte à lire.
+- Accent `#5231c9` en clair, `#a594ff` en sombre; neutres teintés de violet.
+  Une teinte par usage : écrire violet, apprendre corail, organiser vert, relier
+  bleu, partager magenta, outils gris. Web : `--hue-*` dans `index.css` et classes
+  `.hue-*`; Android : `Opuscule`, `Coral`, `Sage`, `KnowledgeBlue`, `HueShare` dans `Theme.kt`.
+- `client/src/design.css`, chargé après `index.css`, porte la charpente et les
+  composants de base (sidebar, onglets, boutons, menus, dock, palette). Les tokens
+  restent dans `index.css`.
+- Polices embarquées (CSP) : Instrument Sans pour l'interface, Literata pour la
+  lecture. Les carnets gardent leurs propres polices pour ne pas changer de mise en page.
+- Icônes Phosphor « duotone », générées pour les deux clients par
+  `client/scripts/generate-icons.py` (`iconPaths.js` et `OpusculeIcons.kt`). Pas de
+  caractère `×`, `›` ou emoji à la place d'une icône.
+- Logo : un O calligraphique en deux traits, aussi deux pages ouvertes. Les mêmes
+  tracés sont dans `Logo.jsx`, `client/public/icon*.svg`, `OpusculeLogo` et
+  `ic_launcher_*.xml`; les changer ensemble.
+- Réfraction du verre : `utils/useLens.js` (Chromium), `Glass.kt` (shader sur
+  Android 13+, flou sur Android 12, teinte translucide avant). Toujours garder un repli.
+- `IdentityTest` rend les écrans principaux Android dans `app/build/identity-shots`.
+
 ## Navigation et panneau Fonctionnalites
 
 - La sidebar garde l'arbre de fichiers comme surface principale.
@@ -122,11 +146,11 @@ Contenu Markdown avec [[liens-wiki]] et #tags inline...
   le ZIP exporté.
 - Enregistrer `_Opuscule/GeneratedQuizzes.json` valide tous les chemins puis
   remplace immédiatement les liaisons de `generated_quizzes` pour l’utilisateur.
-- Les actions permanentes de gauche sont regroupees dans le panneau `Fonctions`, ouvert depuis le bouton du header de la sidebar.
-- Le panneau `Fonctions` reste ouvert quand une action est lancee, pour permettre d'enchainer plusieurs vues ou outils sans le rouvrir.
-- Le panneau `Fonctions` regroupe `Creer`, `Vues` et `Outils` avec des libelles explicites : Note, Graphe d'idees, Reseau d'acteurs, Questionnaire, Definitions, Tableur Excel, Journal, Boite a idees, Citations, Taches, Agenda, Vie perso, Focus, Base de liens, Frise historique, Securite, Aide, revision, copie, import/export, theme et compte.
+- La sidebar contient, de haut en bas : marque et bouton de repli, `Créer` et `Rechercher`, cinq accès (Accueil, Agenda, Réviser, Articles, Toutes les fonctions), l’arbre de fichiers, puis compte, corbeille et thème. Repliée, elle devient une colonne d’icônes.
+- `Toutes les fonctions` ouvre la palette (`CommandCenter.jsx`, aussi `Ctrl/Cmd+K`) : une seule recherche pour les fichiers, les pages et les actions. Elle se ferme quand un choix est fait.
+- Le catalogue des types de fichiers, des vues et des actions, avec icône et teinte, est dans `client/src/utils/features.js`. Une nouvelle vue s’y ajoute : la palette, les onglets et l’arbre en dépendent.
 - Le clic droit dans la zone Fichiers, sur un dossier ou sur un fichier, doit proposer tous les types creatables : note, graphe d'idees, reseau d'acteurs, questionnaire, definitions, tableur Excel et dossier quand le contexte le permet.
-- Les vues principales ne doivent pas afficher de bouton retour de page dans leur header; la navigation se fait par `Fonctions`, les onglets de fichiers et la navigation mobile.
+- Les vues principales ne doivent pas afficher de bouton retour de page dans leur header; la navigation se fait par la sidebar, la palette, les onglets de fichiers et la navigation mobile.
 
 ## Graphes d'idees
 
@@ -250,13 +274,8 @@ Contenu Markdown avec [[liens-wiki]] et #tags inline...
   `POST /api/auth/mobile/register`, puis `Authorization: Bearer`. Le jeton est
   chiffré localement avec une clé AES-GCM non exportable d'Android Keystore;
   les sauvegardes Android sont désactivées.
-- Le client Kotlin propose `Système`, `Clair` et `Sombre`. Le thème sombre
-  reprend les surfaces noires et gris neutres du web. Le choix est mémorisé
-  localement. Le backend Railway par défaut
-  est défini via `API_BASE_URL` dans `android-native/app/build.gradle.kts`.
-- L'interface Android utilise un accent neutre. Rouge, vert et orange restent
-  réservés aux états. Le réglage `Apparence` mémorise la densité, le zoom de
-  l’interface, la taille du texte et la famille de police.
+- Le client Kotlin propose `Système`, `Clair` et `Sombre`, avec la même palette que le web. Le choix est mémorisé localement. Le backend Railway par défaut est défini via `API_BASE_URL` dans `android-native/app/build.gradle.kts`.
+- Sur téléphone, un dock de verre porte Aujourd’hui, Lire, Réviser et Plus, avec Capturer à côté; `LocalDockInset` réserve la fin des listes. Sur tablette (600 dp et plus), une sidebar de verre repliable et des onglets. Le réglage `Apparence` mémorise la densité, le zoom de l’interface, la taille du texte et la police (`opuscule` par défaut : interface sans empattement, lecture en Literata).
 - Les headers Android respectent les zones système mais restent compacts. Le bouton
   Retour ferme d'abord un détail, un réglage ou une session, puis revient à
   `Accueil` depuis un onglet racine avant de pouvoir quitter l'application.
@@ -389,7 +408,7 @@ Contenu Markdown avec [[liens-wiki]] et #tags inline...
   affiche un avertissement et n'ouvre jamais le JSON de questions à la place.
 - Les couvertures d'articles Android acceptent les URL HTTPS et les images
   `data:image/*;base64`, y compris pour les publications des autres comptes.
-- Le client web desktop expose `Fonctions > Outils > À modifier`. Cette vue
+- Le client web desktop expose `Toutes les fonctions > Outils > À modifier`. Cette vue
   agrège les questions, définitions, nœuds de réseaux d'acteurs et cartes de
   graphes portant `require_change: true`, sans nouvelle table SQLite. Corriger
   puis enregistrer un élément retire ce marqueur du JSON ou du bloc
@@ -420,7 +439,7 @@ Contenu Markdown avec [[liens-wiki]] et #tags inline...
 
 ## Interface web mobile / PWA
 
-- Sous `768px`, la navigation principale de la PWA est volontairement reduite a quatre actions : `Articles`, `Fichiers`, `Reviser` et `Capturer`; le panneau complet `Fonctions` reste accessible depuis le header de la sidebar Fichiers.
+- Sous `768px`, la navigation principale de la PWA est volontairement reduite a quatre actions : `Articles`, `Fichiers`, `Reviser` et `Capturer`; la loupe à droite du dock ouvre la palette de toutes les fonctions.
 - `Capturer` ouvre une page web unique avec un selecteur en haut a gauche pour basculer entre Idee, Citation, Fact check, Agenda et Tache. Agenda permet de cocher les habitudes du jour et d'en creer rapidement.
 - Le lanceur global `Reviser` propose `Reviser tous mes fichiers`, qui tire jusqu'a 12 cartes ponderees parmi les questionnaires, definitions et personnes/organisations illustrees des reseaux d'acteurs.
 - Sur les cartes de questionnaire web, `Voir la source` ouvre directement la note Markdown liee. Une source declaree sur la question est prioritaire sur la premiere source globale du questionnaire.
@@ -493,7 +512,7 @@ Contenu Markdown avec [[liens-wiki]] et #tags inline...
 
 ## Todo
 
-- Les vues `Taches`, `Agenda` et `Vie perso` sont trois sections separees dans le panneau `Fonctions`.
+- Les vues `Taches`, `Agenda` et `Vie perso` sont trois sections separees dans le panneau `Toutes les fonctions`.
 - Les tâches sont stockées dans la table `todos` avec titre, notes optionnelles, statut `open/done`, date de création et date limite max `due_at`.
 - La section `Agenda` est un vrai calendrier mensuel : chaque jour affiche ses taches dues, ses habitudes du jour et un detail de la journee selectionnee.
 - L'Agenda gère aussi de vrais événements : journée entière ou horaires, période sur plusieurs jours, titre, lieu et notes. Un événement peut être créé, modifié ou supprimé depuis le détail du jour.
@@ -595,7 +614,7 @@ Contenu Markdown avec [[liens-wiki]] et #tags inline...
 - Chaque onglet a un bouton de fermeture; le bouton `...` de la barre propose `Tout fermer`.
 - Les onglets ne stockent pas de contenu propre : ils pointent vers l'id du fichier et rechargent le contenu actif via l'API, pour eviter les etats divergents.
 - La position de defilement est memorisee en memoire par fichier et par panneau pendant la session : edition, apercu Markdown, questionnaires, definitions, tableurs et lecture seule reprennent a l'endroit quitte lors d'un changement d'onglet. Les graphes gardent leur propre vue persistante.
-- Les vues ouvertes depuis le panneau `Fonctions` possedent aussi des onglets fermables dans la meme barre. Quand une vue Fonction est affichee, aucun onglet de fichier ne doit rester marque actif; cliquer un onglet de fichier revient a l'editeur.
+- Les vues ouvertes depuis le panneau `Toutes les fonctions` possedent aussi des onglets fermables dans la meme barre. Quand une vue Fonction est affichee, aucun onglet de fichier ne doit rester marque actif; cliquer un onglet de fichier revient a l'editeur.
 
 ## Frise historique
 
@@ -614,7 +633,7 @@ Contenu Markdown avec [[liens-wiki]] et #tags inline...
 
 ## Journal public et articles sociaux
 
-- La vue `Journal public` est accessible depuis le panneau `Fonctions` et la navigation mobile sous `Articles`.
+- La vue `Journal public` est accessible depuis le panneau `Toutes les fonctions` et la navigation mobile sous `Articles`.
 - Les articles sont stockes dans `articles` avec un statut `draft` ou `published`; seuls les articles publies sont lisibles par tous les comptes.
 - Un brouillon reste visible seulement par son auteur dans l'onglet `Mes articles`.
 - Chaque article affiche son auteur (`users.username`), sa date de journal (`published_on`), ses tags, son accroche, son contenu Markdown et une image de couverture optionnelle.
@@ -631,7 +650,7 @@ Contenu Markdown avec [[liens-wiki]] et #tags inline...
 ## Experience mobile
 
 - Sous `768px`, l'app doit etre pensee comme une app mobile : barre de navigation fixe en bas, grandes zones tactiles, panneaux Fichiers en tiroirs plein ecran.
-- La barre de navigation mobile contient uniquement quatre acces : `Fichiers`, `Fonctions`, `Articles` et `Reviser`. `Fichiers` ouvre l'arbre; `Fonctions` ouvre directement le panneau des fonctionnalites.
+- Le dock mobile flotte au-dessus du contenu, qui défile dessous (`--mobile-nav-h` réserve la fin de page). Il contient `Articles`, `Fichiers`, `Reviser`, `Capturer`, et la loupe à côté.
 - Sur mobile, la sidebar n'est pas ouverte par defaut. Ouvrir une note referme automatiquement la sidebar.
 - Quand un tiroir mobile est ouvert, ouvrir l'autre le referme pour eviter les superpositions.
 - Les vues Editeur, Journal, Timer, Inbox, Todo et Vie doivent garder un espace bas compatible avec la barre mobile et les safe areas iOS/Android.
@@ -700,7 +719,7 @@ Contenu Markdown avec [[liens-wiki]] et #tags inline...
 
 ## Carnets tactiles web et Android
 
-- `Fonctions > Créer > Carnet`, le clic droit dans l’arbre et `+ Carnet` sur Android créent un fichier JSON ordinaire de type `notebook`. La version 2 contient `title`, `paper` et `pages`. L’ouverture d’une version 1 reprend les anciens blocs dans leur ordre sur des feuilles annotables.
+- `Toutes les fonctions > Créer > Carnet`, le clic droit dans l’arbre et `+ Carnet` sur Android créent un fichier JSON ordinaire de type `notebook`. La version 2 contient `title`, `paper` et `pages`. L’ouverture d’une version 1 reprend les anciens blocs dans leur ordre sur des feuilles annotables.
 - Une feuille partage le texte HTML, les photos intégrées et l’encre. Les photos et les traits se placent dans un repère de largeur initiale 1000 et de hauteur minimale 1300, avec la pression par point. `paper` garde la couleur, le motif et l’espacement.
 - La barre du carnet garde quatre modes identifiés par des icônes avec libellés accessibles : `Stylet`, `Clavier`, `Photo` et `Lecture`. Les outils sont liés au mode actif et les réglages de feuille sont regroupés. En lecture, la navigation et le zoom restent disponibles. La gomme retire les traits, avec annulation et rétablissement.
 - Le stylet actif trace dans le mode `Stylet`. Un doigt déplace la feuille et deux doigts la déplacent ou la zooment. Le bouton `Dessiner au doigt` permet d’écrire au doigt ou avec un stylet passif qui se présente comme un doigt. Un contact annulé ne laisse pas de trait.
@@ -732,4 +751,4 @@ Contenu Markdown avec [[liens-wiki]] et #tags inline...
 - Les notes Markdown proposent un zoom de texte dans `Éditer`, `Split` et `Aperçu`. Sur Android, les boutons d’en-tête et le pincement agissent sur les deux panneaux. Le rendu Android utilise des teintes propres aux titres, liens, citations et fragments de code. Split affiche la source et le rendu côte à côte quand l’espace le permet et les empile dans une fenêtre Android étroite.
 - L’ouverture gère aussi les carnets précédés d’un BOM UTF-8 ou encapsulés dans une chaîne JSON. Si le carnet est illisible, la consultation de l’historique propose la version lisible la plus récente. La restauration est explicite et vérifie la version courante auprès du serveur.
 - L'export ZIP Obsidian transporte le carnet JSON tel quel et l'import le restaure comme les autres fichiers JSON. Garder les images en data URI et les traits dans le JSON pour préserver la compatibilité entre versions.
-- L'APK natif est construit par `android-native/build-debug.ps1`, qui copie le résultat dans `server/downloads/opuscule-android.apk`. Le site le sert publiquement à `/download/android`; le lien est visible sur l'accueil et dans `Fonctions > Outils`. Recompiler et inclure cet APK avec chaque livraison de nouvelles fonctions Android.
+- L'APK natif est construit par `android-native/build-debug.ps1`, qui copie le résultat dans `server/downloads/opuscule-android.apk`. Le site le sert publiquement à `/download/android`; le lien est visible sur l'accueil et dans `Toutes les fonctions > Outils`. Recompiler et inclure cet APK avec chaque livraison de nouvelles fonctions Android.

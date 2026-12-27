@@ -44,11 +44,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
-import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.OpenInFull
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -77,8 +72,8 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.withTransform
+import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
@@ -91,7 +86,9 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.core.content.res.ResourcesCompat
 import fr.opuscule.android.AppState
+import fr.opuscule.android.R
 import fr.opuscule.android.data.DictionaryEntry
 import fr.opuscule.android.data.ReviewQuestion
 import io.noties.markwon.Markwon
@@ -101,23 +98,21 @@ import io.noties.markwon.core.spans.HeadingSpan
 import io.noties.markwon.ext.tables.TablePlugin
 import kotlinx.coroutines.launch
 
+private val LogoLeft = PathParser().parsePathString("M0-26A26 26 0 0 0 0 26L0 22.6A11 22.6 0 0 1 0-22.6Z").toPath()
+private val LogoRight = PathParser().parsePathString("M0-26A26 26 0 0 1 0 26L0 22.6A11 22.6 0 0 0 0-22.6Z").toPath()
+
+/** The calligraphic O of Opuscule: two pen strokes, also the two pages of an open book. */
 @Composable
 fun OpusculeLogo(modifier: Modifier = Modifier, compact: Boolean = false) {
-    val logoSize = if (compact) 36.dp else 76.dp
-    val foreground = MaterialTheme.colorScheme.onPrimary
-    Box(
-        modifier.size(logoSize).clip(RoundedCornerShape(if (compact) 11.dp else 23.dp)).background(Opuscule),
-        contentAlignment = Alignment.Center,
-    ) {
-        Canvas(Modifier.size(if (compact) 21.dp else 43.dp)) {
-            val stroke = Stroke(width = if (compact) 2.4.dp.toPx() else 4.dp.toPx())
-            val path = Path().apply {
-                moveTo(center.x, size.height * .08f)
-                cubicTo(size.width * .82f, size.height * .18f, size.width * .9f, size.height * .52f, center.x, size.height * .92f)
-                cubicTo(size.width * .1f, size.height * .52f, size.width * .18f, size.height * .18f, center.x, size.height * .08f)
-            }
-            drawPath(path, foreground, style = stroke)
-            drawCircle(foreground, radius = size.minDimension * .12f, center = center)
+    val color = Opuscule
+    Canvas(modifier.size(if (compact) 28.dp else 64.dp)) {
+        withTransform({
+            translate(size.width / 2, size.height / 2)
+            rotate(28f, Offset.Zero)
+            scale(size.minDimension / 54f, size.minDimension / 54f, Offset.Zero)
+        }) {
+            drawPath(LogoLeft, color)
+            drawPath(LogoRight, color, alpha = .52f)
         }
     }
 }
@@ -130,15 +125,15 @@ fun ScreenHeader(
     action: (@Composable () -> Unit)? = null,
 ) {
     val compact = LocalCompactInterface.current
-    Column(modifier.fillMaxWidth().background(Surface)) {
+    Column(modifier.fillMaxWidth()) {
         Row(
-            Modifier.fillMaxWidth().height(if (compact) 44.dp else 50.dp).padding(horizontal = 16.dp),
+            Modifier.fillMaxWidth().height(if (compact) 56.dp else 68.dp).padding(horizontal = 20.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
                 Text(
                     title,
-                    style = if (compact) MaterialTheme.typography.titleLarge else MaterialTheme.typography.headlineMedium,
+                    style = MaterialTheme.typography.headlineMedium,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
@@ -152,9 +147,8 @@ fun ScreenHeader(
                     )
                 }
             }
-            Box(Modifier.height(40.dp), contentAlignment = Alignment.Center) { action?.invoke() }
+            Box(Modifier.height(44.dp), contentAlignment = Alignment.Center) { action?.invoke() }
         }
-        HorizontalDivider(color = Divider.copy(alpha = .65f))
     }
 }
 
@@ -175,15 +169,15 @@ fun DetailScaffold(
             Column(
                 Modifier
                     .fillMaxWidth()
-                    .background(Surface)
+                    .background(Canvas)
                     .then(if (applyStatusInset) Modifier.statusBarsPadding() else Modifier),
             ) {
                 Row(
-                    Modifier.fillMaxWidth().height(if (compact) 44.dp else 50.dp).padding(horizontal = 8.dp),
+                    Modifier.fillMaxWidth().height(if (compact) 50.dp else 56.dp).padding(horizontal = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    IconButton(onClick = onBack, modifier = Modifier.size(38.dp)) {
-                        Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Retour", tint = Ink)
+                    IconButton(onClick = onBack, modifier = Modifier.size(44.dp)) {
+                        Icon(Glyphs.ArrowBack, "Retour", tint = Ink)
                     }
                     Text(
                         title,
@@ -228,17 +222,16 @@ fun ActionRow(
             Text(title, style = MaterialTheme.typography.titleMedium, color = if (destructive) Danger else Ink)
             subtitle?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = Muted, maxLines = 2, overflow = TextOverflow.Ellipsis) }
         }
-        if (trailing != null) trailing() else Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = Muted)
+        if (trailing != null) trailing() else Icon(Glyphs.KeyboardArrowRight, null, tint = Muted)
     }
 }
 
 @Composable
 fun SectionLabel(value: String) {
     Text(
-        value.uppercase(),
-        style = MaterialTheme.typography.labelMedium,
+        value,
+        style = MaterialTheme.typography.labelLarge,
         color = Muted,
-        letterSpacing = 0.8.sp,
         modifier = Modifier.padding(top = 8.dp, bottom = 5.dp),
     )
 }
@@ -385,9 +378,9 @@ fun ReviewChoiceResult(question: ReviewQuestion, selectedIndex: Int?) {
         ) {
             Text(
                 when {
-                    correctIndex == null -> "CORRECTION INDISPONIBLE"
-                    isCorrect -> "BONNE RÉPONSE"
-                    else -> "À REVOIR"
+                    correctIndex == null -> "Correction indisponible"
+                    isCorrect -> "Bonne réponse"
+                    else -> "À revoir"
                 },
                 color = statusColor,
                 style = MaterialTheme.typography.labelMedium,
@@ -408,7 +401,7 @@ fun ReviewChoiceResult(question: ReviewQuestion, selectedIndex: Int?) {
                 Modifier.fillMaxWidth().clip(RoundedCornerShape(15.dp)).background(Surface).padding(14.dp),
                 verticalArrangement = Arrangement.spacedBy(5.dp),
             ) {
-                Text("EXPLICATION", color = Muted, style = MaterialTheme.typography.labelMedium)
+                Text("Explication", color = Muted, style = MaterialTheme.typography.labelMedium)
                 Text(it, color = Ink, style = MaterialTheme.typography.bodyLarge)
             }
         }
@@ -429,8 +422,8 @@ fun LoadingPane(label: String = "Chargement…") {
 fun EmptyPane(title: String, message: String, icon: ImageVector, action: String? = null, onAction: (() -> Unit)? = null) {
     Box(Modifier.fillMaxSize().padding(34.dp), contentAlignment = Alignment.Center) {
         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Box(Modifier.size(58.dp).clip(CircleShape).background(Surface), contentAlignment = Alignment.Center) {
-                Icon(icon, null, tint = Ink)
+            Box(Modifier.size(58.dp).clip(RoundedCornerShape(19.dp)).background(OpusculeSoft), contentAlignment = Alignment.Center) {
+                Icon(icon, null, tint = Opuscule, modifier = Modifier.size(28.dp))
             }
             Text(title, style = MaterialTheme.typography.titleLarge)
             Text(message, style = MaterialTheme.typography.bodyMedium, color = Muted)
@@ -494,7 +487,7 @@ fun ReadingFontSizeControl(state: AppState, modifier: Modifier = Modifier) {
                 ) { Text("A", color = Ink, style = MaterialTheme.typography.titleLarge) }
                 Box(Modifier.width(1.dp).height(20.dp).background(Divider))
                 IconButton(onClick = { expanded = false }, modifier = Modifier.size(38.dp)) {
-                    Icon(Icons.Rounded.Close, "Fermer", tint = Muted, modifier = Modifier.size(15.dp))
+                    Icon(Glyphs.Close, "Fermer", tint = Muted, modifier = Modifier.size(15.dp))
                 }
             }
         }
@@ -560,9 +553,9 @@ private fun NativeMarkdownText(markdown: String, modifier: Modifier, onWikiLink:
     val readingFontSize = LocalReadingFontSize.current
     val readingPixels = with(LocalDensity.current) { readingFontSize.sp.toPx() }
     val font = when (LocalAppFont.current) {
-        "serif" -> "serif"
-        "mono" -> "monospace"
-        else -> "sans-serif"
+        "sans" -> ResourcesCompat.getFont(context, R.font.ui_sans)
+        "mono" -> Typeface.MONOSPACE
+        else -> ResourcesCompat.getFont(context, R.font.reading_serif)
     }
     val ink = Ink
     val dark = LocalIsDarkTheme.current
@@ -732,11 +725,11 @@ private fun MermaidDiagram(source: String, key: Int) {
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text("DIAGRAMME", style = MaterialTheme.typography.labelMedium, color = Opuscule)
+            Text("Diagramme", style = MaterialTheme.typography.labelMedium, color = Opuscule)
             Text("  Mermaid", style = MaterialTheme.typography.labelMedium, color = Ink, modifier = Modifier.weight(1f))
             if (image != null) {
                 IconButton(onClick = { zoomed = true }, modifier = Modifier.size(30.dp)) {
-                    Icon(Icons.Rounded.OpenInFull, "Agrandir le diagramme", tint = Opuscule, modifier = Modifier.size(17.dp))
+                    Icon(Glyphs.OpenInFull, "Agrandir le diagramme", tint = Opuscule, modifier = Modifier.size(17.dp))
                 }
             }
         }
@@ -802,7 +795,7 @@ private fun ZoomableImageDialog(image: androidx.compose.ui.graphics.ImageBitmap,
                 modifier = Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(14.dp)
                     .size(42.dp).clip(CircleShape).background(Color.White.copy(alpha = .16f)),
             ) {
-                Icon(Icons.Rounded.Close, "Fermer", tint = Color.White)
+                Icon(Glyphs.Close, "Fermer", tint = Color.White)
             }
             Text(
                 "Pincez pour zoomer · double-tap pour réinitialiser",
@@ -904,7 +897,7 @@ private fun DictionarySheet(state: AppState, word: String, dismiss: () -> Unit) 
                         entry!!.definitions.take(6).forEachIndexed { index, definition ->
                             Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
                                 definition.partOfSpeech.takeIf(String::isNotBlank)?.let {
-                                    Text(it.uppercase(), color = Opuscule, style = MaterialTheme.typography.labelMedium)
+                                    Text(it, color = Opuscule, style = MaterialTheme.typography.labelMedium)
                                 }
                                 Text("${index + 1}. ${definition.definition}", color = Ink, style = MaterialTheme.typography.bodyLarge)
                                 definition.example.takeIf(String::isNotBlank)?.let {

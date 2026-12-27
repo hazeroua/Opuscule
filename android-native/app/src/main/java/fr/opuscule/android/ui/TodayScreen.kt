@@ -31,21 +31,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.Article
-import androidx.compose.material.icons.automirrored.rounded.MenuBook
-import androidx.compose.material.icons.rounded.Lightbulb
-import androidx.compose.material.icons.rounded.Delete
-import androidx.compose.material.icons.rounded.Edit
-import androidx.compose.material.icons.rounded.Event
-import androidx.compose.material.icons.rounded.HistoryEdu
-import androidx.compose.material.icons.rounded.MoreHoriz
-import androidx.compose.material.icons.rounded.Person
-import androidx.compose.material.icons.rounded.Quiz
-import androidx.compose.material.icons.rounded.Source
-import androidx.compose.material.icons.rounded.SwipeVertical
-import androidx.compose.material.icons.rounded.Tune
-import androidx.compose.material.icons.rounded.Verified
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
@@ -230,7 +215,7 @@ fun TodayScreen(
             sections.isEmpty() -> EmptyPane(
                 "Votre journée est prête",
                 "Ajoutez des notes, des idées ou des questionnaires pour alimenter ce flux.",
-                Icons.Rounded.SwipeVertical,
+                Glyphs.SwipeVertical,
                 "Ouvrir Réviser",
                 openReview,
             )
@@ -241,16 +226,16 @@ fun TodayScreen(
                     Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 10.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text("CATÉGORIE", style = MaterialTheme.typography.labelMedium, color = Muted)
+                    Text("Catégorie", style = MaterialTheme.typography.labelMedium, color = Muted)
                     Spacer(Modifier.weight(1f))
                     Text(
-                        currentSection.label.uppercase(),
+                        currentSection.label,
                         style = MaterialTheme.typography.labelMedium,
                         color = Opuscule,
                     )
                     if (currentSection.id == "history") {
                         IconButton(onClick = openTimeline, modifier = Modifier.size(36.dp)) {
-                            Icon(Icons.Rounded.HistoryEdu, "Ouvrir la frise", tint = Opuscule)
+                            Icon(Glyphs.HistoryEdu, "Ouvrir la frise", tint = Opuscule)
                         }
                     }
                 }
@@ -411,12 +396,12 @@ fun TodayScreen(
 
 @Composable
 private fun TodayHeader(state: AppState, completed: Int, openTimeline: () -> Unit, openSettings: () -> Unit) {
-    Column(Modifier.fillMaxWidth().background(Surface)) {
+    Column(Modifier.fillMaxWidth()) {
         Row(
-            Modifier.fillMaxWidth().height(58.dp).padding(horizontal = 18.dp),
+            Modifier.fillMaxWidth().height(64.dp).padding(horizontal = 18.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            OpusculeLogo(Modifier.size(34.dp), compact = true)
+            OpusculeLogo(Modifier, compact = true)
             Column(Modifier.padding(start = 11.dp).weight(1f)) {
                 Text("Aujourd’hui", style = MaterialTheme.typography.titleLarge)
                 Text(
@@ -427,19 +412,18 @@ private fun TodayHeader(state: AppState, completed: Int, openTimeline: () -> Uni
             }
             IconButton(
                 onClick = openTimeline,
-                modifier = Modifier.size(40.dp).clip(CircleShape).background(SurfacePressed),
+                modifier = Modifier.size(44.dp).clip(RoundedCornerShape(14.dp)).background(Surface),
             ) {
-                Icon(Icons.Rounded.HistoryEdu, "Frise historique", tint = Opuscule)
+                Icon(Glyphs.HistoryEdu, "Frise historique", tint = KnowledgeBlue)
             }
             Spacer(Modifier.width(8.dp))
             IconButton(
                 onClick = openSettings,
-                modifier = Modifier.size(40.dp).clip(CircleShape).background(SurfacePressed),
+                modifier = Modifier.size(44.dp).clip(RoundedCornerShape(14.dp)).background(Surface),
             ) {
-                Icon(Icons.Rounded.Person, "Réglages", tint = Ink)
+                Icon(Glyphs.Person, "Réglages", tint = Ink)
             }
         }
-        HorizontalDivider(color = Divider.copy(alpha = .65f))
     }
 }
 
@@ -516,7 +500,7 @@ private fun CompletedCategoryPage(label: String, openReview: () -> Unit) {
     Box(Modifier.fillMaxSize().padding(28.dp), contentAlignment = Alignment.Center) {
         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(14.dp)) {
             Box(Modifier.size(58.dp).clip(CircleShape).background(SuccessSoft), contentAlignment = Alignment.Center) {
-                Icon(Icons.Rounded.Verified, null, tint = Success, modifier = Modifier.size(29.dp))
+                Icon(Glyphs.Verified, null, tint = Success, modifier = Modifier.size(29.dp))
             }
             Text("$label terminé", style = MaterialTheme.typography.headlineMedium, textAlign = TextAlign.Center)
             Text(
@@ -579,7 +563,7 @@ private fun KnowledgePage(
         ) {
             when (item) {
                 is KnowledgeItem.Thought -> {
-                    KnowledgeEyebrow("IDÉE À REPRENDRE", Icons.Rounded.Lightbulb)
+                    KnowledgeEyebrow("Idée à reprendre", Glyphs.Lightbulb)
                     Text(item.idea.content, style = MaterialTheme.typography.headlineMedium, maxLines = 9, overflow = TextOverflow.Ellipsis)
                     Text("Une idée devient utile quand elle rencontre une autre idée, une preuve ou une décision.", color = Muted)
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -588,11 +572,11 @@ private fun KnowledgePage(
                     }
                 }
                 is KnowledgeItem.Citation -> {
-                    KnowledgeEyebrow("CITATION À RETROUVER", Icons.AutoMirrored.Rounded.MenuBook)
+                    KnowledgeEyebrow("Citation à retrouver", Glyphs.MenuBook)
                     Text(
                         "“${item.quote.quote}”",
                         style = MaterialTheme.typography.headlineMedium,
-                        fontFamily = FontFamily.Serif,
+                        fontFamily = Literata,
                         fontStyle = FontStyle.Italic,
                     )
                     item.quote.author?.takeIf(String::isNotBlank)?.let {
@@ -604,7 +588,7 @@ private fun KnowledgePage(
                     }
                 }
                 is KnowledgeItem.Investigation -> {
-                    KnowledgeEyebrow("ENQUÊTE OUVERTE", Icons.Rounded.Verified)
+                    KnowledgeEyebrow("Enquête ouverte", Glyphs.Verified)
                     Text(item.fact.claim, style = MaterialTheme.typography.headlineMedium, maxLines = 9, overflow = TextOverflow.Ellipsis)
                     Text(
                         when (item.fact.status) {
@@ -621,7 +605,7 @@ private fun KnowledgePage(
                     }
                 }
                 is KnowledgeItem.Reading -> {
-                    KnowledgeEyebrow("LECTURE SUGGÉRÉE", Icons.AutoMirrored.Rounded.Article)
+                    KnowledgeEyebrow("Lecture suggérée", Glyphs.Article)
                     item.article.coverImage?.let {
                         AsyncImage(
                             model = articleImageModel(it),
@@ -641,7 +625,7 @@ private fun KnowledgePage(
                 is KnowledgeItem.Recall, is KnowledgeItem.HistoricalDate -> Unit
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Rounded.SwipeVertical, null, tint = Muted, modifier = Modifier.size(17.dp))
+                Icon(Glyphs.SwipeVertical, null, tint = Muted, modifier = Modifier.size(17.dp))
                 Spacer(Modifier.width(6.dp))
                 Text(
                     "Balayez vers le haut pour continuer",
@@ -709,11 +693,11 @@ private fun RecallSwipePage(
         ) {
             KnowledgeEyebrow(
                 when (question.kind) {
-                    "definition" -> "DÉFINITION À RETROUVER"
-                    "actor" -> "PERSONNE À RECONNAÎTRE"
-                    else -> "RAPPEL ACTIF"
+                    "definition" -> "Définition à retrouver"
+                    "actor" -> "Personne à reconnaître"
+                    else -> "Rappel actif"
                 },
-                Icons.Rounded.Quiz,
+                Glyphs.Quiz,
                 onMore = { menu = true },
                 menu = {
                     DropdownMenu(
@@ -724,24 +708,24 @@ private fun RecallSwipePage(
                     ) {
                         DropdownMenuItem(
                             text = { Text("Voir la fiche liée") },
-                            leadingIcon = { Icon(Icons.Rounded.Source, null) },
+                            leadingIcon = { Icon(Glyphs.Source, null) },
                             onClick = { menu = false; openSource() },
                         )
                         DropdownMenuItem(
                             text = { Text("Modifier") },
-                            leadingIcon = { Icon(Icons.Rounded.Edit, null) },
+                            leadingIcon = { Icon(Glyphs.Edit, null) },
                             onClick = { menu = false; edit() },
                         )
                         DropdownMenuItem(
                             text = { Text(if (question.requireChange) "Déjà marquée à modifier" else "Marquer à modifier") },
-                            leadingIcon = { Icon(Icons.Rounded.Tune, null, tint = Warning) },
+                            leadingIcon = { Icon(Glyphs.Tune, null, tint = Warning) },
                             enabled = !question.requireChange,
                             onClick = { menu = false; requireChange() },
                         )
                         if (question.kind == "questionnaire") {
                             DropdownMenuItem(
                                 text = { Text("Supprimer", color = Danger) },
-                                leadingIcon = { Icon(Icons.Rounded.Delete, null, tint = Danger) },
+                                leadingIcon = { Icon(Glyphs.Delete, null, tint = Danger) },
                                 onClick = { menu = false; delete() },
                             )
                         }
@@ -771,7 +755,7 @@ private fun RecallSwipePage(
                             .background(OpusculeSoft).padding(16.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        Text("RÉPONSE", color = Opuscule, style = MaterialTheme.typography.labelMedium)
+                        Text("Réponse", color = Opuscule, style = MaterialTheme.typography.labelMedium)
                         Text(question.answer, style = MaterialTheme.typography.titleLarge)
                         question.explanation.takeIf(String::isNotBlank)?.let { Text(it, color = Muted) }
                     }
@@ -825,7 +809,7 @@ private fun RecallSwipePage(
         }
         if (revealed && swipeProgress > .08f) {
             Text(
-                if (horizontalDrag < 0) "À REVOIR" else "JE SAVAIS",
+                if (horizontalDrag < 0) "À revoir" else "Je savais",
                 modifier = Modifier.align(if (horizontalDrag < 0) Alignment.TopEnd else Alignment.TopStart)
                     .padding(horizontal = 30.dp, vertical = 34.dp)
                     .clip(RoundedCornerShape(12.dp))
@@ -855,8 +839,8 @@ private fun HistoricalDatePage(
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         KnowledgeEyebrow(
-            "DATE À RETROUVER",
-            Icons.Rounded.Event,
+            "Date à retrouver",
+            Glyphs.Event,
             onMore = if (event.canEdit) ({ menu = true }) else null,
             menu = if (event.canEdit) ({
                 DropdownMenu(
@@ -867,14 +851,14 @@ private fun HistoricalDatePage(
                 ) {
                     DropdownMenuItem(
                         text = { Text("Supprimer ce repère", color = Danger) },
-                        leadingIcon = { Icon(Icons.Rounded.Delete, null, tint = Danger) },
+                        leadingIcon = { Icon(Glyphs.Delete, null, tint = Danger) },
                         onClick = { menu = false; delete() },
                     )
                 }
             }) else null,
         )
         event.category?.takeIf(String::isNotBlank)?.let {
-            Text(it.uppercase(), color = Muted, style = MaterialTheme.typography.labelMedium)
+            Text(it, color = Muted, style = MaterialTheme.typography.labelMedium)
         }
         Column(
             Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState()),
@@ -956,7 +940,7 @@ private fun KnowledgeEyebrow(
         if (onMore != null) {
             Box {
                 IconButton(onClick = onMore, modifier = Modifier.size(38.dp)) {
-                    Icon(Icons.Rounded.MoreHoriz, "Options", tint = Ink)
+                    Icon(Glyphs.MoreHoriz, "Options", tint = Ink)
                 }
                 menu?.invoke()
             }

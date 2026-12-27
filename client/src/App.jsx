@@ -31,6 +31,9 @@ import Toast from './components/Toast'
 import ContextMenu from './components/ContextMenu'
 import Modals from './components/Modals'
 import Icon from './components/Icons'
+import useLens from './utils/useLens'
+import CommandCenter from './components/CommandCenter'
+import { VIEWS, fileLook } from './utils/features'
 import useFocusRecovery from './hooks/useFocusRecovery'
 import useAppUsageTracker from './hooks/useAppUsageTracker'
 
@@ -55,6 +58,7 @@ function AuthGate() {
   useEffect(() => { checkSession() }, [])
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', theme)
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', theme === 'dark' ? '#0a090e' : '#eae8f2')
   }, [theme])
 
   if (publicArticleId) return <PublicArticle articleId={publicArticleId} />
@@ -84,10 +88,6 @@ function AppShell() {
     const timer = setInterval(loadTree, 30000)
     return () => clearInterval(timer)
   }, [loadTree])
-
-  useEffect(() => {
-    document.documentElement.setAttribute('data-theme', theme)
-  }, [theme])
 
   useEffect(() => {
     const root = document.documentElement
@@ -169,6 +169,7 @@ function AppShell() {
 
       {showFilePicker && <FilePicker />}
       {showQuizLauncher && <GlobalQuizLauncher />}
+      <CommandCenter />
       <TodoReminder />
 
       <MobileNav />
@@ -189,7 +190,7 @@ function FileTabs() {
     event.stopPropagation()
     const rect = event.currentTarget.getBoundingClientRect()
     showContextMenu(rect.right - 8, rect.bottom + 4, [
-      { icon: '×', label: 'Tout fermer', danger: true, action: closeAllTabs },
+      { icon: 'close', label: 'Tout fermer', danger: true, action: closeAllTabs },
     ])
   }
 
@@ -201,7 +202,7 @@ function FileTabs() {
             key={tab.id}
             role="tab"
             aria-selected={view === 'editor' && tab.id === openFileId}
-            className={`file-tab ${view === 'editor' && tab.id === openFileId ? 'active' : ''}`}
+            className={`file-tab hue-${fileLook(tab).hue} ${view === 'editor' && tab.id === openFileId ? 'active' : ''}`}
             title={tab.name}
           >
             <button
@@ -209,7 +210,7 @@ function FileTabs() {
               className="file-tab-main"
               onClick={() => openFile(tab.id)}
             >
-              <Icon name={getTabIcon(tab)} size={14} />
+              <Icon name={fileLook(tab).icon} size={15} />
               <span>{formatTabName(tab.name)}</span>
             </button>
             <button
@@ -227,13 +228,13 @@ function FileTabs() {
           </div>
         ))}
         {viewTabs.map(viewKey => {
-          const viewTab = getViewTab(viewKey)
+          const viewTab = VIEWS[viewKey] || { label: viewKey, icon: 'compass', hue: 'tool' }
           return (
             <div
               key={`view:${viewKey}`}
               role="tab"
               aria-selected={view === viewKey}
-              className={`file-tab view-tab ${view === viewKey ? 'active' : ''}`}
+              className={`file-tab view-tab hue-${viewTab.hue} ${view === viewKey ? 'active' : ''}`}
               title={viewTab.label}
             >
               <button
@@ -241,7 +242,7 @@ function FileTabs() {
                 className="file-tab-main"
                 onClick={() => dispatch({ type: 'SET_VIEW', payload: viewKey })}
               >
-                <Icon name={viewTab.icon} size={14} />
+                <Icon name={viewTab.icon} size={15} />
                 <span>{viewTab.label}</span>
               </button>
               <button
@@ -264,10 +265,11 @@ function FileTabs() {
         type="button"
         className="file-tabs-menu"
         title="Options des onglets"
+        aria-label="Options des onglets"
         onMouseDown={(event) => event.stopPropagation()}
         onClick={openTabMenu}
       >
-        ...
+        <Icon name="more" size={18} />
       </button>
     </div>
   )
@@ -332,47 +334,14 @@ function useAppUrlNavigation({ view, currentFile, openFile, dispatch }) {
   }, [currentFile?.id, hydrated, view])
 }
 
-const VIEW_TABS = {
-  timer: { label: 'Focus', icon: 'timer' },
-  journal: { label: 'Journal', icon: 'journal' },
-  inbox: { label: 'Boîte à idées', icon: 'idea' },
-  life: { label: 'Citations', icon: 'quote' },
-  todos: { label: 'Tâches', icon: 'listCheck' },
-  agenda: { label: 'Agenda', icon: 'calendar' },
-  'life-grid': { label: 'Vie perso', icon: 'life' },
-  'knowledge-graph': { label: 'Base de liens', icon: 'database' },
-  timeline: { label: 'Frise historique', icon: 'timeline' },
-  elocution: { label: 'Élocution', icon: 'play' },
-  roadtrips: { label: 'Carnet de voyage', icon: 'map' },
-  'social-journal': { label: 'Journal public', icon: 'newspaper' },
-  tutorial: { label: 'Aide', icon: 'thought' },
-  security: { label: 'Sécurité', icon: 'shield' },
-  'required-changes': { label: 'À modifier', icon: 'edit' },
-  'mobile-capture': { label: 'Capturer', icon: 'idea' },
-  'day-templates': { label: 'Journées types', icon: 'clock' },
-  trash: { label: 'Corbeille', icon: 'trash' },
-}
-
-function getViewTab(view) {
-  return VIEW_TABS[view] || { label: view, icon: 'compass' }
-}
-
 function formatTabName(name) {
   return String(name || 'Sans titre').replace(/\.(md|json|xlsx)$/i, '')
 }
 
-function getTabIcon(tab) {
-  if (tab.kind === 'notebook') return 'file'
-  if (tab.kind === 'spreadsheet' || /\.xlsx$/i.test(tab.name || '')) return 'spreadsheet'
-  if (tab.kind === 'actor-network') return 'graph'
-  if (tab.kind === 'graph') return 'graph'
-  if (tab.kind === 'definitions') return 'book'
-  if (tab.kind === 'questionnaire' || /\.json$/i.test(tab.name || '')) return 'question'
-  return 'edit'
-}
-
 function MobileNav() {
   const { dispatch, view, sidebarOpen, featuresOpen, showQuizLauncher } = useApp()
+  const dock = useRef(null)
+  useLens(dock)
   const items = [
     {
       key: 'social', label: 'Articles', icon: 'newspaper',
@@ -381,11 +350,11 @@ function MobileNav() {
     },
     {
       key: 'files', label: 'Fichiers', icon: 'folder',
-      active: sidebarOpen && !featuresOpen,
+      active: sidebarOpen && !featuresOpen && !showQuizLauncher,
       action: () => dispatch({ type: 'TOGGLE_MOBILE_SIDEBAR_MODE', payload: 'files' }),
     },
     {
-      key: 'review', label: 'Réviser', icon: 'play',
+      key: 'review', label: 'Réviser', icon: 'review',
       active: showQuizLauncher,
       action: () => dispatch({ type: 'TOGGLE_QUIZ_LAUNCHER' }),
     },
@@ -398,46 +367,53 @@ function MobileNav() {
 
   return (
     <nav className="mobile-nav" aria-label="Navigation mobile">
-      {items.map(item => (
+      <div ref={dock} className="mobile-dock glass">{items.map(item => (
         <button
           key={item.key}
           type="button"
           className={`mobile-nav-btn ${item.active ? 'active' : ''}`}
           onClick={item.action}
         >
-          <span className="mobile-nav-icon"><Icon name={item.icon} size={21} /></span>
+          <span className="mobile-nav-icon"><Icon name={item.icon} size={23} /></span>
           <span>{item.label}</span>
         </button>
-      ))}
+      ))}</div>
+      <button type="button" className={`mobile-search glass ${featuresOpen ? 'active' : ''}`} aria-label="Rechercher et toutes les fonctions"
+        onClick={() => dispatch({ type: 'SET_FEATURES_OPEN', payload: !featuresOpen })}><Icon name="search" size={23} /></button>
     </nav>
   )
 }
 
 function Welcome() {
-  const { openJournalToday, showModal, dispatch } = useApp()
+  const { openJournalToday, showModal, dispatch, currentUser } = useApp()
+  const now = new Date()
+  const hour = now.getHours()
+  const greeting = hour < 5 || hour >= 18 ? 'Bonsoir' : 'Bonjour'
+  const starts = [
+    { icon: 'file', hue: 'write', label: 'Nouvelle note', action: () => showModal('new-file', {}) },
+    { icon: 'notebook', hue: 'connect', label: 'Nouveau carnet', action: () => showModal('new-notebook', {}) },
+    { icon: 'journal', hue: 'plan', label: 'Journal du jour', action: openJournalToday },
+    { icon: 'review', hue: 'learn', label: 'Réviser', action: () => dispatch({ type: 'TOGGLE_QUIZ_LAUNCHER' }) },
+  ]
   return (
-    <div className="welcome">
-      <div className="welcome-inner">
-        <div className="welcome-logo"><Icon name="ai" size={42} /></div>
-        <h1>Opuscule</h1>
-        <p>Ton espace de pensée philosophique</p>
-        <div className="welcome-actions">
-          <button className="btn-primary" onClick={() => showModal('new-file', {})}>
-            Nouveau fichier
-          </button>
-          <button className="btn-ghost" onClick={openJournalToday}>
-            Journal d'aujourd'hui
-          </button>
-          <a className="btn-ghost" href="/download/android">Télécharger l’application Android</a>
-          <button className="btn-ghost welcome-tutorial-btn" onClick={() => dispatch({ type: 'SET_VIEW', payload: 'tutorial' })}>
-            <Icon name="thought" size={16} /> Découvrir les fonctionnalités
-          </button>
+    <div className="welcome home">
+      <div className="home-inner">
+        <p className="home-date">{now.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })}</p>
+        <h1>{greeting}{currentUser?.username ? ` ${currentUser.username}` : ''}</h1>
+        <button type="button" className="home-search" onClick={() => dispatch({ type: 'SET_FEATURES_OPEN', payload: true })}>
+          <Icon name="search" size={20} /><span>Chercher une note, une page, une action</span><kbd>Ctrl K</kbd>
+        </button>
+        <div className="home-starts">
+          {starts.map(start => (
+            <button key={start.label} type="button" className={`home-start hue-${start.hue}`} onClick={start.action}>
+              <Icon name={start.icon} size={28} /><span>{start.label}</span>
+            </button>
+          ))}
         </div>
         <WelcomeQuote />
-        <div className="welcome-shortcuts">
-          <span><kbd>↑</kbd> Sélectionner dans Fichiers</span>
-          <span><kbd>[[</kbd> Lier des notes</span>
-          <span><kbd>#tag</kbd> Taguer</span>
+        <div className="home-links">
+          <button type="button" onClick={() => dispatch({ type: 'SET_VIEW', payload: 'tutorial' })}>Découvrir les fonctionnalités</button>
+          <a href="/download/android">Télécharger l’app Android</a>
         </div>
       </div>
     </div>

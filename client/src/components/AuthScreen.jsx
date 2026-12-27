@@ -1,15 +1,15 @@
 import { useState } from 'react'
 import { useApp } from '../context/useApp'
-import Icon from './Icons'
+import Logo from './Logo'
 
 export default function AuthScreen() {
   const [mode, setMode] = useState('login') // 'login' | 'register'
   return (
     <div className="welcome auth-screen">
       <div className="welcome-inner">
-        <div className="welcome-logo"><Icon name="ai" size={42} /></div>
+        <div className="welcome-logo"><Logo size={64} /></div>
         <h1>Opuscule</h1>
-        <p>Ton espace de pensée philosophique</p>
+        <p>Écrire, relier, retenir.</p>
         {mode === 'login' ? <LoginForm onSwitch={() => setMode('register')} /> : <RegisterForm onSwitch={() => setMode('login')} />}
       </div>
     </div>
@@ -83,7 +83,7 @@ function RegisterForm({ onSwitch }) {
     if (submitting) return
     setError('')
     if (password !== confirm) { const message = 'Les mots de passe ne correspondent pas'; setError(message); toast(message, 'error'); return }
-    if (password.length < 10) { const message = 'Minimum 10 caracteres'; setError(message); toast(message, 'error'); return }
+    if (password.length < 10) { const message = 'Minimum 10 caractères'; setError(message); toast(message, 'error'); return }
     setSubmitting(true)
     try {
       await register(username.trim(), password)

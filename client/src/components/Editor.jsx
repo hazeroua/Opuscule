@@ -346,7 +346,7 @@ function MarkdownEditor() {
           <NotebookFromNoteButton flushPending={flushPending} contentRef={contentRef} />
           <span className="word-count">{wordCount} mots</span>
           <span className={`save-status ${isDirty ? 'dirty' : ''}`}>
-            {saving ? 'Enregistrement…' : isDirty ? '● non sauvegardé' : '✓ sauvegardé'}
+            {saving ? 'Enregistrement…' : isDirty ? 'Non enregistré' : 'Enregistré'}
           </span>
           <div className="view-toggle">
             <button className={mode === 'edit' ? 'active' : ''} onClick={() => setMode('edit')}>Éditer</button>
@@ -382,7 +382,7 @@ function MarkdownEditor() {
                     className="wiki-ac-item"
                     onMouseDown={e => { e.preventDefault(); insertWikiLink(f.name) }}
                   >
-                    📄 {f.name.replace(/\.md$/i, '')}
+                    <Icon name="file" size={15} /> {f.name.replace(/\.md$/i, '')}
                   </div>
                 ))}
               </div>
@@ -413,8 +413,8 @@ function GenerateQuizButton({ currentFile, flushPending }) {
       await loadTree()
       await openFile(result.quiz.id)
       toast(copied
-        ? `Prompt copie. Quiz pret dans ${result.quiz_path}`
-        : `Quiz cree dans ${result.quiz_path}, mais le presse-papiers est indisponible`,
+        ? `Prompt copié. Quiz prêt dans ${result.quiz_path}`
+        : `Quiz créé dans ${result.quiz_path}, mais le presse-papiers est indisponible`,
       copied ? 'success' : 'error')
     } catch (error) {
       toast(error.message, 'error')
@@ -429,9 +429,9 @@ function GenerateQuizButton({ currentFile, flushPending }) {
       className="btn-ghost editor-quiz-btn editor-generate-quiz-btn"
       onClick={generate}
       disabled={loading}
-      title="Creer le quiz miroir et copier le prompt de generation"
+      title="Créer le quiz miroir et copier le prompt de génération"
     >
-      <Icon name="copy" size={15} /> {loading ? 'Preparation...' : 'Creer quiz'}
+      <Icon name="copy" size={15} /> {loading ? 'Préparation…' : 'Créer un quiz'}
     </button>
   )
 }
@@ -556,7 +556,7 @@ function LinkedQuizLauncher({ currentFile }) {
       setStartedAt(Date.now())
       if (nextIndex >= session.length) {
         setCurrentIndex(session.length)
-        toast('Quiz termine')
+        toast('Quiz terminé')
       } else {
         setCurrentIndex(nextIndex)
       }
@@ -590,7 +590,7 @@ function LinkedQuizLauncher({ currentFile }) {
 
           {done ? (
             <div className="linked-quiz-done">
-              <strong>Session terminee</strong>
+              <strong>Session terminée</strong>
               <button type="button" className="btn-primary" onClick={startQuiz}>Relancer</button>
             </div>
           ) : (
@@ -618,7 +618,7 @@ function LinkedQuizLauncher({ currentFile }) {
                     className="quiz-answer-field"
                     value={answer}
                     onChange={event => setAnswer(event.target.value)}
-                    placeholder="Ta reponse..."
+                    placeholder="Ta réponse..."
                   />
                 )}
                 {revealed && (

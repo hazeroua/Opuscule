@@ -12,8 +12,8 @@ android {
         applicationId = "fr.opuscule.android"
         minSdk = 26
         targetSdk = 36
-        versionCode = 31
-        versionName = "1.15.2"
+        versionCode = 32
+        versionName = "2.0.0"
         buildConfigField("String", "API_BASE_URL", "\"https://opuscule-production.up.railway.app/api\"")
     }
 
@@ -44,7 +44,6 @@ dependencies {
 
     implementation("androidx.activity:activity-compose:1.10.1")
     implementation("androidx.compose.material3:material3")
-    implementation("androidx.compose.material:material-icons-extended")
     implementation("androidx.compose.ui:ui")
     implementation("androidx.compose.ui:ui-tooling-preview")
     implementation("androidx.graphics:graphics-core:1.0.4")

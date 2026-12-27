@@ -38,6 +38,7 @@ data class FileNode(
     val encrypted: Boolean,
     val canEdit: Boolean,
     val children: List<FileNode>,
+    val kind: String? = null,
 ) {
     val isFolder: Boolean get() = type == "folder" || type == "locked_folder"
 }

@@ -628,9 +628,11 @@ function AgendaPanel({
               {importingCalendar ? 'Import…' : 'Importer .ics'}
             </button>
             <button type="button" className="btn-ghost" onClick={api.exportAgendaIcs}>Exporter</button>
-            <button type="button" className="icon-btn" onClick={() => setAgendaMonth(month => shiftMonth(month, -1))}>‹</button>
+            <span className="agenda-month-nav">
+            <button type="button" className="icon-btn" aria-label="Mois précédent" onClick={() => setAgendaMonth(month => shiftMonth(month, -1))}><Icon name="caretLeft" size={16} /></button>
             <button type="button" className="btn-ghost" onClick={() => { setAgendaMonth(startOfMonth(today)); setSelectedDate(today) }}>Aujourd'hui</button>
-            <button type="button" className="icon-btn" onClick={() => setAgendaMonth(month => shiftMonth(month, 1))}>›</button>
+            <button type="button" className="icon-btn" aria-label="Mois suivant" onClick={() => setAgendaMonth(month => shiftMonth(month, 1))}><Icon name="caretRight" size={16} /></button>
+            </span>
           </div>
         </div>
         <div className="agenda-calendar-grid">
@@ -677,7 +679,7 @@ function AgendaPanel({
               <div className="agenda-event-time">{formatEventTime(event, selectedDate)}</div>
               <div>
                 <strong>{event.title}</strong>
-                {event.location && <span>📍 {event.location}</span>}
+                {event.location && <span><Icon name="pin" size={13} /> {event.location}</span>}
                 {event.notes && <p>{event.notes}</p>}
               </div>
               <div className="agenda-event-actions">

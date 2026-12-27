@@ -11,7 +11,7 @@ export function createGraphMarkdown(title) {
       {
         id: makeId(),
         type: 'idea',
-        title: 'Idee centrale',
+        title: 'Idée centrale',
         body: 'Double-clique pour modifier cette carte.',
         x: 120,
         y: 110,
@@ -20,7 +20,7 @@ export function createGraphMarkdown(title) {
         id: makeId(),
         type: 'objective',
         title: 'Objectif',
-        body: 'Ajoute une direction concrete.',
+        body: 'Ajoute une direction concrète.',
         x: 430,
         y: 230,
       },

@@ -892,7 +892,7 @@ export default function SpreadsheetEditor({ readOnly = false }) {
           <input value={replaceText} onChange={event => setReplaceText(event.target.value)} placeholder="Remplacer par" />
           <button onClick={findNext}>Suivant</button>
           {!readOnly && <><button onClick={() => replaceCurrent(false)}>Remplacer</button><button onClick={() => replaceCurrent(true)}>Tout remplacer</button></>}
-          <button onClick={() => setFindPanel(false)} aria-label="Fermer">×</button>
+          <button onClick={() => setFindPanel(false)} aria-label="Fermer"><Icon name="close" size={15} /></button>
         </div>
       )}
 
@@ -995,8 +995,8 @@ export default function SpreadsheetEditor({ readOnly = false }) {
           ))}
           {!readOnly && <button className="spreadsheet-add-sheet" onClick={addSheet} title="Ajouter une feuille">+</button>}
           {!readOnly && <button className="spreadsheet-add-sheet" onClick={() => duplicateSheet(sheet)} title="Dupliquer la feuille">⧉</button>}
-          {!readOnly && <button className="spreadsheet-add-sheet" onClick={() => moveSheet(sheet, -1)} title="Déplacer à gauche">‹</button>}
-          {!readOnly && <button className="spreadsheet-add-sheet" onClick={() => moveSheet(sheet, 1)} title="Déplacer à droite">›</button>}
+          {!readOnly && <button className="spreadsheet-add-sheet" onClick={() => moveSheet(sheet, -1)} title="Déplacer à gauche"><Icon name="caretLeft" size={16} /></button>}
+          {!readOnly && <button className="spreadsheet-add-sheet" onClick={() => moveSheet(sheet, 1)} title="Déplacer à droite"><Icon name="caretRight" size={16} /></button>}
           {(sheet.charts || []).length > 0 && <button className="spreadsheet-add-sheet" onClick={() => setChartPanel(value => !value)} title="Afficher les graphiques">▥</button>}
         </div>
         <div className="spreadsheet-status">
@@ -1063,10 +1063,10 @@ function SpreadsheetMenuBar({ readOnly, openMenu, setOpenMenu, actions, checked 
 function SpreadsheetCharts({ workbook, sheet, onClose, onDelete }) {
   return (
     <aside className="spreadsheet-chart-panel">
-      <header><strong>Graphiques</strong><button onClick={onClose}>×</button></header>
+      <header><strong>Graphiques</strong><button onClick={onClose}><Icon name="close" size={15} /></button></header>
       {(sheet.charts || []).length === 0 ? <p>Sélectionnez une plage puis utilisez Insertion → Graphique.</p> : sheet.charts.map(chart => (
         <article key={chart.id} className="spreadsheet-chart-card">
-          <div><strong>{chart.title}</strong><button onClick={() => onDelete(chart.id)} title="Supprimer">×</button></div>
+          <div><strong>{chart.title}</strong><button onClick={() => onDelete(chart.id)} title="Supprimer"><Icon name="close" size={15} /></button></div>
           <ChartSvg workbook={workbook} sheet={sheet} chart={chart} />
         </article>
       ))}

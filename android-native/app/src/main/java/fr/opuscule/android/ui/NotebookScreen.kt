@@ -21,13 +21,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.FormatListBulleted
-import androidx.compose.material.icons.automirrored.rounded.MenuBook
-import androidx.compose.material.icons.automirrored.rounded.NoteAdd
-import androidx.compose.material.icons.automirrored.rounded.Redo
-import androidx.compose.material.icons.automirrored.rounded.Undo
-import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -423,13 +416,13 @@ internal fun NotebookScreen(
                     Modifier.background(SurfacePressed, RoundedCornerShape(9.dp)).padding(2.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    NotebookIcon(Icons.Rounded.Draw, "Stylet", selected = mode == "ink") { switchMode("ink") }
-                    NotebookIcon(Icons.Rounded.Keyboard, "Clavier", selected = mode == "text" || mode == "place-text") { switchMode("text") }
-                    NotebookIcon(Icons.Rounded.Image, "Photo", selected = mode == "photo") {
+                    NotebookIcon(Glyphs.Draw, "Stylet", selected = mode == "ink") { switchMode("ink") }
+                    NotebookIcon(Glyphs.Keyboard, "Clavier", selected = mode == "text" || mode == "place-text") { switchMode("text") }
+                    NotebookIcon(Glyphs.Image, "Photo", selected = mode == "photo") {
                         switchMode("photo")
                         photoId = photoId ?: page.getJSONArray("photos").optJSONObject(0)?.optString("id")
                     }
-                    NotebookIcon(Icons.AutoMirrored.Rounded.MenuBook, "Lecture", selected = mode == "read") {
+                    NotebookIcon(Glyphs.MenuBook, "Lecture", selected = mode == "read") {
                         switchMode("read")
                     }
                 }
@@ -441,8 +434,8 @@ internal fun NotebookScreen(
                 ) {
                     if (editable) {
                         if (mode == "ink" || mode == "text" || mode == "photo") {
-                            NotebookIcon(Icons.AutoMirrored.Rounded.Undo, "Annuler", enabled = undo.isNotEmpty()) { stepHistory("undo") }
-                            NotebookIcon(Icons.AutoMirrored.Rounded.Redo, "Rétablir", enabled = redo.isNotEmpty()) { stepHistory("redo") }
+                            NotebookIcon(Glyphs.Undo, "Annuler", enabled = undo.isNotEmpty()) { stepHistory("undo") }
+                            NotebookIcon(Glyphs.Redo, "Rétablir", enabled = redo.isNotEmpty()) { stepHistory("redo") }
                         }
                         when (mode) {
                             "text" -> {
@@ -459,14 +452,14 @@ internal fun NotebookScreen(
                                 NotebookMenu("Taille ${style?.size ?: NotebookTextSize}", sizes.map(Int::toString), active) { index ->
                                     format { applyStyle { it.copy(size = sizes[index]) } }
                                 }
-                                NotebookIcon(Icons.Rounded.FormatBold, "Gras", active, style?.bold == true) { format { toggleBold() } }
-                                NotebookIcon(Icons.Rounded.FormatItalic, "Italique", active, style?.italic == true) { format { toggleItalic() } }
-                                NotebookIcon(Icons.Rounded.FormatUnderlined, "Souligné", active, style?.underline == true) { format { toggleUnderline() } }
-                                NotebookIcon(Icons.Rounded.FormatStrikethrough, "Barré", active, style?.strike == true) { format { toggleStrike() } }
+                                NotebookIcon(Glyphs.FormatBold, "Gras", active, style?.bold == true) { format { toggleBold() } }
+                                NotebookIcon(Glyphs.FormatItalic, "Italique", active, style?.italic == true) { format { toggleItalic() } }
+                                NotebookIcon(Glyphs.FormatUnderlined, "Souligné", active, style?.underline == true) { format { toggleUnderline() } }
+                                NotebookIcon(Glyphs.FormatStrikethrough, "Barré", active, style?.strike == true) { format { toggleStrike() } }
                                 NotebookColorMenu("Couleur", inkColors, style?.color?.let { "#%06x".format(it and 0xffffff) } ?: inkColors.first(), active) { value ->
                                     format { applyStyle { it.copy(color = inkColor(value)) } }
                                 }
-                                NotebookIcon(Icons.AutoMirrored.Rounded.FormatListBulleted, "Liste à puces", active, textState?.paragraph?.bullet == true) { format { toggleBullets() } }
+                                NotebookIcon(Glyphs.FormatListBulleted, "Liste à puces", active, textState?.paragraph?.bullet == true) { format { toggleBullets() } }
                                 val paragraph = textState?.paragraph
                                 val kinds = listOf("Texte", "Titre 1", "Titre 2", "Titre 3", "À puces", "Numéroté", "Citation")
                                 val kind = when {
@@ -507,12 +500,12 @@ internal fun NotebookScreen(
                                         opacities[tool] = levels[index] / 100f
                                     }
                                 }
-                                NotebookIcon(Icons.Rounded.TouchApp, "Dessiner au doigt", selected = drawWithFinger) { drawWithFinger = !drawWithFinger }
+                                NotebookIcon(Glyphs.TouchApp, "Dessiner au doigt", selected = drawWithFinger) { drawWithFinger = !drawWithFinger }
                             }
                             "photo" -> {
                                 val selected = page.getJSONArray("photos").objects().find { it.optString("id") == photoId }
-                                NotebookIcon(Icons.Rounded.AddPhotoAlternate, "Importer une photo") { photoPicker.launch("image/*") }
-                                NotebookIcon(Icons.Rounded.DeleteOutline, "Supprimer la photo", enabled = selected != null) {
+                                NotebookIcon(Glyphs.AddPhotoAlternate, "Importer une photo") { photoPicker.launch("image/*") }
+                                NotebookIcon(Glyphs.DeleteOutline, "Supprimer la photo", enabled = selected != null) {
                                     editPage { target ->
                                         val photos = target.getJSONArray("photos").objects().filterNot { it.optString("id") == photoId }
                                         target.put("photos", JSONArray(photos))
@@ -531,10 +524,10 @@ internal fun NotebookScreen(
                                 fun rotatePhoto(delta: Int) = updatePhoto { item ->
                                     item.put("rotation", (item.optInt("rotation") + delta + 360) % 360)
                                 }
-                                NotebookIcon(Icons.Rounded.PhotoSizeSelectSmall, "Réduire la photo", enabled = selected != null) { resizePhoto(-80) }
-                                NotebookIcon(Icons.Rounded.OpenInFull, "Agrandir la photo", enabled = selected != null) { resizePhoto(80) }
-                                NotebookIcon(Icons.Rounded.RotateLeft, "Pivoter la photo à gauche", enabled = selected != null) { rotatePhoto(-90) }
-                                NotebookIcon(Icons.Rounded.RotateRight, "Pivoter la photo à droite", enabled = selected != null) { rotatePhoto(90) }
+                                NotebookIcon(Glyphs.PhotoSizeSelectSmall, "Réduire la photo", enabled = selected != null) { resizePhoto(-80) }
+                                NotebookIcon(Glyphs.OpenInFull, "Agrandir la photo", enabled = selected != null) { resizePhoto(80) }
+                                NotebookIcon(Glyphs.RotateLeft, "Pivoter la photo à gauche", enabled = selected != null) { rotatePhoto(-90) }
+                                NotebookIcon(Glyphs.RotateRight, "Pivoter la photo à droite", enabled = selected != null) { rotatePhoto(90) }
                                 val layer = if (selected?.optString("layer") == "belowText") "Sous le texte" else "Sur le texte"
                                 NotebookMenu(layer, listOf("Sous le texte", "Sur le texte"), enabled = selected != null) {
                                     index -> updatePhoto { it.put("layer", if (index == 0) "belowText" else "aboveText") }
@@ -542,10 +535,10 @@ internal fun NotebookScreen(
                             }
                         }
                     }
-                    if (editable && (mode == "ink" || mode == "text")) NotebookIcon(Icons.Rounded.SettingsRemote, "Gestes du stylet", selected = penSettings) { penSettings = !penSettings }
+                    if (editable && (mode == "ink" || mode == "text")) NotebookIcon(Glyphs.SettingsRemote, "Gestes du stylet", selected = penSettings) { penSettings = !penSettings }
                     if (editable && mode != "read") {
-                        NotebookIcon(Icons.Rounded.Tune, "Réglages du papier") { paperSettings = true }
-                        if (!continuous) NotebookIcon(Icons.AutoMirrored.Rounded.NoteAdd, "Ajouter une page") {
+                        NotebookIcon(Glyphs.Tune, "Réglages du papier") { paperSettings = true }
+                        if (!continuous) NotebookIcon(Glyphs.NoteAdd, "Ajouter une page") {
                             val index = pages.length()
                             change { it.getJSONArray("pages").put(notebookPage()) }
                             openPage(index)
@@ -558,11 +551,11 @@ internal fun NotebookScreen(
                         .background(Brush.horizontalGradient(listOf(Color.Transparent, Surface))))
                 }
             }
-            NotebookIcon(Icons.Rounded.Download, "Exporter en JSON et en PDF", enabled = !exporting) { export() }
+            NotebookIcon(Glyphs.Download, "Exporter en JSON et en PDF", enabled = !exporting) { export() }
             if (!continuous || pages.length() > 1) {
-                NotebookIcon(Icons.Rounded.ChevronLeft, "Page précédente", enabled = pageIndex > 0) { openPage(pageIndex - 1) }
+                NotebookIcon(Glyphs.ChevronLeft, "Page précédente", enabled = pageIndex > 0) { openPage(pageIndex - 1) }
                 Text("${pageIndex + 1} / ${pages.length()}", style = MaterialTheme.typography.labelSmall)
-                NotebookIcon(Icons.Rounded.ChevronRight, "Page suivante", enabled = pageIndex + 1 < pages.length()) { openPage(pageIndex + 1) }
+                NotebookIcon(Glyphs.ChevronRight, "Page suivante", enabled = pageIndex + 1 < pages.length()) { openPage(pageIndex + 1) }
             }
             NotebookZoomMenu({ camera().zoom }) { target ->
                 stopFling()

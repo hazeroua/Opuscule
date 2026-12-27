@@ -4,7 +4,7 @@ import Icon from './Icons'
 import * as api from '../api'
 
 const FACT_STATUSES = [
-  { value: 'to_check', label: 'A verifier', color: 'var(--text-3)' },
+  { value: 'to_check', label: 'A vérifier', color: 'var(--text-3)' },
   { value: 'true', label: 'Vrai', color: 'var(--success)' },
   { value: 'false', label: 'Faux', color: 'var(--danger)' },
   { value: 'partial', label: 'Partiellement vrai', color: 'var(--info)' },
@@ -67,7 +67,7 @@ export default function LifePage() {
       setQuotes(prev => [created, ...prev])
       setForm({ quote: '', author: '', source: '', notes: '', tags: '' })
       setShowQuoteForm(false)
-      toast('Citation ajoutee')
+      toast('Citation ajoutée')
     } catch (err) {
       toast(err.message, 'error')
     }
@@ -76,7 +76,7 @@ export default function LifePage() {
   async function removeQuote(id) {
     await api.deleteQuote(id)
     setQuotes(prev => prev.filter(q => q.id !== id))
-    toast('Citation supprimee')
+    toast('Citation supprimée')
   }
 
   async function addFactCheck(e) {
@@ -87,7 +87,7 @@ export default function LifePage() {
       setFactChecks(prev => [created, ...prev])
       setFactForm({ claim: '', source: '', notes: '', tags: '' })
       setShowFactForm(false)
-      toast('Idee ajoutee au fact check')
+      toast('Idée ajoutée au fact check')
     } catch (err) {
       toast(err.message, 'error')
     }
@@ -105,13 +105,13 @@ export default function LifePage() {
   async function removeFactCheck(id) {
     await api.deleteFactCheck(id)
     setFactChecks(prev => prev.filter(f => f.id !== id))
-    toast('Idee supprimee')
+    toast('Idée supprimée')
   }
 
   return (
     <div className="life-page">
       <div className="life-header">
-        <h2>Vie interieure</h2>
+        <h2>Vie intérieure</h2>
       </div>
 
       <div className="life-layout">
@@ -140,7 +140,7 @@ export default function LifePage() {
               <input className="life-input" placeholder="Auteur" value={form.author} onChange={e => setForm(f => ({ ...f, author: e.target.value }))} />
               <input className="life-input" placeholder="Source" value={form.source} onChange={e => setForm(f => ({ ...f, source: e.target.value }))} />
             </div>
-            <input className="life-input" placeholder="Tags separes par virgules" value={form.tags} onChange={e => setForm(f => ({ ...f, tags: e.target.value }))} />
+            <input className="life-input" placeholder="Tags séparés par virgules" value={form.tags} onChange={e => setForm(f => ({ ...f, tags: e.target.value }))} />
             <textarea className="life-input" placeholder="Pourquoi elle te parle ?" rows={2} value={form.notes} onChange={e => setForm(f => ({ ...f, notes: e.target.value }))} />
             <button className="btn-primary" disabled={!form.quote.trim()}>Ajouter</button>
           </form>
@@ -182,19 +182,19 @@ export default function LifePage() {
           <form className={`quote-form ${showFactForm ? 'is-open' : ''}`} onSubmit={addFactCheck}>
             <textarea
               className="life-input"
-              placeholder="L'idee recue que tu n'as pas encore verifiee..."
+              placeholder="L'idee reçue que tu n'as pas encore vérifiée..."
               rows={3}
               value={factForm.claim}
               onChange={e => setFactForm(f => ({ ...f, claim: e.target.value }))}
             />
             <input className="life-input" placeholder="D'ou ca vient (source)" value={factForm.source} onChange={e => setFactForm(f => ({ ...f, source: e.target.value }))} />
-            <input className="life-input" placeholder="Tags separes par virgules" value={factForm.tags} onChange={e => setFactForm(f => ({ ...f, tags: e.target.value }))} />
+            <input className="life-input" placeholder="Tags séparés par virgules" value={factForm.tags} onChange={e => setFactForm(f => ({ ...f, tags: e.target.value }))} />
             <textarea className="life-input" placeholder="Pourquoi tu doutes, contexte..." rows={2} value={factForm.notes} onChange={e => setFactForm(f => ({ ...f, notes: e.target.value }))} />
             <button className="btn-primary" disabled={!factForm.claim.trim()}>Ajouter</button>
           </form>
 
           <div className="quote-list">
-            {factChecks.length === 0 && <div className="life-empty">Rien a verifier pour le moment.</div>}
+            {factChecks.length === 0 && <div className="life-empty">Rien à vérifier pour le moment.</div>}
             {factChecks.map(f => {
               const tags = parseTags(f.tags)
               const meta = statusMeta(f.status)

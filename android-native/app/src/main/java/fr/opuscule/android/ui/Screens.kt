@@ -26,25 +26,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.Article
-import androidx.compose.material.icons.automirrored.rounded.Logout
-import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material.icons.rounded.AutoStories
-import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.Checklist
-import androidx.compose.material.icons.rounded.Description
-import androidx.compose.material.icons.rounded.FolderOpen
-import androidx.compose.material.icons.rounded.FormatSize
-import androidx.compose.material.icons.rounded.Home
-import androidx.compose.material.icons.rounded.Lightbulb
-import androidx.compose.material.icons.rounded.Lock
-import androidx.compose.material.icons.rounded.MenuBook
-import androidx.compose.material.icons.rounded.Person
-import androidx.compose.material.icons.rounded.Quiz
-import androidx.compose.material.icons.rounded.Settings
-import androidx.compose.material.icons.rounded.TipsAndUpdates
-import androidx.compose.material.icons.rounded.Verified
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -76,6 +57,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.semantics.Role
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
@@ -91,18 +80,12 @@ import kotlinx.coroutines.launch
 import java.time.LocalDateTime
 
 private enum class RootTab(val label: String, val icon: ImageVector) {
-    TODAY("Aujourd’hui", Icons.Rounded.Home),
-    LIBRARY("Bibliothèque", Icons.Rounded.FolderOpen),
-    CAPTURE("Capturer", Icons.Rounded.Add),
-    REVIEW("Réviser", Icons.Rounded.Quiz),
-    YOU("Plus", Icons.Rounded.Person),
+    TODAY("Aujourd’hui", Glyphs.Home),
+    LIBRARY("Lire", Glyphs.FolderOpen),
+    CAPTURE("Capturer", Glyphs.Add),
+    REVIEW("Réviser", Glyphs.Quiz),
+    YOU("Plus", Glyphs.Apps),
 }
-
-@Composable
-private fun rootTabAccent(@Suppress("UNUSED_PARAMETER") tab: RootTab): Color = Opuscule
-
-@Composable
-private fun rootTabAccentSoft(@Suppress("UNUSED_PARAMETER") tab: RootTab): Color = OpusculeSoft
 
 @Composable
 fun AuthScreen(state: AppState) {
@@ -115,7 +98,9 @@ fun AuthScreen(state: AppState) {
     ) {
         OpusculeLogo()
         Spacer(Modifier.height(34.dp))
-        Text(if (register) "Créer votre espace" else "Bienvenue sur Opuscule", style = MaterialTheme.typography.headlineLarge)
+        Text("Opuscule", style = MaterialTheme.typography.displaySmall)
+        Spacer(Modifier.height(4.dp))
+        Text("Écrire, relier, retenir.", style = MaterialTheme.typography.titleLarge, color = Opuscule)
         Spacer(Modifier.height(8.dp))
         Text(
             if (register) "Un lieu pour lire, organiser et retenir ce qui compte."
@@ -160,7 +145,7 @@ fun AuthScreen(state: AppState) {
         }
         Spacer(Modifier.height(14.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Icon(Icons.Rounded.Lock, null, tint = Muted, modifier = Modifier.size(15.dp))
+            Icon(Glyphs.Lock, null, tint = Muted, modifier = Modifier.size(15.dp))
             Text(" Session protégée par Android Keystore", color = Muted, style = MaterialTheme.typography.bodyMedium)
         }
     }
@@ -188,6 +173,7 @@ private fun PhoneWorkspace(state: AppState) {
     val tab = RootTab.valueOf(tabName)
     val snackbars = remember { SnackbarHostState() }
     val activity = LocalActivity.current
+    val backdrop = rememberGlassBackdrop()
 
     BackHandler {
         when {
@@ -224,29 +210,23 @@ private fun PhoneWorkspace(state: AppState) {
                     }
                     Snackbar(
                         snackbarData = data,
+                        modifier = Modifier.padding(bottom = if (chromeHidden) 0.dp else 82.dp),
                         containerColor = color,
-                        contentColor = androidx.compose.ui.graphics.Color.White,
-                    )
-                }
-            },
-            bottomBar = {
-                if (!chromeHidden) {
-                    OpusculeBottomBar(
-                        selected = tab,
-                        select = { item ->
-                            if (item == RootTab.CAPTURE) captureVisible = true
-                            else {
-                                chromeHidden = false
-                                tabName = item.name
-                            }
-                        },
+                        contentColor = Canvas,
                     )
                 }
             },
         ) { padding ->
+            // Lists run under the dock; the pages that fill the screen stop above it.
+            val flows = tab == RootTab.LIBRARY || tab == RootTab.YOU
+            val inset = if (chromeHidden) 0.dp else 88.dp
+            CompositionLocalProvider(LocalDockInset provides if (flows) inset + padding.calculateBottomPadding() else 0.dp) {
             AnimatedContent(
                 tab,
-                modifier = Modifier.fillMaxSize().padding(padding),
+                modifier = Modifier.fillMaxSize().glassSource(backdrop).background(Canvas).padding(
+                    top = padding.calculateTopPadding(),
+                    bottom = if (flows && !chromeHidden) 0.dp else inset + padding.calculateBottomPadding(),
+                ),
                 transitionSpec = { fadeIn() togetherWith fadeOut() },
                 label = "root-navigation",
             ) { current ->
@@ -290,7 +270,13 @@ private fun PhoneWorkspace(state: AppState) {
                     )
                 }
             }
+            }
         }
+        if (!chromeHidden) OpusculeDock(
+            backdrop, tab,
+            select = { item -> if (item == RootTab.CAPTURE) captureVisible = true else tabName = item.name },
+            modifier = Modifier.align(Alignment.BottomCenter),
+        )
 
         AnimatedVisibility(
             timelineVisible,
@@ -326,56 +312,34 @@ private fun PhoneWorkspace(state: AppState) {
     }
 }
 
+/** The floating dock: four places in one pane of glass, and Capture beside it, always one tap away. */
 @Composable
-private fun OpusculeBottomBar(selected: RootTab, select: (RootTab) -> Unit) {
-    Column(Modifier.fillMaxWidth().background(Canvas).navigationBarsPadding()) {
-        HorizontalDivider(color = Divider.copy(alpha = .75f))
-        Row(
-            Modifier.fillMaxWidth().height(70.dp).padding(horizontal = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            RootTab.entries.forEach { item ->
+private fun OpusculeDock(backdrop: GlassBackdrop, selected: RootTab, select: (RootTab) -> Unit, modifier: Modifier = Modifier) {
+    val shape = RoundedCornerShape(50)
+    Row(
+        modifier.fillMaxWidth().navigationBarsPadding().padding(start = 14.dp, end = 14.dp, bottom = 10.dp),
+        horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Row(Modifier.weight(1f).height(66.dp).glass(shape, 33.dp, backdrop).padding(5.dp).selectableGroup()) {
+            RootTab.entries.filter { it != RootTab.CAPTURE }.forEach { item ->
                 val active = item == selected
+                val tint by animateColorAsState(if (active) Opuscule else Ink.copy(alpha = .72f), label = "dock-tint")
+                val pill by animateColorAsState(Opuscule.copy(alpha = if (active) .14f else 0f), label = "dock-pill")
                 Column(
-                    Modifier.weight(1f).clip(androidx.compose.foundation.shape.RoundedCornerShape(16.dp))
-                        .clickable { select(item) }.padding(vertical = 7.dp),
+                    Modifier.weight(1f).fillMaxHeight().clip(shape).background(pill).selectable(active, role = Role.Tab) { select(item) },
                     horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(3.dp),
+                    verticalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterVertically),
                 ) {
-                    Box(
-                        Modifier.size(if (item == RootTab.CAPTURE) 42.dp else 32.dp)
-                            .clip(if (item == RootTab.CAPTURE) CircleShape else androidx.compose.foundation.shape.RoundedCornerShape(12.dp))
-                            .background(
-                                when {
-                                    item == RootTab.CAPTURE -> Opuscule
-                                    active -> OpusculeSoft
-                                    else -> Color.Transparent
-                                },
-                            ),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Icon(
-                            item.icon,
-                            item.label,
-                            tint = when {
-                                item == RootTab.CAPTURE -> MaterialTheme.colorScheme.onPrimary
-                                active -> Opuscule
-                                else -> Muted
-                            },
-                            modifier = Modifier.size(if (item == RootTab.CAPTURE) 25.dp else 20.dp),
-                        )
-                    }
-                    if (item != RootTab.CAPTURE) {
-                        Text(
-                            item.label,
-                            color = if (active) Opuscule else Muted,
-                            style = MaterialTheme.typography.labelMedium,
-                            maxLines = 1,
-                        )
-                    }
+                    Icon(item.icon, null, tint = tint, modifier = Modifier.size(23.dp))
+                    Text(item.label, color = tint, style = MaterialTheme.typography.labelSmall, maxLines = 1)
                 }
             }
         }
+        Box(
+            Modifier.size(66.dp).shadow(12.dp, CircleShape, ambientColor = Opuscule, spotColor = Opuscule).clip(CircleShape).background(Opuscule)
+                .clickable(role = Role.Button) { select(RootTab.CAPTURE) },
+            contentAlignment = Alignment.Center,
+        ) { Icon(Glyphs.Add, "Capturer", tint = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.size(26.dp)) }
     }
 }
 
@@ -392,73 +356,6 @@ internal fun UsageTracker(state: AppState) {
             }
         }
         onPauseOrDispose { job.cancel() }
-    }
-}
-
-@Composable
-private fun HomeScreen(
-    state: AppState,
-    goFiles: () -> Unit,
-    goReview: () -> Unit,
-    goArticles: () -> Unit,
-    quickCapture: (OrganizationSection) -> Unit,
-    openSettings: () -> Unit,
-) {
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-        Column(Modifier.fillMaxWidth().background(Surface)) {
-            Row(
-                Modifier.fillMaxWidth().height(44.dp).padding(horizontal = 16.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                OpusculeLogo(Modifier.size(32.dp), compact = true)
-                Text("Opuscule", Modifier.padding(start = 10.dp).weight(1f), style = MaterialTheme.typography.titleMedium)
-                IconButton(onClick = openSettings, modifier = Modifier.size(38.dp).clip(CircleShape).background(SurfacePressed)) {
-                    Icon(Icons.Rounded.Person, "Réglages", tint = Ink, modifier = Modifier.size(20.dp))
-                }
-            }
-            HorizontalDivider(color = Divider.copy(alpha = .65f))
-        }
-        Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp)) {
-            Spacer(Modifier.height(24.dp))
-            Text("Bienvenue, ${state.user?.username.orEmpty()}", style = MaterialTheme.typography.displaySmall)
-            Spacer(Modifier.height(8.dp))
-            Text("Que voulez-vous faire aujourd’hui ?", style = MaterialTheme.typography.bodyLarge, color = Muted)
-            Spacer(Modifier.height(30.dp))
-            SurfaceGroup {
-                ActionRow("Réviser maintenant", "Une série sur toutes vos connaissances", Icons.Rounded.Quiz, goReview, accent = Opuscule, accentSoft = OpusculeSoft)
-                HorizontalDivider(color = Divider)
-                ActionRow("Ouvrir mes fichiers", "Notes et documents", Icons.Rounded.FolderOpen, goFiles)
-                HorizontalDivider(color = Divider)
-                ActionRow("Lire les articles", "Les dernières publications", Icons.Rounded.AutoStories, goArticles)
-            }
-            Spacer(Modifier.height(26.dp))
-            SectionLabel("Capture rapide")
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(9.dp)) {
-                QuickAction("Idée", Icons.Rounded.Lightbulb, Opuscule, OpusculeSoft, Modifier.weight(1f)) { quickCapture(OrganizationSection.IDEAS) }
-                QuickAction("Citation", Icons.Rounded.MenuBook, Opuscule, OpusculeSoft, Modifier.weight(1f)) { quickCapture(OrganizationSection.QUOTES) }
-            }
-            Spacer(Modifier.height(9.dp))
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(9.dp)) {
-                QuickAction("Fact check", Icons.Rounded.Verified, Opuscule, OpusculeSoft, Modifier.weight(1f)) { quickCapture(OrganizationSection.FACTS) }
-                QuickAction("Tâche", Icons.Rounded.Checklist, Opuscule, OpusculeSoft, Modifier.weight(1f)) { quickCapture(OrganizationSection.TODOS) }
-            }
-            Spacer(Modifier.height(28.dp))
-        }
-    }
-}
-
-@Composable
-private fun QuickAction(label: String, icon: ImageVector, accent: Color, accentSoft: Color, modifier: Modifier, onClick: () -> Unit) {
-    androidx.compose.material3.Surface(
-        onClick = onClick,
-        modifier = modifier.height(74.dp),
-        shape = androidx.compose.foundation.shape.RoundedCornerShape(17.dp),
-        color = accentSoft,
-    ) {
-        Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-            Icon(icon, null, tint = accent, modifier = Modifier.size(21.dp))
-            Text(label, Modifier.padding(start = 9.dp), style = MaterialTheme.typography.labelLarge)
-        }
     }
 }
 
@@ -494,21 +391,21 @@ internal fun SettingsScreen(state: AppState, onBack: () -> Unit) {
                 ActionRow(
                     "Apparence",
                     "$themeLabel · ${(state.interfaceZoom * 100).toInt()} % · Police et densité",
-                    Icons.Rounded.TipsAndUpdates,
+                    Glyphs.TipsAndUpdates,
                     onClick = { appearanceVisible = true },
                 )
                 HorizontalDivider(color = Divider)
                 ActionRow(
                     "Taille de lecture",
                     "${state.readingFontSize.toInt()} sp · notes et documents",
-                    Icons.Rounded.FormatSize,
+                    Glyphs.FormatSize,
                     onClick = { readingVisible = true },
                 )
                 HorizontalDivider(color = Divider)
-                ActionRow("Version", "${fr.opuscule.android.BuildConfig.VERSION_NAME} · Android natif", Icons.Rounded.Description, onClick = {}, trailing = {})
+                ActionRow("Version", "${fr.opuscule.android.BuildConfig.VERSION_NAME} · Android natif", Glyphs.Description, onClick = {}, trailing = {})
             }
             SurfaceGroup {
-                ActionRow("Se déconnecter", "Retirer la session de cet appareil", Icons.AutoMirrored.Rounded.Logout, state::logout, destructive = true, trailing = {})
+                ActionRow("Se déconnecter", "Retirer la session de cet appareil", Glyphs.Logout, state::logout, destructive = true, trailing = {})
             }
         }
     }
@@ -528,13 +425,13 @@ internal fun SettingsScreen(state: AppState, onBack: () -> Unit) {
                 SectionLabel("Taille du texte · ${(state.interfaceTextScale * 100).toInt()} %")
                 Slider(value = state.interfaceTextScale, onValueChange = state::updateInterfaceTextScale, valueRange = .85f..1.3f, steps = 8)
                 SectionLabel("Police d’écriture")
-                listOf("sans" to "Sans empattement", "serif" to "Avec empattements", "mono" to "Chasse fixe").forEach { (font, label) ->
+                listOf("opuscule" to "Opuscule, lecture avec empattements", "sans" to "Sans empattement", "serif" to "Avec empattements partout", "mono" to "Chasse fixe").forEach { (font, label) ->
                     SettingsChoice(label, state.fontFamily == font) { state.updateFontFamily(font) }
                 }
                 TextButton(onClick = {
                     state.updateInterfaceZoom(1f)
                     state.updateInterfaceTextScale(1f)
-                    state.updateFontFamily("sans")
+                    state.updateFontFamily("opuscule")
                 }) { Text("Réinitialiser la taille et la police") }
                 SectionLabel("Thème")
                 listOf(
@@ -608,7 +505,7 @@ private fun SettingsChoice(label: String, selected: Boolean, onClick: () -> Unit
                 .background(if (selected) Opuscule else Divider),
             contentAlignment = Alignment.Center,
         ) {
-            if (selected) Icon(Icons.Rounded.Check, null, tint = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.size(15.dp))
+            if (selected) Icon(Glyphs.Check, null, tint = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.size(15.dp))
         }
     }
 }

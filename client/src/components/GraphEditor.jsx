@@ -22,7 +22,7 @@ const DEFAULT_NODE_HEIGHT = 170
 marked.setOptions({ breaks: true, gfm: true })
 
 const NODE_TYPES = [
-  { value: 'idea', label: 'Idee', color: '#6ba3e8' },
+  { value: 'idea', label: 'Idée', color: '#6ba3e8' },
   { value: 'objective', label: 'Objectif', color: '#4caf7d' },
   { value: 'question', label: 'Question', color: '#d69d55' },
   { value: 'resource', label: 'Ressource', color: '#a08be0' },
@@ -475,9 +475,9 @@ export default function GraphEditor() {
     const count = targetIds.length
     showContextMenu(event.clientX, event.clientY, [
       { icon: '⧉', label: count > 1 ? `Dupliquer (${count})` : 'Dupliquer', action: () => duplicateNodes(targetIds) },
-      { icon: '⛓', label: 'Détacher les liens', action: () => detachEdges(targetIds) },
+      { icon: 'link', label: 'Détacher les liens', action: () => detachEdges(targetIds) },
       { separator: true },
-      { icon: '🗑', label: count > 1 ? `Supprimer (${count})` : 'Supprimer', danger: true, action: () => deleteNodes(targetIds) },
+      { icon: 'trash', label: count > 1 ? `Supprimer (${count})` : 'Supprimer', danger: true, action: () => deleteNodes(targetIds) },
     ])
   }, [selectedIds, showContextMenu, duplicateNodes, detachEdges, deleteNodes])
 
@@ -530,7 +530,7 @@ export default function GraphEditor() {
         <div>
           <h2 className="editor-filename">{currentFile.name.replace(/\.md$/i, '')}</h2>
           <span className={`save-status ${dirty ? 'dirty' : ''}`}>
-            {saving ? 'Enregistrement...' : dirty ? 'non sauvegarde' : 'sauvegarde'}
+            {saving ? 'Enregistrement...' : dirty ? 'Non enregistré' : 'Enregistré'}
           </span>
         </div>
         <div className="graph-toolbar">
@@ -873,8 +873,8 @@ export default function GraphEditor() {
           ) : (
             <div className="graph-empty-panel">
               <Icon name="graph" size={34} />
-              <strong>Selectionne une carte</strong>
-              <span>Ajoute des idees, objectifs, questions ou ressources, puis relie-les.</span>
+              <strong>Sélectionne une carte</strong>
+              <span>Ajoute des idées, objectifs, questions ou ressources, puis relie-les.</span>
             </div>
           )}
         </aside>

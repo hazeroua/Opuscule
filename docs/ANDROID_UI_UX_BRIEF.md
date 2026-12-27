@@ -1,6 +1,6 @@
 # Opuscule Android — Brief produit UI/UX
 
-Dernière mise à jour : 24 juillet 2026
+Dernière mise à jour : 27 décembre 2026
 
 Ce document est la référence produit pour toute évolution du client Android
 Kotlin situé dans `android-native/`. L’interface ne doit plus être développée
@@ -42,6 +42,10 @@ La référence de qualité est celle des applications iPhone :
 Le violet doit être défini comme une couleur de marque propre à Opuscule. Son
 usage doit rester limité aux actions principales, à la sélection et à quelques
 signaux d’identité. Le fond principal reste blanc.
+
+Ces choix sont fixés depuis la version 2.0 : violet `#5231c9`, Instrument Sans et
+Literata, icônes duotone, navigation en verre. Voir « Direction artistique » dans
+`AGENTS.md`.
 
 ## 3. Typographie
 

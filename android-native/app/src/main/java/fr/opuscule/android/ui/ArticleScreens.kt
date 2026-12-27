@@ -22,17 +22,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.automirrored.rounded.Reply
-import androidx.compose.material.icons.rounded.ChatBubbleOutline
-import androidx.compose.material.icons.rounded.Delete
-import androidx.compose.material.icons.rounded.Favorite
-import androidx.compose.material.icons.rounded.FavoriteBorder
-import androidx.compose.material.icons.rounded.MoreHoriz
-import androidx.compose.material.icons.rounded.Newspaper
-import androidx.compose.material.icons.rounded.Refresh
-import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -96,8 +85,8 @@ fun ArticlesScreen(
     }
     Column(Modifier.fillMaxSize()) {
         ScreenHeader("Bibliothèque", subtitle = "Vos notes et vos lectures") {
-            IconButton(onClick = { load() }, modifier = Modifier.clip(CircleShape).background(Surface)) {
-                Icon(Icons.Rounded.Refresh, "Actualiser")
+            IconButton(onClick = { load() }, modifier = Modifier.clip(RoundedCornerShape(14.dp)).background(Surface)) {
+                Icon(Glyphs.Refresh, "Actualiser", tint = Muted)
             }
         }
         openFiles?.let {
@@ -106,8 +95,8 @@ fun ArticlesScreen(
         when {
             loading -> LoadingPane()
             error != null -> ErrorPane(error.orEmpty(), ::load)
-            rows.isEmpty() -> EmptyPane("Aucun article", "Les publications apparaîtront ici.", Icons.Rounded.Newspaper)
-            else -> LazyColumn(Modifier.fillMaxSize(), contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 20.dp, vertical = 6.dp)) {
+            rows.isEmpty() -> EmptyPane("Aucun article", "Les publications apparaîtront ici.", Glyphs.Newspaper)
+            else -> LazyColumn(Modifier.fillMaxSize(), contentPadding = androidx.compose.foundation.layout.PaddingValues(start = 20.dp, end = 20.dp, top = 6.dp, bottom = 6.dp + LocalDockInset.current)) {
                 items(rows, key = Article::id) { article ->
                     ArticleRow(article) { selected = article.id }
                     HorizontalDivider(color = Divider)
@@ -127,7 +116,7 @@ private fun ArticleRow(article: Article, open: () -> Unit) {
             Text(article.author ?: "Compte supprimé", Modifier.padding(start = 9.dp).weight(1f), style = MaterialTheme.typography.labelLarge)
             if (!article.readByMe) {
                 Text(
-                    "NON LU",
+                    "Non lu",
                     color = Opuscule,
                     style = MaterialTheme.typography.labelMedium,
                     modifier = Modifier.clip(RoundedCornerShape(8.dp)).background(OpusculeSoft)
@@ -141,8 +130,8 @@ private fun ArticleRow(article: Article, open: () -> Unit) {
         Text(article.title, style = MaterialTheme.typography.titleLarge, maxLines = 3, overflow = TextOverflow.Ellipsis)
         article.excerpt?.let { Text(it, style = MaterialTheme.typography.bodyLarge, color = Muted, maxLines = 3, overflow = TextOverflow.Ellipsis) }
         Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-            MetaIcon(Icons.Rounded.FavoriteBorder, article.likeCount.toString())
-            MetaIcon(Icons.Rounded.ChatBubbleOutline, article.commentCount.toString())
+            MetaIcon(Glyphs.FavoriteBorder, article.likeCount.toString())
+            MetaIcon(Glyphs.ChatBubbleOutline, article.commentCount.toString())
         }
     }
 }
@@ -183,13 +172,13 @@ private fun ArticleDetailScreen(state: AppState, id: String, back: () -> Unit) {
         action = {
             IconButton(onClick = {
                 shareArticle(context, state.api.publicBaseUrl + "/articles/$id", article?.title.orEmpty())
-            }) { Icon(Icons.Rounded.Share, "Partager") }
+            }) { Icon(Glyphs.Share, "Partager") }
             if (article?.canEdit == true) Box {
-                IconButton(onClick = { menu = true }) { Icon(Icons.Rounded.MoreHoriz, "Options") }
+                IconButton(onClick = { menu = true }) { Icon(Glyphs.MoreHoriz, "Options") }
                 DropdownMenu(menu, { menu = false }, containerColor = Canvas) {
                     DropdownMenuItem(
                         text = { Text("Supprimer", color = Danger) },
-                        leadingIcon = { Icon(Icons.Rounded.Delete, null, tint = Danger) },
+                        leadingIcon = { Icon(Glyphs.Delete, null, tint = Danger) },
                         onClick = { menu = false; confirmDelete = true },
                     )
                 }
@@ -216,11 +205,11 @@ private fun ArticleDetailScreen(state: AppState, id: String, back: () -> Unit) {
                     TextButton(onClick = {
                         scope.launch { runCatching { state.api.toggleArticleLike(token, id) }.onSuccess { load() }.onFailure(state::handle) }
                     }) {
-                        Icon(if (article!!.likedByMe) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder, null, tint = if (article!!.likedByMe) Danger else Ink)
+                        Icon(if (article!!.likedByMe) Glyphs.Favorite else Glyphs.FavoriteBorder, null, tint = if (article!!.likedByMe) Danger else Ink)
                         Text(" ${article!!.likeCount}", color = Ink)
                     }
                     Spacer(Modifier.width(10.dp))
-                    Icon(Icons.Rounded.ChatBubbleOutline, null, tint = Ink)
+                    Icon(Glyphs.ChatBubbleOutline, null, tint = Ink)
                     Text(" ${article!!.commentCount}", color = Ink)
                 }
                 Text("Commentaires", style = MaterialTheme.typography.headlineMedium)
@@ -297,7 +286,7 @@ private fun CommentView(comment: Comment, reply: Boolean, onReply: () -> Unit, o
             Text(comment.body, style = MaterialTheme.typography.bodyLarge)
             Row {
                 if (!reply) TextButton(onClick = onReply) {
-                    Icon(Icons.AutoMirrored.Rounded.Reply, null, modifier = Modifier.size(16.dp))
+                    Icon(Glyphs.Reply, null, modifier = Modifier.size(16.dp))
                     Text(" Répondre", color = Muted)
                 }
                 if (comment.canEdit) TextButton(onClick = onDelete) { Text("Supprimer", color = Danger) }
@@ -331,6 +320,6 @@ fun articleImageModel(value: String): Any {
 
 @Composable
 private fun authorColor(author: String?): androidx.compose.ui.graphics.Color {
-    val colors = listOf(Opuscule, KnowledgeBlue, Sage, Amber, Coral)
+    val colors = listOf(Opuscule, KnowledgeBlue, Sage, HueShare, Coral)
     return colors[(author.orEmpty().hashCode() and Int.MAX_VALUE) % colors.size]
 }

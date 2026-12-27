@@ -201,7 +201,7 @@ export default function DefinitionsEditor() {
       setStartedAt(Date.now())
       if (nextIndex >= session.length) {
         setCurrentIndex(session.length)
-        toast('Revision terminee')
+        toast('Révision terminée')
       } else {
         setCurrentIndex(nextIndex)
       }
@@ -245,7 +245,7 @@ export default function DefinitionsEditor() {
         <div className="editor-meta">
           <FileHistoryControls history={history} />
           <span className={`save-status ${dirty ? 'dirty' : ''}`}>
-            {saving ? 'Enregistrement...' : dirty ? 'non sauvegarde' : 'sauvegarde'}
+            {saving ? 'Enregistrement...' : dirty ? 'Non enregistré' : 'Enregistré'}
           </span>
         </div>
       </div>
@@ -276,7 +276,7 @@ export default function DefinitionsEditor() {
               onChange={handleRawChange}
               className="questionnaire-textarea"
               spellCheck={false}
-              placeholder="JSON definitions..."
+              placeholder="JSON définitions..."
             />
           </div>
         )}

@@ -54,6 +54,7 @@ router.get('/search', (req, res) => {
     })
     .filter(Boolean)
     .filter(file => String(file.name || '').toLocaleLowerCase().includes(needle) || String(file.content || '').toLocaleLowerCase().includes(needle))
+    .sort((a, b) => String(b.name || '').toLocaleLowerCase().includes(needle) - String(a.name || '').toLocaleLowerCase().includes(needle))
     .slice(0, 20)
     .map(file => {
       const content = String(file.content || '')
@@ -64,6 +65,7 @@ router.get('/search', (req, res) => {
         name: file.name,
         type: file.type,
         parent_id: file.parent_id,
+        kind: fileKind(content),
         excerpt: index >= 0 ? content.slice(Math.max(0, index - 60), index + 100) : '',
         owner_username: file.owner_username,
         can_edit: Boolean(access?.canEdit),
@@ -993,10 +995,21 @@ function getGeneratedQuizSourceIds(db, ownerId) {
   )
 }
 
+// Le genre d'un fichier, lu dans son debut, pour montrer la bonne icone sans ouvrir le fichier.
+function fileKind(content) {
+  const head = String(content || '').slice(0, 600)
+  return /philoweek_type["']?\s*:\s*["']?([a-z_]+)/.exec(head)?.[1].replace(/_/g, '-')
+    || (/^\s*\{[^]*"questions"\s*:\s*\[/.test(head) ? 'questionnaire' : undefined)
+}
+
+function withKind({ head, ...row }) {
+  return { ...row, kind: row.type === 'file' && !row.encrypted_folder_id ? fileKind(head) : undefined }
+}
+
 function buildAccessibleTree(db, userId, sessionId) {
   const rawOwnedRows = db.prepare(`
     SELECT id, parent_id, name, type, sort_order, created_at, updated_at, content_version,
-      is_encrypted, encrypted_folder_id
+      is_encrypted, encrypted_folder_id, substr(content, 1, 600) AS head
     FROM files
     WHERE user_id = ? AND deleted_at IS NULL
     ORDER BY type DESC, sort_order ASC, name ASC
@@ -1008,7 +1021,7 @@ function buildAccessibleTree(db, userId, sessionId) {
   const ownedRows = rawOwnedRows
     .filter(row => !row.encrypted_folder_id || row.id === row.encrypted_folder_id || !lockedEncryptedRoots.has(row.encrypted_folder_id))
     .map(row => ({
-    ...row,
+    ...withKind(row),
     is_encrypted: Boolean(row.is_encrypted),
     is_locked: Boolean(row.is_encrypted && lockedEncryptedRoots.has(row.id)),
     is_owner: true,
@@ -1028,7 +1041,7 @@ function buildAccessibleTree(db, userId, sessionId) {
         WHERE child.deleted_at IS NULL AND child.user_id = ?
       )
       SELECT id, parent_id, name, type, sort_order, created_at, updated_at, content_version,
-        is_encrypted, encrypted_folder_id
+        is_encrypted, encrypted_folder_id, substr(content, 1, 600) AS head
       FROM files WHERE id IN (SELECT id FROM subtree) AND encrypted_folder_id IS NULL
       ORDER BY type DESC, sort_order ASC, name ASC
     `).all(shareRoot.file_id, shareRoot.owner_id)
@@ -1036,7 +1049,7 @@ function buildAccessibleTree(db, userId, sessionId) {
     const decorated = rows.map(row => {
       const access = getFileAccess(db, row.id, userId)
       return {
-        ...row,
+        ...withKind(row),
         is_owner: false,
         can_edit: Boolean(access?.canEdit),
         can_share: false,

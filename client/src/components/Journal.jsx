@@ -1,3 +1,4 @@
+import Icon from './Icons'
 import { useState, useEffect, useCallback } from 'react'
 import { format, addDays, subDays, parseISO, isToday } from 'date-fns'
 import { fr } from 'date-fns/locale'
@@ -96,9 +97,9 @@ export default function Journal() {
       {/* Mini calendar */}
       <div className="journal-calendar">
         <div className="cal-nav">
-          <button className="icon-btn" onClick={() => setCurrentDate(d => new Date(d.getFullYear(), d.getMonth() - 1, 1))}>‹</button>
+          <button className="icon-btn" onClick={() => setCurrentDate(d => new Date(d.getFullYear(), d.getMonth() - 1, 1))}><Icon name="caretLeft" size={16} /></button>
           <span className="cal-month">{format(currentDate, 'MMMM yyyy', { locale: fr })}</span>
-          <button className="icon-btn" onClick={() => setCurrentDate(d => new Date(d.getFullYear(), d.getMonth() + 1, 1))}>›</button>
+          <button className="icon-btn" onClick={() => setCurrentDate(d => new Date(d.getFullYear(), d.getMonth() + 1, 1))}><Icon name="caretRight" size={16} /></button>
         </div>
 
         <div className="cal-grid">

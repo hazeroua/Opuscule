@@ -20,14 +20,6 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.Delete
-import androidx.compose.material.icons.rounded.Edit
-import androidx.compose.material.icons.rounded.HistoryEdu
-import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
@@ -139,8 +131,8 @@ fun HistoricalTimelineScreen(state: AppState, back: () -> Unit) {
             onValueChange = { query = it },
             modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 10.dp),
             placeholder = { Text("Rechercher un événement") },
-            leadingIcon = { Icon(Icons.Rounded.Search, null) },
-            trailingIcon = if (query.isNotEmpty()) ({ IconButton({ query = "" }) { Icon(Icons.Rounded.Close, "Effacer") } }) else null,
+            leadingIcon = { Icon(Glyphs.Search, null) },
+            trailingIcon = if (query.isNotEmpty()) ({ IconButton({ query = "" }) { Icon(Glyphs.Close, "Effacer") } }) else null,
             singleLine = true,
             shape = RoundedCornerShape(15.dp),
         )
@@ -164,8 +156,8 @@ fun HistoricalTimelineScreen(state: AppState, back: () -> Unit) {
         when {
             loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = Opuscule) }
             error != null -> ErrorPane(error.orEmpty(), ::load)
-            events.isEmpty() -> EmptyPane("Votre frise est vide", "Ajoutez votre premier repère historique.", Icons.Rounded.HistoryEdu, "Ajouter un repère") { creating = true }
-            visible.isEmpty() -> EmptyPane("Aucun résultat", "Essayez un autre mot ou une autre catégorie.", Icons.Rounded.Search)
+            events.isEmpty() -> EmptyPane("Votre frise est vide", "Ajoutez votre premier repère historique.", Glyphs.HistoryEdu, "Ajouter un repère") { creating = true }
+            visible.isEmpty() -> EmptyPane("Aucun résultat", "Essayez un autre mot ou une autre catégorie.", Glyphs.Search)
             else -> LazyColumn(
                 Modifier.fillMaxSize(),
                 contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 20.dp, vertical = 12.dp),
@@ -185,12 +177,12 @@ private val historicalComparator = compareBy<HistoricalEvent> { it.startYear ?: 
 private fun TimelineHeader(back: () -> Unit, add: () -> Unit) {
     Column(Modifier.fillMaxWidth().background(Surface).statusBarsPadding()) {
         Row(Modifier.fillMaxWidth().height(60.dp).padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            IconButton(back) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Retour") }
+            IconButton(back) { Icon(Glyphs.ArrowBack, "Retour") }
             Column(Modifier.weight(1f)) {
                 Text("Frise historique", style = MaterialTheme.typography.titleLarge)
                 Text("Repères, périodes et contexte", color = Muted, style = MaterialTheme.typography.labelMedium)
             }
-            IconButton(add, Modifier.clip(CircleShape).background(OpusculeSoft)) { Icon(Icons.Rounded.Add, "Ajouter", tint = Opuscule) }
+            IconButton(add, Modifier.clip(CircleShape).background(OpusculeSoft)) { Icon(Glyphs.Add, "Ajouter", tint = Opuscule) }
         }
         HorizontalDivider(color = Divider)
     }
@@ -217,7 +209,7 @@ private fun TimelineEventRow(event: HistoricalEvent, open: () -> Unit) {
         Column(Modifier.weight(1f).padding(start = 14.dp, bottom = 16.dp)) {
             Text(historicalPeriod(event), color = Opuscule, style = MaterialTheme.typography.labelLarge)
             Text(event.title, style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(top = 4.dp))
-            event.category?.let { Text(it.uppercase(), color = Muted, style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(top = 5.dp)) }
+            event.category?.let { Text(it, color = Muted, style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(top = 5.dp)) }
             event.description?.let { Text(it, color = Muted, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 7.dp)) }
         }
     }
@@ -227,18 +219,18 @@ private fun TimelineEventRow(event: HistoricalEvent, open: () -> Unit) {
 private fun HistoricalEventDetail(event: HistoricalEvent, back: () -> Unit, edit: () -> Unit, delete: () -> Unit) {
     Column(Modifier.fillMaxSize().background(Canvas)) {
         Row(Modifier.fillMaxWidth().background(Surface).statusBarsPadding().height(60.dp).padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            IconButton(back) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Retour") }
+            IconButton(back) { Icon(Glyphs.ArrowBack, "Retour") }
             Text("Repère historique", Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
             if (event.canEdit) {
-                IconButton(edit) { Icon(Icons.Rounded.Edit, "Modifier") }
-                IconButton(delete) { Icon(Icons.Rounded.Delete, "Supprimer", tint = Danger) }
+                IconButton(edit) { Icon(Glyphs.Edit, "Modifier") }
+                IconButton(delete) { Icon(Glyphs.Delete, "Supprimer", tint = Danger) }
             }
         }
         LazyColumn(Modifier.fillMaxSize(), contentPadding = androidx.compose.foundation.layout.PaddingValues(20.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
             item {
                 Text(historicalPeriod(event), color = Opuscule, style = MaterialTheme.typography.titleMedium)
                 Text(event.title, style = MaterialTheme.typography.headlineLarge, modifier = Modifier.padding(top = 8.dp))
-                event.category?.let { Text(it.uppercase(), color = Muted, style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(top = 8.dp)) }
+                event.category?.let { Text(it, color = Muted, style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(top = 8.dp)) }
             }
             event.image?.let { image -> item { AsyncImage(image, event.title, Modifier.fillMaxWidth().height(220.dp).clip(RoundedCornerShape(20.dp)).background(Surface)) } }
             event.description?.let { description -> item { Text(description, style = MaterialTheme.typography.bodyLarge) } }
@@ -261,7 +253,7 @@ private fun HistoricalEventEditor(
     val valid = title.isNotBlank() && validDate.matches(start.trim()) && (end.isBlank() || validDate.matches(end.trim()))
     Column(Modifier.fillMaxSize().background(Canvas)) {
         Row(Modifier.fillMaxWidth().background(Surface).statusBarsPadding().height(60.dp).padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            IconButton(close) { Icon(Icons.Rounded.Close, "Fermer") }
+            IconButton(close) { Icon(Glyphs.Close, "Fermer") }
             Text(if (event == null) "Nouveau repère" else "Modifier le repère", Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
             TextButton(onClick = { save(title.trim(), start.trim(), end.trim(), description.trim(), category.trim()) }, enabled = valid) { Text("Enregistrer") }
         }

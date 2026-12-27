@@ -27,21 +27,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.automirrored.rounded.MenuBook
-import androidx.compose.material.icons.automirrored.rounded.Undo
-import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.CheckCircle
-import androidx.compose.material.icons.rounded.Delete
-import androidx.compose.material.icons.rounded.Edit
-import androidx.compose.material.icons.rounded.Groups
-import androidx.compose.material.icons.rounded.History
-import androidx.compose.material.icons.rounded.MoreHoriz
-import androidx.compose.material.icons.rounded.Quiz
-import androidx.compose.material.icons.rounded.RadioButtonUnchecked
-import androidx.compose.material.icons.rounded.Source
-import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -290,7 +275,7 @@ private fun ReviewLanding(
         Column(Modifier.padding(horizontal = 20.dp)) {
             Spacer(Modifier.height(20.dp))
             Box(Modifier.size(66.dp).clip(RoundedCornerShape(21.dp)).background(OpusculeSoft), contentAlignment = Alignment.Center) {
-                Icon(Icons.Rounded.Quiz, null, tint = Opuscule, modifier = Modifier.size(31.dp))
+                Icon(Glyphs.Quiz, null, tint = Opuscule, modifier = Modifier.size(31.dp))
             }
             Spacer(Modifier.height(22.dp))
             Text("Tout revoir", style = MaterialTheme.typography.displaySmall)
@@ -311,7 +296,7 @@ private fun ReviewLanding(
             Spacer(Modifier.height(30.dp))
             SurfaceGroup {
                 Row(Modifier.fillMaxWidth().padding(vertical = 15.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Rounded.History, null, tint = Muted)
+                    Icon(Glyphs.History, null, tint = Muted)
                     Column(Modifier.padding(start = 12.dp)) {
                         Text("$resultCount réponses enregistrées", style = MaterialTheme.typography.titleMedium)
                         Text("Les cartes fragiles reviennent plus souvent.", style = MaterialTheme.typography.bodyMedium, color = Muted)
@@ -394,33 +379,33 @@ private fun ReviewCard(
         topBar = {
             Column(Modifier.fillMaxWidth().background(Surface)) {
                 Row(Modifier.fillMaxWidth().height(44.dp).padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    IconButton(onClick = stop, modifier = Modifier.size(38.dp)) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Quitter") }
+                    IconButton(onClick = stop, modifier = Modifier.size(38.dp)) { Icon(Glyphs.ArrowBack, "Quitter") }
                     IconButton(onClick = back, enabled = canGoBack && !grading, modifier = Modifier.size(38.dp)) {
-                        Icon(Icons.AutoMirrored.Rounded.Undo, "Carte précédente", tint = if (canGoBack) Ink else Muted)
+                        Icon(Glyphs.Undo, "Carte précédente", tint = if (canGoBack) Ink else Muted)
                     }
                     Text("${index + 1} sur $total", Modifier.weight(1f), textAlign = TextAlign.Center, style = MaterialTheme.typography.titleMedium)
                     Box {
-                        IconButton(onClick = { menu = true }, modifier = Modifier.size(38.dp)) { Icon(Icons.Rounded.MoreHoriz, "Options") }
+                        IconButton(onClick = { menu = true }, modifier = Modifier.size(38.dp)) { Icon(Glyphs.MoreHoriz, "Options") }
                         DropdownMenu(menu, { menu = false }, shape = RoundedCornerShape(16.dp), containerColor = Canvas) {
                             DropdownMenuItem(
                                 text = { Text("Voir le fichier source") },
-                                leadingIcon = { Icon(Icons.Rounded.Source, null) },
+                                leadingIcon = { Icon(Glyphs.Source, null) },
                                 onClick = { menu = false; source() },
                             )
                             DropdownMenuItem(
                                 text = { Text("Modifier la question") },
-                                leadingIcon = { Icon(Icons.Rounded.Edit, null) },
+                                leadingIcon = { Icon(Glyphs.Edit, null) },
                                 onClick = { menu = false; edit() },
                             )
                             DropdownMenuItem(
                                 text = { Text(if (question.requireChange) "Déjà marquée à modifier" else "Marquer à modifier") },
-                                leadingIcon = { Icon(Icons.Rounded.Tune, null, tint = Warning) },
+                                leadingIcon = { Icon(Glyphs.Tune, null, tint = Warning) },
                                 enabled = !question.requireChange,
                                 onClick = { menu = false; requireChange() },
                             )
                             if (question.kind == "questionnaire") DropdownMenuItem(
                                 text = { Text("Supprimer", color = Danger) },
-                                leadingIcon = { Icon(Icons.Rounded.Delete, null, tint = Danger) },
+                                leadingIcon = { Icon(Glyphs.Delete, null, tint = Danger) },
                                 onClick = { menu = false; delete() },
                             )
                         }
@@ -524,7 +509,7 @@ private fun ReviewCard(
                                     Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(OpusculeSoft).padding(16.dp),
                                     verticalArrangement = Arrangement.spacedBy(9.dp),
                                 ) {
-                                    Text("RÉPONSE", style = MaterialTheme.typography.labelMedium, color = Opuscule)
+                                    Text("Réponse", style = MaterialTheme.typography.labelMedium, color = Opuscule)
                                     Text(question.answer.ifBlank { "Aucune réponse renseignée." }, color = Ink, style = MaterialTheme.typography.titleLarge)
                                     if (question.explanation.isNotBlank()) {
                                         Text(question.explanation, style = MaterialTheme.typography.bodyLarge, color = Ink.copy(alpha = .78f))
@@ -549,7 +534,7 @@ private fun ReviewSummary(total: Int, known: Int, missed: List<ReviewQuestion>, 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
         Spacer(Modifier.height(28.dp))
         Box(Modifier.size(68.dp).clip(CircleShape).background(SuccessSoft), contentAlignment = Alignment.Center) {
-            Icon(Icons.Rounded.CheckCircle, null, tint = Success, modifier = Modifier.size(34.dp))
+            Icon(Glyphs.CheckCircle, null, tint = Success, modifier = Modifier.size(34.dp))
         }
         Text("Série terminée", style = MaterialTheme.typography.displaySmall)
         Text("$known sur $total cartes connues", style = MaterialTheme.typography.titleLarge)
@@ -676,7 +661,7 @@ private fun KindToggle(label: String, key: String, selected: Set<String>, update
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (active) {
-            Icon(Icons.Rounded.Check, null, tint = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.size(15.dp))
+            Icon(Glyphs.Check, null, tint = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.size(15.dp))
             Spacer(Modifier.width(4.dp))
         }
         Text(label, color = if (active) MaterialTheme.colorScheme.onPrimary else Ink, style = MaterialTheme.typography.labelMedium)
@@ -712,9 +697,9 @@ private fun kindLabel(kind: String) = when (kind) {
 }
 
 private fun kindIcon(kind: String) = when (kind) {
-    "actor" -> Icons.Rounded.Groups
-    "definition" -> Icons.AutoMirrored.Rounded.MenuBook
-    else -> Icons.Rounded.Quiz
+    "actor" -> Glyphs.Groups
+    "definition" -> Glyphs.MenuBook
+    else -> Glyphs.Quiz
 }
 
 @Composable

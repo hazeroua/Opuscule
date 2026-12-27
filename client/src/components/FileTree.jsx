@@ -1,6 +1,8 @@
 import { useState, useCallback } from 'react'
 import { useApp } from '../context/useApp'
 import * as api from '../api'
+import { fileLook } from '../utils/features'
+import Icon from './Icons'
 
 export default function FileTree({
   nodes, depth = 0, dragState, setDragState, dropTargetId, setDropTargetId,
@@ -158,37 +160,37 @@ function FileNode({
     e.stopPropagation()
     const items = isFolder
       ? [
-          canEdit && !isLocked && { icon: '📄', label: 'Nouveau fichier ici', action: () => showModal('new-file', { parent_id: node.id }) },
-          canEdit && !isLocked && { icon: '📓', label: 'Nouveau carnet ici', action: () => showModal('new-notebook', { parent_id: node.id }) },
-          canEdit && !isLocked && { icon: '◎', label: 'Nouveau graphe ici', action: () => showModal('new-graph', { parent_id: node.id }) },
-          canEdit && !isLocked && { icon: '◉', label: 'Nouveau réseau d’acteurs ici', action: () => showModal('new-actor-network', { parent_id: node.id }) },
-          canEdit && !isLocked && { icon: '?', label: 'Nouveau questionnaire ici', action: () => showModal('new-questionnaire', { parent_id: node.id }) },
-          canEdit && !isLocked && { icon: 'abc', label: 'Nouvelles definitions ici', action: () => showModal('new-definitions', { parent_id: node.id }) },
-          canEdit && !isLocked && { icon: '▦', label: 'Nouveau tableur Excel ici', action: () => showModal('new-spreadsheet', { parent_id: node.id }) },
-          canEdit && !isLocked && { icon: '📁', label: 'Nouveau dossier ici', action: () => showModal('new-folder', { parent_id: node.id }) },
+          canEdit && !isLocked && { icon: 'file', label: 'Nouveau fichier ici', action: () => showModal('new-file', { parent_id: node.id }) },
+          canEdit && !isLocked && { icon: 'notebook', label: 'Nouveau carnet ici', action: () => showModal('new-notebook', { parent_id: node.id }) },
+          canEdit && !isLocked && { icon: 'graph', label: 'Nouveau graphe ici', action: () => showModal('new-graph', { parent_id: node.id }) },
+          canEdit && !isLocked && { icon: 'actors', label: 'Nouveau réseau d’acteurs ici', action: () => showModal('new-actor-network', { parent_id: node.id }) },
+          canEdit && !isLocked && { icon: 'question', label: 'Nouveau questionnaire ici', action: () => showModal('new-questionnaire', { parent_id: node.id }) },
+          canEdit && !isLocked && { icon: 'book', label: 'Nouvelles définitions ici', action: () => showModal('new-definitions', { parent_id: node.id }) },
+          canEdit && !isLocked && { icon: 'spreadsheet', label: 'Nouveau tableur Excel ici', action: () => showModal('new-spreadsheet', { parent_id: node.id }) },
+          canEdit && !isLocked && { icon: 'folder', label: 'Nouveau dossier ici', action: () => showModal('new-folder', { parent_id: node.id }) },
           canEdit && !isLocked && isOwner && { separator: true },
-          isOwner && !isInsideEncrypted && { icon: '☁', label: 'Partager…', action: () => showModal('share-file', node) },
-          isOwner && { icon: '✏', label: 'Renommer', action: () => setRenaming(true) },
-          isOwner && !isInsideEncrypted && !isLocked && { icon: '🛡', label: 'Activer le chiffrement…', action: () => showModal('lock-folder', { id: node.id }) },
-          isOwner && isEncrypted && !isLocked && { icon: '🔒', label: 'Verrouiller maintenant', action: handleSessionLock },
-          isOwner && isEncrypted && !isLocked && { icon: '○', label: 'Désactiver le chiffrement…', danger: true, action: () => showModal('decrypt-folder', { id: node.id }) },
-          isOwner && isLocked && { icon: '🔓', label: isEncrypted ? 'Ouvrir le dossier chiffré…' : 'Déverrouiller l’ancien dossier…', action: () => setUnlocking(true) },
+          isOwner && !isInsideEncrypted && { icon: 'cloud', label: 'Partager…', action: () => showModal('share-file', node) },
+          isOwner && { icon: 'edit', label: 'Renommer', action: () => setRenaming(true) },
+          isOwner && !isInsideEncrypted && !isLocked && { icon: 'shield', label: 'Activer le chiffrement…', action: () => showModal('lock-folder', { id: node.id }) },
+          isOwner && isEncrypted && !isLocked && { icon: 'lock', label: 'Verrouiller maintenant', action: handleSessionLock },
+          isOwner && isEncrypted && !isLocked && { icon: 'unlock', label: 'Désactiver le chiffrement…', danger: true, action: () => showModal('decrypt-folder', { id: node.id }) },
+          isOwner && isLocked && { icon: 'unlock', label: isEncrypted ? 'Ouvrir le dossier chiffré…' : 'Déverrouiller l’ancien dossier…', action: () => setUnlocking(true) },
           isOwner && { separator: true },
-          isOwner && { icon: '🗑', label: 'Mettre à la corbeille', danger: true, action: () => handleDelete() },
+          isOwner && { icon: 'trash', label: 'Mettre à la corbeille', danger: true, action: () => handleDelete() },
         ].filter(Boolean)
       : [
-          isOwner && { icon: 'doc', label: 'Nouveau fichier a cote', action: () => showModal('new-file', { parent_id: node.parent_id || null }) },
-          isOwner && { icon: '📓', label: 'Nouveau carnet à côté', action: () => showModal('new-notebook', { parent_id: node.parent_id || null }) },
-          isOwner && /\.md$/i.test(node.name) && { icon: '📓', label: 'Transformer en carnet', action: () => showModal('note-to-notebook', { id: node.id }) },
-          isOwner && { icon: 'graph', label: 'Nouveau graphe a cote', action: () => showModal('new-graph', { parent_id: node.parent_id || null }) },
-          isOwner && { icon: '◉', label: 'Nouveau réseau d’acteurs a cote', action: () => showModal('new-actor-network', { parent_id: node.parent_id || null }) },
-          isOwner && { icon: '?', label: 'Nouveau questionnaire a cote', action: () => showModal('new-questionnaire', { parent_id: node.parent_id || null }) },
-          isOwner && { icon: 'abc', label: 'Nouvelles definitions a cote', action: () => showModal('new-definitions', { parent_id: node.parent_id || null }) },
-          isOwner && { icon: '▦', label: 'Nouveau tableur Excel a cote', action: () => showModal('new-spreadsheet', { parent_id: node.parent_id || null }) },
+          isOwner && { icon: 'file', label: 'Nouveau fichier à côté', action: () => showModal('new-file', { parent_id: node.parent_id || null }) },
+          isOwner && { icon: 'notebook', label: 'Nouveau carnet à côté', action: () => showModal('new-notebook', { parent_id: node.parent_id || null }) },
+          isOwner && /\.md$/i.test(node.name) && { icon: 'notebook', label: 'Transformer en carnet', action: () => showModal('note-to-notebook', { id: node.id }) },
+          isOwner && { icon: 'graph', label: 'Nouveau graphe à côté', action: () => showModal('new-graph', { parent_id: node.parent_id || null }) },
+          isOwner && { icon: 'actors', label: 'Nouveau réseau d’acteurs à côté', action: () => showModal('new-actor-network', { parent_id: node.parent_id || null }) },
+          isOwner && { icon: 'question', label: 'Nouveau questionnaire à côté', action: () => showModal('new-questionnaire', { parent_id: node.parent_id || null }) },
+          isOwner && { icon: 'book', label: 'Nouvelles définitions à côté', action: () => showModal('new-definitions', { parent_id: node.parent_id || null }) },
+          isOwner && { icon: 'spreadsheet', label: 'Nouveau tableur Excel à côté', action: () => showModal('new-spreadsheet', { parent_id: node.parent_id || null }) },
           isOwner && { separator: true },
-          isOwner && !isInsideEncrypted && { icon: '☁', label: 'Partager…', action: () => showModal('share-file', node) },
-          isOwner && { icon: '✏', label: 'Renommer', action: () => setRenaming(true) },
-          isOwner && { icon: '🗑', label: 'Mettre à la corbeille', danger: true, action: () => handleDelete() },
+          isOwner && !isInsideEncrypted && { icon: 'cloud', label: 'Partager…', action: () => showModal('share-file', node) },
+          isOwner && { icon: 'edit', label: 'Renommer', action: () => setRenaming(true) },
+          isOwner && { icon: 'trash', label: 'Mettre à la corbeille', danger: true, action: () => handleDelete() },
         ].filter(Boolean)
     if (items.length) showContextMenu(e.clientX, e.clientY, items)
   }, [canEdit, handleSessionLock, isEncrypted, isFolder, isInsideEncrypted, isLocked, isOwner, node, showModal, showContextMenu])
@@ -234,7 +236,7 @@ function FileNode({
     setPassword('')
   }, [isEncrypted, node.id, password, loadTree, toast])
 
-  const icon = isLocked ? '🔒' : isFolder ? (expanded ? '▾' : '▸') : /\.xlsx$/i.test(node.name || '') ? '▦' : '📄'
+  const look = isFolder ? { icon: isLocked ? 'lock' : expanded ? 'folderOpen' : 'folder', hue: 'tool' } : fileLook(node)
   const isNote = !isFolder && /\.md$/i.test(node.name || '')
   const missingQuiz = isNote && !node.has_quiz
 
@@ -257,7 +259,7 @@ function FileNode({
       ) : (
         <div
           className={`file-row ${isFolder ? 'is-folder' : ''} ${isLocked ? 'is-locked' : ''} ${isDragging ? 'is-dragging' : ''} ${isDropTarget ? 'is-drop-target' : ''} ${selectionMode ? 'selection-mode' : ''} ${isSelected ? 'is-selected' : ''}`}
-          style={{ paddingLeft: `${12 + depth * 16}px` }}
+          style={{ paddingLeft: `${6 + depth * 15}px` }}
           draggable={isOwner && !selectionMode}
           onDragStart={handleDragStart}
           onDragEnd={handleDragEnd}
@@ -277,14 +279,15 @@ function FileNode({
               disabled={!canSelect}
               onClick={event => { event.stopPropagation(); onToggleSelected?.(node.id) }}
             >
-              {isSelected ? '✓' : ''}
+              {isSelected && <Icon name="check" size={12} />}
             </button>
           )}
-          <span className="file-icon">{icon}</span>
+          <span className={`file-caret ${expanded ? 'open' : ''}`}>{isFolder && !isLocked && <Icon name="caretRight" size={11} />}</span>
+          <span className={`file-icon hue-${look.hue}`}><Icon name={look.icon} size={17} /></span>
           <span className="file-name">{node.name.replace(/\.(md|json|xlsx)$/i, '')}</span>
-          {missingQuiz && <span className="file-no-quiz-badge" title="Aucun quiz genere pour cette note">🚫</span>}
-          {isEncrypted && <span className="file-encrypted-badge" title={isLocked ? 'Chiffré et verrouillé' : 'Chiffré en base, ouvert dans cette session'}>🛡</span>}
-          {node.shared_root && <span className="file-shared-badge" title={`Partagé par ${node.owner_username}`}>☁</span>}
+          {missingQuiz && <span className="file-no-quiz-badge" title="Aucun quiz pour cette note"><Icon name="noQuiz" size={13} /></span>}
+          {isEncrypted && <span className="file-encrypted-badge" title={isLocked ? 'Chiffré et verrouillé' : 'Chiffré en base, ouvert dans cette session'}><Icon name="shield" size={14} /></span>}
+          {node.shared_root && <span className="file-shared-badge" title={`Partagé par ${node.owner_username}`}><Icon name="cloud" size={14} /></span>}
         </div>
       )}
 
@@ -299,7 +302,7 @@ function FileNode({
             onKeyDown={e => e.key === 'Escape' && setUnlocking(false)}
           />
           <button type="submit">Ouvrir</button>
-          <button type="button" onClick={() => setUnlocking(false)}>✕</button>
+          <button type="button" onClick={() => setUnlocking(false)}><Icon name="close" size={12} /></button>
         </form>
       )}
 

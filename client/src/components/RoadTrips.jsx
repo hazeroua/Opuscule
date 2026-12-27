@@ -805,8 +805,8 @@ function TripEditor({ trip, placement, onPatch, onDelete, onReload, onStory, onO
               <span className="rt-point-num" style={{ background: trip.color }}>{i + 1}</span>
               <input className="rt-point-name" value={p.name} onChange={e => renamePoint(p.id, e.target.value)} />
               <div className="rt-point-actions">
-                <button disabled={i === 0} onClick={() => movePoint(i, -1)} title="Monter">↑</button>
-                <button disabled={i === livePoints.length - 1} onClick={() => movePoint(i, 1)} title="Descendre">↓</button>
+                <button disabled={i === 0} onClick={() => movePoint(i, -1)} title="Monter"><Icon name="arrowUp" size={15} /></button>
+                <button disabled={i === livePoints.length - 1} onClick={() => movePoint(i, 1)} title="Descendre"><Icon name="arrowDown" size={15} /></button>
                 <button className="danger" onClick={() => removePoint(p.id)} title="Retirer"><Icon name="close" size={13} /></button>
               </div>
             </li>
@@ -823,7 +823,7 @@ function TripEditor({ trip, placement, onPatch, onDelete, onReload, onStory, onO
         <input ref={fileInputRef} type="file" accept="image/*" multiple hidden onChange={onFilesChosen} />
 
         <div className="rt-photos-grid">
-          {trip.photos.length === 0 && <div className="rt-photos-empty">Aucune photo. Grave tes souvenirs ✦</div>}
+          {trip.photos.length === 0 && <div className="rt-photos-empty">Aucune photo. Grave tes souvenirs</div>}
           {trip.photos.map((photo, idx) => (
             <PhotoTile
               key={photo.id}
@@ -871,7 +871,7 @@ function TripEditor({ trip, placement, onPatch, onDelete, onReload, onStory, onO
         )}
         <div className="rt-notes-list">
           {trip.notes.length === 0 && (
-            <div className="rt-photos-empty">Pose une note à un endroit précis de la carte 📍</div>
+            <div className="rt-photos-empty">Pose une note à un endroit précis de la carte</div>
           )}
           {visibleNotes.map(note => (
             <NoteCard
@@ -1291,12 +1291,12 @@ function Lightbox({ photos, index, onClose, onIndex }) {
   return (
     <div className="rt-lightbox" onClick={onClose}>
       <button className="rt-lightbox-close" onClick={onClose}><Icon name="close" size={22} /></button>
-      {index > 0 && <button className="rt-lightbox-nav prev" onClick={e => { e.stopPropagation(); onIndex(index - 1) }}>‹</button>}
+      {index > 0 && <button className="rt-lightbox-nav prev" onClick={e => { e.stopPropagation(); onIndex(index - 1) }}><Icon name="caretLeft" size={16} /></button>}
       <figure onClick={e => e.stopPropagation()}>
         <img src={photo.url} alt={photo.caption || ''} />
         {photo.caption && <figcaption>{photo.caption}</figcaption>}
       </figure>
-      {index < photos.length - 1 && <button className="rt-lightbox-nav next" onClick={e => { e.stopPropagation(); onIndex(index + 1) }}>›</button>}
+      {index < photos.length - 1 && <button className="rt-lightbox-nav next" onClick={e => { e.stopPropagation(); onIndex(index + 1) }}><Icon name="caretRight" size={16} /></button>}
     </div>
   )
 }
@@ -1356,7 +1356,7 @@ function StoryView({ trip, onClose, onOpenPhoto }) {
     <div className="roadtrips-view rt-story-view">
       <div className="rt-story-topbar">
         <button className="rt-btn" onClick={onClose}><Icon name="back" size={15} /> Retour</button>
-        <span className="rt-story-hint">Capture d'écran prête à partager ✦</span>
+        <span className="rt-story-hint">Capture d'écran prête à partager</span>
       </div>
 
       <div className="rt-story-scroll">

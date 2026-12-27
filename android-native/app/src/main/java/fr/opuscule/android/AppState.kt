@@ -42,7 +42,7 @@ class AppState(application: Application) : AndroidViewModel(application) {
         private set
     var interfaceTextScale by mutableStateOf(appearancePreferences.getFloat("interface_text_scale", 1f).coerceIn(.85f, 1.3f))
         private set
-    var fontFamily by mutableStateOf(appearancePreferences.getString("interface_font", "sans") ?: "sans")
+    var fontFamily by mutableStateOf(appearancePreferences.getString("interface_font", "opuscule") ?: "opuscule")
         private set
     var readingFontSize by mutableStateOf(
         appearancePreferences.getFloat("reading_font_size", 17.5f).coerceIn(14f, 25f)
@@ -123,7 +123,7 @@ class AppState(application: Application) : AndroidViewModel(application) {
     }
 
     fun updateFontFamily(value: String) {
-        fontFamily = if (value in listOf("serif", "mono")) value else "sans"
+        fontFamily = if (value in listOf("sans", "serif", "mono")) value else "opuscule"
         appearancePreferences.edit().putString("interface_font", fontFamily).apply()
     }
 

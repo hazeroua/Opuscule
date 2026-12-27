@@ -35,7 +35,8 @@ PhiloWeek/
 │   │   ├── api.js      ← Toutes les fonctions fetch vers /api/*
 │   │   ├── context/AppContext.jsx  ← État global (useReducer)
 │   │   ├── components/
-│   │   │   ├── Sidebar.jsx     ← Sidebar avec recherche + boutons footer
+│   │   │   ├── Sidebar.jsx     ← Marque, Créer, accès, arbre, compte (repliable)
+│   │   │   ├── CommandCenter.jsx ← Palette Ctrl+K : fichiers + toutes les fonctions
 │   │   │   ├── FileTree.jsx    ← Arbre récursif, rename inline, unlock
 │   │   │   ├── Editor.jsx      ← Split-pane Markdown, autosave, [[links]]
 │   │   │   ├── EditorToolbar.jsx
@@ -233,7 +234,8 @@ Contenu Markdown avec [[liens-wiki]] et #tags inline...
 ## Thème
 
 - Dark/light via `document.documentElement.setAttribute('data-theme', ...)`
-- CSS variables dans `:root` et `[data-theme="light"]` dans `index.css`
+- CSS variables dans `:root` et `[data-theme="light"]` dans `index.css`; charpente et composants de base dans `design.css` (chargé après)
+- Direction artistique, logo, icônes et verre : voir « Direction artistique » dans `AGENTS.md`. Nouvelle vue ou nouveau type de fichier : l'ajouter dans `client/src/utils/features.js` (palette Ctrl+K, onglets, arbre)
 - Persisté dans `localStorage` sous la clé `pw-theme`
 
 ## Notes importantes pour Claude

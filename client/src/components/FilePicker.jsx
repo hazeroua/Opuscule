@@ -1,3 +1,5 @@
+import Icon from './Icons'
+import { fileLook } from '../utils/features'
 import { useState, useCallback, useEffect } from 'react'
 import { useApp } from '../context/useApp'
 import * as api from '../api'
@@ -9,7 +11,7 @@ const COPY_PROMPTS = {
   },
   questionnaire: {
     label: 'Questionnaire JSON',
-    text: `Tu vas creer un questionnaire Opuscule a partir des notes ci-dessous.
+    text: `Tu vas créer un questionnaire Opuscule à partir des notes ci-dessous.
 
 Retourne uniquement un JSON valide, sans Markdown autour, au format :
 {
@@ -25,7 +27,7 @@ Retourne uniquement un JSON valide, sans Markdown autour, au format :
       "type": "open",
       "prompt": "Contexte : situation et premisses utiles. Question : question claire",
       "answer": "Reponse attendue",
-      "explanation": "Pourquoi cette reponse est juste",
+      "explanation": "Pourquoi cette réponse est juste",
       "tags": []
     },
     {
@@ -48,16 +50,16 @@ Retourne uniquement un JSON valide, sans Markdown autour, au format :
   ]
 }
 
-Fais un melange de questions open, mcq et true_false, utiles pour reviser, avec des reponses precises et des explications courtes.
+Fais un mélange de questions open, mcq et true_false, utiles pour réviser, avec des réponses précises et des explications courtes.
 
-Les questions seront tirees au hasard plusieurs jours ou plusieurs mois plus tard et pourront etre melangees avec celles d'autres notes. Chaque prompt doit etre comprehensible tout seul, sans avoir relu les notes et sans dependre du titre affiche par l'interface.
+Les questions seront tirees au hasard plusieurs jours ou plusieurs mois plus tard et pourront être melangees avec celles d'autres notes. Chaque prompt doit être comprehensible tout seul, sans avoir relu les notes et sans dependre du titre affiche par l'interface.
 
-Chaque prompt doit contenir, dans la meme chaine, "Contexte :" puis "Question :". Le contexte comporte 1 a 3 phrases factuelles qui rappellent la situation concrete, les premisses d'un argument, la comparaison, la citation ou l'exemple necessaire. Mentionner seulement le titre, une notion ou "a partir de l'exemple X" ne constitue pas un contexte. Donne assez d'elements pour une personne qui n'a aucun souvenir recent des notes. Ces elements peuvent servir d'indices au raisonnement, mais ne doivent pas formuler la conclusion, la distinction, la cause ou la definition demandee.
+Chaque prompt doit contenir, dans la même chaine, "Contexte :" puis "Question :". Le contexte comporte 1 a 3 phrases factuelles qui rappellent la situation concrete, les premisses d'un argument, la comparaison, la citation ou l'exemple necessaire. Mentionner seulement le titre, une notion ou "a partir de l'exemple X" ne constitue pas un contexte. Donne assez d'elements pour une personne qui n'a aucun souvenir recent des notes. Ces elements peuvent servir d'indices au raisonnement, mais ne doivent pas formuler la conclusion, la distinction, la cause ou la définition demandee.
 
-Exemple insuffisant : "Quelle difference la note etablit-elle entre desir et volonte, a partir de l'exemple 'Je veux reformer la sante' ?"
-Exemple attendu : "Contexte : une personne affirme 'Je veux reformer la sante', mais ne precise encore ni priorites, ni moyens, ni calendrier. La note rapproche cette formule de l'envie d'acheter une montre sans modele, budget ou caracteristiques definis. Question : quelle difference entre desir et volonte cette comparaison permet-elle de comprendre ?"
+Exemple insuffisant : "Quelle difference la note etablit-elle entre desir et volonte, a partir de l'exemple 'Je veux reformer la santé' ?"
+Exemple attendu : "Contexte : une personne affirme 'Je veux reformer la santé', mais ne precise encore ni priorites, ni moyens, ni calendrier. La note rapproche cette formule de l'envie d'acheter une montre sans modèle, budget ou caracteristiques definis. Question : quelle difference entre desir et volonte cette comparaison permet-elle de comprendre ?"
 
-N'utilise jamais seul des renvois vagues comme "selon le texte", "dans la note", "l'auteur", "cette idee", "ce passage", "la section 7" ou "ci-dessus". Avant de rendre le JSON, relis chaque prompt en masquant la reponse, l'explication, le titre et les autres questions : s'il ne permet pas de comprendre la situation et la tache, reecris-le.`,
+N'utilise jamais seul des renvois vagues comme "selon le texte", "dans la note", "l'auteur", "cette idee", "ce passage", "la section 7" ou "ci-dessus". Avant de rendre le JSON, relis chaque prompt en masquant la réponse, l'explication, le titre et les autres questions : s'il ne permet pas de comprendre la situation et la tâche, reecris-le.`,
   },
   socratique: {
     label: 'Analyse socratique',
@@ -65,29 +67,29 @@ N'utilise jamais seul des renvois vagues comme "selon le texte", "dans la note",
   },
   critique: {
     label: 'Critique',
-    text: 'Analyse les notes ci-dessous de maniere critique : repere les faiblesses, objections possibles, concepts flous, sauts logiques et contre-exemples. Termine par une liste de revisions prioritaires.',
+    text: 'Analyse les notes ci-dessous de manière critique : repère les faiblesses, objections possibles, concepts flous, sauts logiques et contre-exemples. Termine par une liste de révisions prioritaires.',
   },
   explorateur: {
     label: 'Explorateur',
-    text: 'Explore les notes ci-dessous : propose des pistes nouvelles, rapprochements, analogies, auteurs ou problemes connexes. Priorise les idees qui peuvent ouvrir un vrai travail.',
+    text: 'Explore les notes ci-dessous : propose des pistes nouvelles, rapprochements, analogies, auteurs ou problèmes connexes. Priorise les idées qui peuvent ouvrir un vrai travail.',
   },
   synthese: {
     label: 'Synthese',
-    text: 'Fais une synthese structuree des notes ci-dessous : theses, arguments, exemples, objections, concepts cles, puis une conclusion concise.',
+    text: 'Fais une synthèse structuree des notes ci-dessous : theses, arguments, exemples, objections, concepts cles, puis une conclusion concise.',
   },
 }
 
-const PERIOD_RECAP_PROMPT = `Tu vas faire un recapitulatif de periode a partir des notes Opuscule ci-dessous.
+const PERIOD_RECAP_PROMPT = `Tu vas faire un récapitulatif de période à partir des notes Opuscule ci-dessous.
 
 Objectif :
-- synthetiser les idees importantes de la periode ;
-- reperer les fils conducteurs, questions recurrentes, tensions et evolutions ;
+- synthétiser les idées importantes de la période ;
+- repérer les fils conducteurs, questions recurrentes, tensions et evolutions ;
 - distinguer les faits observes dans les notes des hypotheses ;
 - proposer une section "A revoir / a approfondir" ;
 - rester prudent : pas de diagnostic, pas de conclusion psychologique certaine.
 
 Format attendu :
-## Resume de la periode
+## Résumé de la période
 ## Idees fortes
 ## Questions ouvertes
 ## Liens entre les notes
@@ -151,7 +153,7 @@ async function buildConcatenation(tree, selectedIds, promptKey = 'none') {
 async function buildPeriodConcatenation(tree, startValue, endValue) {
   const start = startOfDay(parseDateInput(startValue))
   const end = endOfDay(parseDateInput(endValue))
-  if (!start || !end || start > end) throw new Error('Periode invalide')
+  if (!start || !end || start > end) throw new Error('Période invalide')
 
   const allIds = new Set()
   function collect(nodes) {
@@ -247,7 +249,7 @@ function SelectableNode({ node, depth, selectedIds, onToggle }) {
     descendantIds.forEach(id => onToggle(id, !allSelected))
   }
 
-  const icon = isLocked ? '🔒' : isFolder ? (expanded ? '▾' : '▸') : '📄'
+  const look = isFolder ? { icon: expanded ? 'folderOpen' : 'folder', hue: 'tool' } : isLocked ? { icon: 'lock', hue: 'tool' } : fileLook(node)
 
   return (
     <li className="file-node">
@@ -265,7 +267,7 @@ function SelectableNode({ node, depth, selectedIds, onToggle }) {
           disabled={isLocked}
           onClick={e => e.stopPropagation()}
         />
-        <span className="file-icon">{icon}</span>
+        <span className={`file-icon hue-${look.hue}`}><Icon name={look.icon} size={17} /></span>
         <span className="file-name">{node.name.replace(/\.md$/i, '')}</span>
         {isFolder && !isLocked && (
           <button
@@ -354,11 +356,11 @@ export default function FilePicker() {
     try {
       const { text, count } = await buildPeriodConcatenation(tree, nextRange.start, nextRange.end)
       if (count === 0) {
-        toast('Aucune note modifiee sur cette periode', 'error')
+        toast('Aucune note modifiée sur cette période', 'error')
         return
       }
       await navigator.clipboard.writeText(text)
-      toast(`${count} note(s) de la periode copiee(s)`)
+      toast(`${count} note(s) de la période copiée(s)`)
       dispatch({ type: 'TOGGLE_FILE_PICKER' })
     } catch (err) {
       toast(err.message, 'error')
@@ -394,7 +396,7 @@ export default function FilePicker() {
           <h3>Copier des notes</h3>
           <div className="picker-header-actions">
             <button className="picker-select-all-btn" onClick={selectAll}>Tout sélectionner</button>
-            <button className="icon-btn" onClick={() => dispatch({ type: 'TOGGLE_FILE_PICKER' })}>✕</button>
+            <button className="icon-btn" onClick={() => dispatch({ type: 'TOGGLE_FILE_PICKER' })} aria-label="Fermer"><Icon name="close" size={16} /></button>
           </div>
         </div>
 
@@ -412,8 +414,8 @@ export default function FilePicker() {
           </div>
           <div className="picker-period-box">
             <div>
-              <strong>Recap de periode</strong>
-              <p>Copie les notes modifiees sur une periode avec un preprompt de synthese.</p>
+              <strong>Récap de période</strong>
+              <p>Copie les notes modifiées sur une période avec un preprompt de synthèse.</p>
             </div>
             <button
               type="button"

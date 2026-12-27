@@ -25,24 +25,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowForward
-import androidx.compose.material.icons.automirrored.rounded.MenuBook
-import androidx.compose.material.icons.rounded.AccountTree
-import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material.icons.rounded.Calculate
-import androidx.compose.material.icons.rounded.DataObject
-import androidx.compose.material.icons.rounded.ChevronRight
-import androidx.compose.material.icons.rounded.Description
-import androidx.compose.material.icons.rounded.ExpandMore
-import androidx.compose.material.icons.rounded.Folder
-import androidx.compose.material.icons.rounded.FolderOpen
-import androidx.compose.material.icons.rounded.Groups
-import androidx.compose.material.icons.rounded.Key
-import androidx.compose.material.icons.rounded.Lock
-import androidx.compose.material.icons.rounded.Quiz
-import androidx.compose.material.icons.rounded.Search
-import androidx.compose.material.icons.rounded.Apps
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -74,6 +56,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -91,14 +74,16 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 @Composable
-fun FilesScreen(
+internal fun FilesScreen(
     state: AppState,
     openOverlay: (String) -> Unit,
     openArticles: (() -> Unit)? = null,
     workspace: Boolean = false,
     selectedFile: String? = null,
-    openFunctions: (() -> Unit)? = null,
-    functionsContent: (@Composable () -> Unit)? = null,
+    top: @Composable () -> Unit = {},
+    places: @Composable () -> Unit = {},
+    requested: FileCreationKind? = null,
+    onRequestTaken: () -> Unit = {},
 ) {
     val token = state.token ?: return
     var roots by remember { mutableStateOf<List<FileNode>>(emptyList()) }
@@ -124,53 +109,54 @@ fun FilesScreen(
         loading = false
     }
     LaunchedEffect(state.filesRevision) { load() }
+    LaunchedEffect(requested) {
+        if (requested != null) {
+            creation = requested to null
+            onRequestTaken()
+        }
+    }
 
     Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize()) {
             if (workspace) {
-                val accent = if (LocalIsDarkTheme.current) Color(0xFFD8CCFF) else Color(0xFF5C3BA7)
-                Row(Modifier.fillMaxWidth().height(54.dp).padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.size(26.dp).background(accent.copy(alpha = .13f), RoundedCornerShape(7.dp)), contentAlignment = Alignment.Center) {
-                        Icon(Icons.AutoMirrored.Rounded.MenuBook, null, tint = accent, modifier = Modifier.size(16.dp))
-                    }
-                    Text("Opuscule", Modifier.weight(1f).padding(start = 9.dp), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                    IconButton(onClick = { openFunctions?.invoke() }, modifier = Modifier.size(36.dp)) {
-                        Icon(Icons.Rounded.Apps, "Fonctions", tint = Muted, modifier = Modifier.size(21.dp))
-                    }
-                }
-                functionsContent?.invoke()
-                BasicTextField(
-                    query, { query = it },
-                    Modifier.fillMaxWidth().padding(horizontal = 13.dp),
-                    singleLine = true,
-                    textStyle = MaterialTheme.typography.bodyMedium.copy(color = Ink),
-                    cursorBrush = SolidColor(accent),
-                    decorationBox = { field ->
-                        Row(Modifier.fillMaxWidth().height(38.dp).background(SurfacePressed, RoundedCornerShape(7.dp)).padding(horizontal = 9.dp),
-                            verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Icons.Rounded.Search, null, tint = Muted, modifier = Modifier.size(17.dp))
-                            Box(Modifier.weight(1f).padding(start = 7.dp)) {
-                                if (query.isEmpty()) Text("Rechercher un fichier", style = MaterialTheme.typography.bodyMedium, color = Muted, maxLines = 1)
-                                field()
-                            }
-                        }
-                    },
-                )
-                Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 9.dp, top = 5.dp),
-                    verticalAlignment = Alignment.CenterVertically) {
-                    Text("FICHIERS", Modifier.weight(1f), style = MaterialTheme.typography.labelSmall,
-                        fontWeight = FontWeight.SemiBold, color = Muted)
+                top()
+                Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                     Box {
-                        IconButton(onClick = { creationMenu = true }, modifier = Modifier.size(36.dp)) {
-                            Icon(Icons.Rounded.Add, "Créer un fichier", tint = Muted, modifier = Modifier.size(19.dp))
+                        Row(
+                            Modifier.height(42.dp).clip(RoundedCornerShape(13.dp)).background(Opuscule).clickable(role = Role.Button) { creationMenu = true }
+                                .padding(start = 10.dp, end = 14.dp),
+                            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            val on = MaterialTheme.colorScheme.onPrimary
+                            Icon(Glyphs.Add, null, tint = on, modifier = Modifier.size(18.dp))
+                            Text("Créer", color = on, style = MaterialTheme.typography.labelLarge)
                         }
                         FileCreationMenu(creationMenu, { creationMenu = false }) { creation = it to null }
                     }
+                    BasicTextField(
+                        query, { query = it },
+                        Modifier.weight(1f),
+                        singleLine = true,
+                        textStyle = MaterialTheme.typography.bodyMedium.copy(color = Ink),
+                        cursorBrush = SolidColor(Opuscule),
+                        decorationBox = { field ->
+                            Row(Modifier.fillMaxWidth().height(42.dp).background(Ink.copy(alpha = .07f), RoundedCornerShape(13.dp)).padding(horizontal = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically) {
+                                Icon(Glyphs.Search, null, tint = Muted, modifier = Modifier.size(17.dp))
+                                Box(Modifier.weight(1f).padding(start = 7.dp)) {
+                                    if (query.isEmpty()) Text("Rechercher", style = MaterialTheme.typography.bodyMedium, color = Muted, maxLines = 1)
+                                    field()
+                                }
+                            }
+                        },
+                    )
                 }
+                places()
+                Text("Mes fichiers", Modifier.padding(start = 20.dp, top = 12.dp, bottom = 5.dp), style = MaterialTheme.typography.labelMedium, color = Muted)
             } else ScreenHeader("Bibliothèque", subtitle = "Vos notes et vos lectures") {
                 Box {
-                    IconButton(onClick = { creationMenu = true }, modifier = Modifier.clip(CircleShape).background(Surface)) {
-                        Icon(Icons.Rounded.Add, "Créer un fichier", tint = Ink)
+                    IconButton(onClick = { creationMenu = true }, modifier = Modifier.clip(RoundedCornerShape(14.dp)).background(OpusculeSoft)) {
+                        Icon(Glyphs.Add, "Créer un fichier", tint = Opuscule)
                     }
                     FileCreationMenu(creationMenu, { creationMenu = false }) { creation = it to null }
                 }
@@ -183,7 +169,7 @@ fun FilesScreen(
                 { query = it },
                 Modifier.fillMaxWidth().padding(horizontal = 20.dp),
                 placeholder = { Text("Rechercher un fichier") },
-                leadingIcon = { Icon(Icons.Rounded.Search, null, tint = Muted) },
+                leadingIcon = { Icon(Glyphs.Search, null, tint = Muted) },
                 singleLine = true,
                 shape = RoundedCornerShape(15.dp),
             )
@@ -191,11 +177,12 @@ fun FilesScreen(
             when {
                 loading -> LoadingPane()
                 error != null -> ErrorPane(error.orEmpty(), ::load)
-                roots.isEmpty() -> EmptyPane("Aucun fichier", "Créez votre premier fichier.", Icons.Rounded.Description, "Créer") { creationMenu = true }
+                roots.isEmpty() -> EmptyPane("Aucun fichier", "Créez votre premier fichier.", Glyphs.Description, "Créer") { creationMenu = true }
                 else -> {
                     val rows = visibleFiles(roots, expanded.toSet(), query)
                     LazyColumn(Modifier.fillMaxSize(), contentPadding = androidx.compose.foundation.layout.PaddingValues(
-                        horizontal = if (workspace) 8.dp else 20.dp, vertical = if (workspace) 2.dp else 8.dp)) {
+                        start = if (workspace) 8.dp else 16.dp, end = if (workspace) 8.dp else 16.dp,
+                        top = if (workspace) 2.dp else 8.dp, bottom = 8.dp + LocalDockInset.current)) {
                         items(rows, key = { it.id }) { file ->
                             FileRow(
                                 file,
@@ -215,7 +202,6 @@ fun FilesScreen(
                                     }
                                 },
                             )
-                            if (!workspace) HorizontalDivider(color = Divider, modifier = Modifier.padding(start = (52 + file.depth * 18).dp))
                         }
                     }
                 }
@@ -249,27 +235,26 @@ fun FilesScreen(
 private fun FileRow(file: FileNode, expanded: Boolean, workspace: Boolean, selected: Boolean, create: (FileCreationKind) -> Unit, onClick: () -> Unit) {
     val canCreate = file.isFolder && file.canEdit && !file.locked
     var createMenu by remember { mutableStateOf(false) }
-    val accent = if (LocalIsDarkTheme.current) Color(0xFFD8CCFF) else Color(0xFF5C3BA7)
+    val accent = Opuscule
     val rowColor = if (workspace && selected) accent.copy(alpha = .13f) else if (selected) OpusculeSoft else Color.Transparent
     Box {
         Row(
-            Modifier.fillMaxWidth().clip(RoundedCornerShape(if (workspace) 6.dp else 0.dp)).background(rowColor).combinedClickable(
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(if (workspace) 11.dp else 16.dp)).background(rowColor).combinedClickable(
                 onClick = onClick,
                 onLongClickLabel = if (canCreate) "Créer dans ce dossier" else null,
                 onLongClick = if (canCreate) ({ createMenu = true }) else null,
             )
-                .padding(start = if (workspace) (8 + file.depth * 11).dp else (file.depth * 18).dp,
-                    end = if (workspace) 6.dp else 0.dp, top = if (workspace) 7.dp else 12.dp, bottom = if (workspace) 7.dp else 12.dp),
+                .padding(start = if (workspace) (10 + file.depth * 14).dp else (6 + file.depth * 18).dp,
+                    end = 8.dp, top = if (workspace) 9.dp else 10.dp, bottom = if (workspace) 9.dp else 10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Box(Modifier.size(if (workspace) 19.dp else 38.dp).clip(RoundedCornerShape(8.dp))
+            Box(Modifier.size(if (workspace) 19.dp else 38.dp).clip(RoundedCornerShape(12.dp))
                 .background(if (workspace) Color.Transparent else fileAccentSoft(file)), contentAlignment = Alignment.Center) {
                 val icon = when {
-                    file.isFolder && expanded && !file.locked -> Icons.Rounded.FolderOpen
-                    workspace && file.name.endsWith(".json", true) -> Icons.Rounded.DataObject
+                    file.isFolder && expanded && !file.locked -> Glyphs.FolderOpen
                     else -> fileIcon(file)
                 }
-                val tint = if (!workspace) fileAccent(file) else if (file.isFolder || selected) accent else Muted
+                val tint = fileAccent(file)
                 Icon(icon, null, tint = tint, modifier = Modifier.size(if (workspace) 17.dp else 20.dp))
             }
             Spacer(Modifier.width(if (workspace) 8.dp else 12.dp))
@@ -280,8 +265,8 @@ private fun FileRow(file: FileNode, expanded: Boolean, workspace: Boolean, selec
                     maxLines = 1, overflow = TextOverflow.Ellipsis)
                 if (!workspace && !file.isFolder) Text(fileKind(file), style = MaterialTheme.typography.bodyMedium, color = Muted)
             }
-            if (file.locked) Icon(Icons.Rounded.Lock, "Verrouillé", tint = Muted, modifier = Modifier.size(19.dp))
-            else if (file.isFolder) Icon(if (expanded) Icons.Rounded.ExpandMore else Icons.Rounded.ChevronRight, null,
+            if (file.locked) Icon(Glyphs.Lock, "Verrouillé", tint = Muted, modifier = Modifier.size(19.dp))
+            else if (file.isFolder) Icon(if (expanded) Glyphs.ExpandMore else Glyphs.ChevronRight, null,
                 tint = Muted, modifier = Modifier.size(if (workspace) 16.dp else 24.dp))
         }
         FileCreationMenu(createMenu, { createMenu = false }, create)
@@ -441,12 +426,12 @@ private fun usesStructuredReader(file: FileDetail): Boolean =
 
 @Composable
 private fun QuestionnaireReader(json: JSONObject, onWikiLink: (String) -> Unit) {
-    ReaderTitle(json.optString("title", "Questionnaire"), json.optString("description"), Icons.Rounded.Quiz)
+    ReaderTitle(json.optString("title", "Questionnaire"), json.optString("description"), Glyphs.Quiz)
     val array = json.optJSONArray("questions") ?: JSONArray()
     val rows = array.jsonObjects()
     rows.forEachIndexed { index, row ->
         Column(Modifier.fillMaxWidth().animateContentSize().padding(vertical = 9.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text("QUESTION ${index + 1}", style = MaterialTheme.typography.labelMedium, color = Opuscule)
+            Text("Question ${index + 1}", style = MaterialTheme.typography.labelMedium, color = Opuscule)
             MarkdownView(row.optString("prompt"), onWikiLink = onWikiLink)
             if (row.optString("answer").isNotBlank()) MarkdownView(row.optString("answer"), onWikiLink = onWikiLink)
         }
@@ -456,7 +441,7 @@ private fun QuestionnaireReader(json: JSONObject, onWikiLink: (String) -> Unit) 
 
 @Composable
 private fun DefinitionsReader(json: JSONObject, onWikiLink: (String) -> Unit) {
-    ReaderTitle(json.optString("title", "Définitions"), json.optString("description"), Icons.AutoMirrored.Rounded.MenuBook)
+    ReaderTitle(json.optString("title", "Définitions"), json.optString("description"), Glyphs.MenuBook)
     val array = json.optJSONArray("definitions") ?: JSONArray()
     array.jsonObjects().forEachIndexed { index, row ->
         Column(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
@@ -470,7 +455,7 @@ private fun DefinitionsReader(json: JSONObject, onWikiLink: (String) -> Unit) {
 
 @Composable
 private fun ActorNetworkReader(json: JSONObject, onWikiLink: (String) -> Unit) {
-    ReaderTitle(json.optString("title", "Réseau d’acteurs"), json.optString("description"), Icons.Rounded.Groups)
+    ReaderTitle(json.optString("title", "Réseau d’acteurs"), json.optString("description"), Glyphs.Groups)
     val array = json.optJSONArray("nodes") ?: JSONArray()
     array.jsonObjects().forEachIndexed { index, row ->
         Row(Modifier.fillMaxWidth().padding(vertical = 11.dp), verticalAlignment = Alignment.Top) {
@@ -492,11 +477,11 @@ private fun ActorNetworkReader(json: JSONObject, onWikiLink: (String) -> Unit) {
 @Composable
 private fun SpreadsheetReader(json: JSONObject?) {
     if (json == null) {
-        ReaderTitle("Tableur", "Aperçu indisponible", Icons.Rounded.Calculate)
+        ReaderTitle("Tableur", "Aperçu indisponible", Glyphs.Calculate)
         return
     }
     val sheets = json.optJSONArray("sheets") ?: JSONArray()
-    ReaderTitle(json.optString("title", "Tableur"), "${sheets.length()} feuille(s)", Icons.Rounded.Calculate)
+    ReaderTitle(json.optString("title", "Tableur"), "${sheets.length()} feuille(s)", Glyphs.Calculate)
     sheets.jsonObjects().forEach { sheet ->
         SurfaceGroup {
             Text(sheet.optString("name", "Feuille"), style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(vertical = 11.dp))
@@ -518,11 +503,11 @@ private fun SpreadsheetReader(json: JSONObject?) {
 private fun GraphReader(content: String, parsed: JSONObject?, onWikiLink: (String) -> Unit) {
     val block = Regex("```philoweek-graph\\s*([\\s\\S]*?)```").find(content)?.groupValues?.getOrNull(1)
     val json = parsed ?: block?.let { runCatching { JSONObject(it) }.getOrNull() }
-    ReaderTitle(json?.optString("title", "Graphe d’idées") ?: "Graphe d’idées", "Vue mobile des cartes", Icons.Rounded.AccountTree)
+    ReaderTitle(json?.optString("title", "Graphe d’idées") ?: "Graphe d’idées", "Vue mobile des cartes", Glyphs.AccountTree)
     val nodes = json?.optJSONArray("nodes").jsonObjects()
     nodes.forEachIndexed { index, row ->
         SurfaceGroup {
-            Text(row.optString("type", "Idée").uppercase(), style = MaterialTheme.typography.labelMedium, color = Opuscule, modifier = Modifier.padding(top = 10.dp))
+            Text(row.optString("type", "Idée"), style = MaterialTheme.typography.labelMedium, color = Opuscule, modifier = Modifier.padding(top = 10.dp))
             Text(row.optString("title"), style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(vertical = 5.dp))
             row.optString("body").takeIf(String::isNotBlank)?.let { MarkdownView(it, Modifier.padding(bottom = 10.dp), onWikiLink) }
         }
@@ -532,7 +517,7 @@ private fun GraphReader(content: String, parsed: JSONObject?, onWikiLink: (Strin
 
 @Composable
 private fun GenericJsonReader(json: JSONObject) {
-    ReaderTitle(json.optString("title", "Document Opuscule"), json.optString("description", "Fichier structuré"), Icons.Rounded.Description)
+    ReaderTitle(json.optString("title", "Document Opuscule"), json.optString("description", "Fichier structuré"), Glyphs.Description)
     json.keys().asSequence().filterNot { it in setOf("title", "description", "content", "nodes", "questions", "definitions", "sheets") }.take(12).forEach { key ->
         val value = json.opt(key)
         if (value !is JSONObject && value !is JSONArray) {
@@ -562,9 +547,32 @@ private fun ReaderTitle(title: String, description: String, icon: ImageVector) {
 private fun FileCreationMenu(expanded: Boolean, dismiss: () -> Unit, create: (FileCreationKind) -> Unit) {
     DropdownMenu(expanded = expanded, onDismissRequest = dismiss) {
         FileCreationKind.entries.forEach { kind ->
-            DropdownMenuItem(text = { Text(kind.label) }, onClick = { dismiss(); create(kind) })
+            DropdownMenuItem(
+                text = { Text(kind.label) },
+                leadingIcon = { Icon(kind.icon, null, tint = kind.accent(), modifier = Modifier.size(20.dp)) },
+                onClick = { dismiss(); create(kind) })
         }
     }
+}
+
+private val FileCreationKind.icon: ImageVector get() = when (this) {
+    FileCreationKind.NOTE -> Glyphs.Description
+    FileCreationKind.NOTEBOOK -> Glyphs.Notebook
+    FileCreationKind.GRAPH -> Glyphs.AccountTree
+    FileCreationKind.ACTORS -> Glyphs.Groups
+    FileCreationKind.QUESTIONNAIRE -> Glyphs.Question
+    FileCreationKind.DEFINITIONS -> Glyphs.MenuBook
+    FileCreationKind.SPREADSHEET -> Glyphs.Calculate
+    FileCreationKind.FOLDER -> Glyphs.Folder
+}
+
+@Composable
+private fun FileCreationKind.accent(): Color = when (this) {
+    FileCreationKind.NOTE, FileCreationKind.NOTEBOOK -> Opuscule
+    FileCreationKind.GRAPH, FileCreationKind.ACTORS -> KnowledgeBlue
+    FileCreationKind.QUESTIONNAIRE, FileCreationKind.DEFINITIONS -> Coral
+    FileCreationKind.SPREADSHEET -> Sage
+    FileCreationKind.FOLDER -> Muted
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -597,7 +605,7 @@ private fun UnlockDialog(name: String, dismiss: () -> Unit, unlock: (String) -> 
     var password by remember { mutableStateOf("") }
     AlertDialog(
         onDismissRequest = dismiss,
-        icon = { Icon(Icons.Rounded.Key, null, tint = Opuscule) },
+        icon = { Icon(Glyphs.Key, null, tint = Opuscule) },
         title = { Text("Ouvrir $name") },
         text = { OutlinedTextField(password, { password = it }, label = { Text("Mot de passe du coffre") }, singleLine = true, visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation()) },
         confirmButton = { TextButton(onClick = { unlock(password) }, enabled = password.isNotBlank()) { Text("Ouvrir", color = Opuscule) } },
@@ -627,41 +635,53 @@ fun flattenFiles(roots: List<FileNode>): List<FileNode> = buildList {
     walk(roots)
 }
 
+/** What a file holds. The server says so; an older server leaves only the name to go by. */
+private fun FileNode.contentKind(): String = when {
+    name.endsWith(".xlsx", true) -> "spreadsheet"
+    kind != null -> kind
+    name.endsWith(".md", true) -> "note"
+    name.contains("definition", true) -> "definitions"
+    name.contains("réseau", true) || name.contains("network", true) -> "actor-network"
+    else -> "data"
+}
+
 private fun fileIcon(file: FileNode): ImageVector = when {
-    file.isFolder && file.locked -> Icons.Rounded.Lock
-    file.isFolder -> Icons.Rounded.Folder
-    file.name.endsWith(".md", true) -> Icons.Rounded.Description
-    file.name.endsWith(".xlsx", true) -> Icons.Rounded.Calculate
-    file.name.contains("definition", true) -> Icons.AutoMirrored.Rounded.MenuBook
-    file.name.contains("réseau", true) || file.name.contains("network", true) -> Icons.Rounded.Groups
-    else -> Icons.Rounded.Quiz
+    file.isFolder && file.locked -> Glyphs.Lock
+    file.isFolder -> Glyphs.Folder
+    else -> when (file.contentKind()) {
+        "note" -> Glyphs.Description
+        "notebook" -> Glyphs.Notebook
+        "graph" -> Glyphs.AccountTree
+        "spreadsheet" -> Glyphs.Calculate
+        "definitions" -> Glyphs.MenuBook
+        "actor-network" -> Glyphs.Groups
+        "questionnaire" -> Glyphs.Question
+        else -> Glyphs.DataObject
+    }
 }
 
-private fun fileKind(file: FileNode): String = when {
-    file.name.endsWith(".md", true) -> "Note Markdown"
-    file.name.endsWith(".xlsx", true) -> "Tableur"
-    file.name.endsWith(".json", true) -> "Document Opuscule"
-    else -> "Fichier"
+private fun fileKind(file: FileNode): String = when (file.contentKind()) {
+    "note" -> "Note"
+    "notebook" -> "Carnet"
+    "graph" -> "Graphe d’idées"
+    "spreadsheet" -> "Tableur"
+    "definitions" -> "Définitions"
+    "actor-network" -> "Réseau d’acteurs"
+    "questionnaire" -> "Questionnaire"
+    else -> "Données"
 }
 
 @Composable
-private fun fileAccent(file: FileNode): Color = when {
-    file.isFolder -> Amber
-    file.name.endsWith(".md", true) -> KnowledgeBlue
-    file.name.endsWith(".xlsx", true) -> Sage
-    file.name.contains("definition", true) -> Coral
-    file.name.contains("réseau", true) || file.name.contains("network", true) -> Sage
-    else -> Opuscule
+private fun fileAccent(file: FileNode): Color = if (file.isFolder) Muted else when (file.contentKind()) {
+    "note", "notebook" -> Opuscule
+    "graph", "actor-network" -> KnowledgeBlue
+    "spreadsheet" -> Sage
+    "definitions", "questionnaire" -> Coral
+    else -> Muted
 }
 
 @Composable
-private fun fileAccentSoft(file: FileNode): Color = when (fileAccent(file)) {
-    Amber -> AmberSoft
-    KnowledgeBlue -> KnowledgeBlueSoft
-    Sage -> SageSoft
-    Coral -> CoralSoft
-    else -> OpusculeSoft
-}
+private fun fileAccentSoft(file: FileNode): Color = softOf(fileAccent(file))
 
 internal fun stripFrontmatter(value: String): String =
     value.replace(Regex("^---\\s*[\\s\\S]*?\\s*---\\s*"), "")

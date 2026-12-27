@@ -1,4 +1,5 @@
 import { useApp } from '../context/useApp'
+import Icon from './Icons'
 
 export default function Toast() {
   const { toasts } = useApp()
@@ -7,10 +8,9 @@ export default function Toast() {
   return (
     <div className="toast-container">
       {toasts.map(t => (
-        <div key={t.id} className={`toast toast-${t.type}`}>
-          {t.type === 'error' && '⚠ '}
-          {t.type === 'success' && '✓ '}
-          {t.message}
+        <div key={t.id} className={`toast glass toast-${t.type}`}>
+          <Icon name={t.type === 'error' ? 'alert' : t.type === 'success' ? 'check' : 'info'} size={18} />
+          <span>{t.message}</span>
         </div>
       ))}
     </div>

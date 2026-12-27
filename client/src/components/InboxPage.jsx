@@ -12,11 +12,11 @@ function safeHref(url) {
 }
 
 const RESOURCE_TYPES = [
-  { id: 'article', label: 'Article', icon: '📄' },
-  { id: 'video', label: 'Vidéo', icon: '🎥' },
-  { id: 'book', label: 'Livre', icon: '📚' },
-  { id: 'podcast', label: 'Podcast', icon: '🎧' },
-  { id: 'other', label: 'Autre', icon: '🔗' },
+  { id: 'article', label: 'Article', icon: 'file' },
+  { id: 'video', label: 'Vidéo', icon: 'video' },
+  { id: 'book', label: 'Livre', icon: 'book' },
+  { id: 'podcast', label: 'Podcast', icon: 'podcast' },
+  { id: 'other', label: 'Autre', icon: 'link' },
 ]
 
 const STATUS_CYCLE = { todo: 'in_progress', in_progress: 'done', done: 'todo' }
@@ -24,7 +24,7 @@ const STATUS_LABELS = { todo: 'À voir', in_progress: 'En cours', done: 'Fait' }
 const STATUS_CLASS = { todo: 'status-todo', in_progress: 'status-progress', done: 'status-done' }
 
 function typeIcon(type) {
-  return RESOURCE_TYPES.find(t => t.id === type)?.icon || '🔗'
+  return RESOURCE_TYPES.find(t => t.id === type)?.icon || 'link'
 }
 
 // ——— Resources Section ———
@@ -88,7 +88,7 @@ function ResourcesSection() {
       <div className="inbox-section-header">
         <h3>Ressources</h3>
         <button className="icon-btn" onClick={() => { setShowForm(s => !s); setTimeout(() => urlRef.current?.focus(), 50) }}>
-          {showForm ? '✕' : '+'}
+          <Icon name={showForm ? 'close' : 'plus'} size={16} />
         </button>
       </div>
 
@@ -119,7 +119,7 @@ function ResourcesSection() {
                 className={`type-pill ${form.type === t.id ? 'active' : ''}`}
                 onClick={() => setForm(f => ({ ...f, type: t.id }))}
               >
-                {t.icon} {t.label}
+                {t.label}
               </button>
             ))}
           </div>
@@ -150,7 +150,7 @@ function ResourcesSection() {
             onClick={() => setFilterType(f => f === t.id ? '' : t.id)}
             title={t.label}
           >
-            {t.icon}
+            <Icon name={t.icon} size={15} />
           </button>
         ))}
       </div>
@@ -163,7 +163,7 @@ function ResourcesSection() {
         {resources.map(r => (
           <div key={r.id} className="resource-card">
             <div className="resource-card-main">
-              <span className="resource-type-icon">{typeIcon(r.type)}</span>
+              <span className="resource-type-icon"><Icon name={typeIcon(r.type)} size={18} /></span>
               <div className="resource-info">
                 <a
                   href={safeHref(r.url)}
@@ -192,7 +192,7 @@ function ResourcesSection() {
                 onClick={() => handleDelete(r.id)}
                 title="Supprimer"
               >
-                ✕
+                <Icon name="close" size={14} />
               </button>
             </div>
           </div>
@@ -377,7 +377,7 @@ function IdeasSection() {
                             className="file-dropdown-item"
                             onClick={() => { handleSendToFile(idea, f.id); setFileSearch('') }}
                           >
-                            📄 {f.name.replace(/\.md$/i, '')}
+                            <Icon name="file" size={15} /> {f.name.replace(/\.md$/i, '')}
                           </button>
                         ))}
                       </div>
@@ -388,7 +388,7 @@ function IdeasSection() {
                     onClick={() => handleDelete(idea.id)}
                     title="Supprimer"
                   >
-                    ✕
+                    <Icon name="close" size={14} />
                   </button>
                 </div>
               </div>

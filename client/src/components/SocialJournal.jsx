@@ -161,7 +161,7 @@ export default function SocialJournal() {
       const saved = editingId
         ? await api.updateArticle(editingId, payload)
         : await api.createArticle(payload)
-      toast(saved.status === 'published' ? 'Article publie' : 'Brouillon enregistre')
+      toast(saved.status === 'published' ? 'Article publié' : 'Brouillon enregistré')
       await loadArticles()
       await openArticle(saved.id)
     } catch (err) {
@@ -176,7 +176,7 @@ export default function SocialJournal() {
       setSelected(null)
       setScreen('feed')
       await loadArticles()
-      toast('Article supprime')
+      toast('Article supprimé')
     } catch (err) {
       toast(err.message || 'Suppression impossible', 'error')
     }
@@ -402,7 +402,7 @@ function FeaturedCard({ article, onOpen }) {
         <h2>{article.title}</h2>
         <p>{article.excerpt || stripMarkdown(article.content).slice(0, 220)}</p>
         <div className="magazine-hero-meta">
-          <span className="magazine-author">{article.author_username || 'Compte supprime'}</span>
+          <span className="magazine-author">{article.author_username || 'Compte supprimé'}</span>
           <span><Icon name="eye" size={13} /> {article.read_count || 0}</span>
           <span><Icon name="heart" size={13} /> {article.like_count || 0}</span>
           <span>{article.comment_count || 0} comm.</span>
@@ -429,7 +429,7 @@ function GridCard({ article, onOpen }) {
         <h3>{article.title}</h3>
         <p>{article.excerpt || stripMarkdown(article.content).slice(0, 120)}</p>
         <small>
-          {article.author_username || 'Compte supprime'} · <Icon name="eye" size={12} /> {article.read_count || 0} · {article.like_count || 0} j'aime
+          {article.author_username || 'Compte supprimé'} · <Icon name="eye" size={12} /> {article.read_count || 0} · {article.like_count || 0} j'aime
         </small>
         {article.status === 'draft' && <em className="magazine-draft-badge">Brouillon</em>}
       </div>
@@ -450,7 +450,7 @@ function ArticleView({ article, onEdit, onDelete, onCopyLink, onLike, comment, s
         <div>
           <span>{formatDate(article.published_on || article.created_at)}</span>
           <h2>{article.title}</h2>
-          <p>publie par {article.author_username || 'Compte supprime'}</p>
+          <p>publie par {article.author_username || 'Compte supprimé'}</p>
         </div>
         {(article.status === 'published' || article.can_edit) && (
           <div className="article-owner-actions">
@@ -467,7 +467,7 @@ function ArticleView({ article, onEdit, onDelete, onCopyLink, onLike, comment, s
       {article.event_title && (
         <div className="article-event-link">
           <Icon name="timeline" size={16} />
-          Lie a la frise : <strong>{article.event_title}</strong>
+          Lie à la frise : <strong>{article.event_title}</strong>
           <span>{article.event_start_label}{article.event_end_label ? ` - ${article.event_end_label}` : ''}</span>
         </div>
       )}
@@ -523,7 +523,7 @@ function CommentThread({ comment, replyTo, replyBody, setReplyBody, onReply, onS
   return (
     <article className={`article-comment ${isReply ? 'article-comment-reply' : ''}`}>
       <div className="article-comment-head">
-        <strong>{comment.author_username || 'Compte supprime'}</strong>
+        <strong>{comment.author_username || 'Compte supprimé'}</strong>
         <span>{formatDate(comment.created_at)}</span>
       </div>
       <p>{comment.body}</p>
@@ -609,7 +609,7 @@ function ArticleForm({ form, setForm, events, editingId, onSubmit, onCancel, onC
           </select>
         </label>
       </div>
-      <input value={form.tags} onChange={event => setForm({ ...form, tags: event.target.value })} placeholder="Tags separes par virgules" />
+      <input value={form.tags} onChange={event => setForm({ ...form, tags: event.target.value })} placeholder="Tags séparés par virgules" />
       <div className="article-cover-actions">
         <label className="article-cover-picker">
           <Icon name="upload" size={16} />
@@ -628,7 +628,7 @@ function ArticleForm({ form, setForm, events, editingId, onSubmit, onCancel, onC
       )}
       <div className="article-compose">
         <textarea value={form.content} onChange={event => setForm({ ...form, content: event.target.value })} placeholder="Texte en Markdown" />
-        <MarkdownHtml className="article-preview markdown-preview" html={preview || '<p class="preview-empty">Apercu</p>'} />
+        <MarkdownHtml className="article-preview markdown-preview" html={preview || '<p class="preview-empty">Aperçu</p>'} />
       </div>
     </form>
   )

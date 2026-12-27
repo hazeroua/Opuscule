@@ -143,7 +143,7 @@ export default function QuestionnaireEditor() {
       setSessionStartedAt(Date.now())
       if (nextIndex >= session.length) {
         setCurrentIndex(session.length)
-        toast('Session terminee')
+        toast('Session terminée')
       } else {
         setCurrentIndex(nextIndex)
       }
@@ -226,12 +226,12 @@ export default function QuestionnaireEditor() {
         <div className="editor-meta">
           <FileHistoryControls history={history} />
           <span className={`save-status ${dirty ? 'dirty' : ''}`}>
-            {saving ? 'Enregistrement...' : dirty ? 'non sauvegarde' : 'sauvegarde'}
+            {saving ? 'Enregistrement...' : dirty ? 'Non enregistré' : 'Enregistré'}
           </span>
           <div className="view-toggle">
-            <button className={mode === 'edit' ? 'active' : ''} onClick={() => setMode('edit')}>Editer</button>
+            <button className={mode === 'edit' ? 'active' : ''} onClick={() => setMode('edit')}>Éditer</button>
             <button className={mode === 'split' ? 'active' : ''} onClick={() => setMode('split')}>Split</button>
-            <button className={mode === 'preview' ? 'active' : ''} onClick={() => setMode('preview')}>Apercu</button>
+            <button className={mode === 'preview' ? 'active' : ''} onClick={() => setMode('preview')}>Aperçu</button>
           </div>
         </div>
       </div>
@@ -386,7 +386,7 @@ function SourceFilesModal({ tree, files, selectedSourcePaths, onClose, onValidat
         <div className="picker-header">
           <h3>Fichiers du questionnaire</h3>
           <div className="picker-header-actions">
-            <button type="button" className="picker-select-all-btn" onClick={selectVisible}>Tout selectionner</button>
+            <button type="button" className="picker-select-all-btn" onClick={selectVisible}>Tout sélectionner</button>
             <button type="button" className="icon-btn" onClick={onClose}>
               <Icon name="close" size={18} />
             </button>
@@ -406,10 +406,10 @@ function SourceFilesModal({ tree, files, selectedSourcePaths, onClose, onValidat
 
         <div className="source-link-summary">
           {selectedFiles.length === 0 ? (
-            <span>Aucun fichier selectionne</span>
+            <span>Aucun fichier sélectionné</span>
           ) : (
             <>
-              <span>{selectedFiles.length} fichier(s) selectionne(s)</span>
+              <span>{selectedFiles.length} fichier(s) sélectionné(s)</span>
               <button type="button" onClick={clearSelection}>Vider</button>
             </>
           )}
@@ -442,7 +442,7 @@ function SourceFilesModal({ tree, files, selectedSourcePaths, onClose, onValidat
 
         <div className="picker-footer">
           <span className="picker-count">
-            {selectedFiles.length > 0 ? `${selectedFiles.length} fichier(s) lie(s)` : 'Aucun fichier selectionne'}
+            {selectedFiles.length > 0 ? `${selectedFiles.length} fichier(s) lie(s)` : 'Aucun fichier sélectionné'}
           </span>
           <div className="picker-actions">
             <button type="button" className="btn-ghost" onClick={onClose}>Annuler</button>
@@ -487,7 +487,7 @@ function SourceTreeNode({ node, draft, onToggleFile, onSelectFolder, depth }) {
       {isFolder ? (
         <div className="source-tree-row picker-row is-folder" style={{ paddingLeft: `${12 + depth * 16}px` }}>
           <button type="button" onClick={() => setExpanded(value => !value)}>
-            {expanded ? '▾' : '▸'}
+            <Icon name={expanded ? 'caretDown' : 'caretRight'} size={13} />
           </button>
           <input
             type="checkbox"
@@ -549,7 +549,7 @@ function QuizPanel({
     <section className="questionnaire-card quiz-card has-session">
       <div className="questionnaire-preview-head">
         <div>
-          <h3>Revision random</h3>
+          <h3>Révision random</h3>
           <p>Les questions ratees reviennent plus souvent.</p>
         </div>
         <span>{Math.min(currentIndex + 1, session.length)} / {session.length}</span>
@@ -558,7 +558,7 @@ function QuizPanel({
       {done && (
         <div className="quiz-done">
           <Icon name="question" size={28} />
-          <strong>Session terminee</strong>
+          <strong>Session terminée</strong>
           <span>Relance une session pour recalculer les priorites.</span>
           <button type="button" className="btn-primary" onClick={startSession}>Recommencer</button>
         </div>
@@ -589,7 +589,7 @@ function QuizPanel({
                 className="quiz-answer-field"
                 value={answer}
                 onChange={event => setAnswer(event.target.value)}
-                placeholder="Ta reponse..."
+                placeholder="Ta réponse..."
               />
             )}
             {revealed && (
@@ -659,7 +659,7 @@ function getQuestionChoices(question) {
 }
 
 function getQuestionTypeLabel(type) {
-  if (type === 'definition') return 'Definition'
+  if (type === 'definition') return 'Définition'
   if (type === 'mcq') return 'QCM'
   if (type === 'true_false') return 'Vrai / Faux'
   return 'Question ouverte'

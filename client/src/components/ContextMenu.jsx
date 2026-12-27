@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react'
 import { useApp } from '../context/useApp'
+import Icon from './Icons'
 
 export default function ContextMenu() {
   const { contextMenu, hideContextMenu } = useApp()
@@ -19,7 +20,7 @@ export default function ContextMenu() {
   return (
     <ul
       ref={ref}
-      className="context-menu"
+      className="context-menu glass"
       style={{ left: contextMenu.x, top: contextMenu.y }}
       onClick={e => e.stopPropagation()}
     >
@@ -32,7 +33,7 @@ export default function ContextMenu() {
             className={`context-item ${item.danger ? 'danger' : ''}`}
             onClick={() => { item.action(); hideContextMenu() }}
           >
-            {item.icon && <span className="context-icon">{item.icon}</span>}
+            {item.icon && <span className={`context-icon hue-${item.danger ? 'danger' : item.hue || 'tool'}`}><Icon name={item.icon} size={17} /></span>}
             {item.label}
           </li>
         )
