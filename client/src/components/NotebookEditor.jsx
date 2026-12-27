@@ -4,7 +4,7 @@ import Icon from './Icons'
 import { getNotebookRecovery, updateFile } from '../api'
 import { newPage, PAGE_HEIGHT, PAGE_WIDTH, parseNotebook } from '../utils/notebookFile'
 import { defaultInkOpacity, isShapeTool, pressureOutline, shapeSamples, smoothCenterline, smoothInkPoints, useNotebookScroll } from '../utils/notebookInk'
-import { cleanHtml } from '../utils/notebookHtml'
+import { cleanHtml, cleanZone } from '../utils/notebookHtml'
 import { convertZone, leaveQuote, pasteText, typedMarkdown } from '../utils/notebookTyping'
 import { PenButtons, penActions, penKey, penSourceName, penSources, savePenActions } from '../utils/notebookPen'
 import './NotebookEditor.css'
@@ -102,7 +102,7 @@ function NotebookSession({ file, saveFile, toast, readOnly }) {
   const performPen = useRef(null)
   const historyKeys = useRef(null)
   const [penButtons] = useState(() => new PenButtons(action => performPen.current(action)))
-  const lastGrowth = useRef({ x: 0, y: 0 })
+  const lastGrowth = useRef(0)
   save.current = saveFile
   const photo = page?.photos.find(item => item.id === photoId)
   const continuous = book?.paper.layout === 'continuous'
@@ -183,9 +183,10 @@ function NotebookSession({ file, saveFile, toast, readOnly }) {
   }, [])
 
   function change(update) {
-    const next = structuredClone(latest.current)
-    // Versions kept in the history share the same images instead of copying them.
-    next.pages.forEach((copy, i) => copy.photos.forEach((item, j) => { item.src = latest.current.pages[i].photos[j].src }))
+    // Only what an update may modify is copied: long texts, images and strokes are shared with earlier versions.
+    const copies = items => items?.map(item => ({ ...item }))
+    const book = latest.current
+    const next = { ...book, paper: { ...book.paper }, pages: book.pages.map(item => ({ ...item, photos: copies(item.photos), textBoxes: copies(item.textBoxes) })) }
     update(next)
     latest.current = next
     pending.current = next
@@ -199,7 +200,7 @@ function NotebookSession({ file, saveFile, toast, readOnly }) {
   function updatePage(update, { id = page.id, step = '' } = {}) {
     if (step !== null && id === page.id) {
       const past = history.current, now = performance.now()
-      if (!step || step !== past.step || now - past.time > 1500) past.undo = [...past.undo.slice(-79), latest.current.pages.find(item => item.id === id)]
+      if (!step || step !== past.step || now - past.time > 1500) past.undo = recentHistory([...past.undo, latest.current.pages.find(item => item.id === id)])
       Object.assign(past, { redo: [], step, time: now })
       showSteps()
     }
@@ -225,7 +226,7 @@ function NotebookSession({ file, saveFile, toast, readOnly }) {
     if (activeZone && !target.textBoxes?.some(zone => zone.id === activeZone)) releaseEditor()
     if (!target.photos.some(item => item.id === photoId)) setPhotoId(null)
     // The sheet keeps its size: it may have grown for something else.
-    updatePage(next => Object.assign(next, structuredClone({ strokes: target.strokes, photos: target.photos, textBoxes: target.textBoxes })), { step: null })
+    updatePage(next => Object.assign(next, { strokes: target.strokes, photos: target.photos, textBoxes: target.textBoxes }), { step: null })
     showSteps(1)
   }
   historyKeys.current = event => {
@@ -362,7 +363,6 @@ function NotebookSession({ file, saveFile, toast, readOnly }) {
   function replaceInk(strokes, extent) {
     updatePage(target => {
       target.strokes = strokes
-      if (extent?.width) target.width = extent.width
       if (extent?.height) target.height = extent.height
     })
   }
@@ -392,7 +392,6 @@ function NotebookSession({ file, saveFile, toast, readOnly }) {
       zoomRef.current = next
       setZoom(next)
     } else {
-      if (continuous && editing && x > 4 && viewport.scrollWidth <= viewport.clientWidth + 1 && performance.now() - lastGrowth.current.x > 450) widenSheet()
       viewport.scrollBy(x, y)
     }
   }
@@ -409,11 +408,10 @@ function NotebookSession({ file, saveFile, toast, readOnly }) {
   }
 
   function extendSheet() {
-    lastGrowth.current.y = performance.now()
+    lastGrowth.current = performance.now()
     updatePage(target => { target.height = Math.ceil(sheetHeight.current) + 650 }, { step: null })
   }
   function widenSheet() {
-    lastGrowth.current.x = performance.now()
     updatePage(target => { target.width = Math.max(PAGE_WIDTH, target.width || 0) + 500 }, { step: null })
   }
 
@@ -578,10 +576,9 @@ function NotebookSession({ file, saveFile, toast, readOnly }) {
       onPointerCancelCapture={event => { penButtons.sync(event); if (mode !== 'ink') viewportGestures.up(event) }}
       onScroll={event => {
         if (!continuous || !editing || zoomAnchor.current) return
-        const { scrollHeight, scrollTop, clientHeight, scrollWidth, scrollLeft, clientWidth } = event.currentTarget
-        const now = performance.now()
-        if (scrollTop > 0 && scrollHeight - scrollTop - clientHeight < 70 && now - lastGrowth.current.y > 450) extendSheet()
-        if (scrollLeft > 0 && scrollWidth - scrollLeft - clientWidth < 70 && now - lastGrowth.current.x > 450) widenSheet()
+        // Downwards only: the width is chosen with its button.
+        const { scrollHeight, scrollTop, clientHeight } = event.currentTarget
+        if (scrollTop > 0 && scrollHeight - scrollTop - clientHeight < 70 && performance.now() - lastGrowth.current > 450) extendSheet()
       }}>
       <NotebookPage key={page.id} page={page} paper={book.paper} mode={readOnly ? 'read' : mode} editor={editor} sheetHeight={sheetHeight}
         placeText={placeText} activeZone={activeZone} revision={steps.revision} stepHistory={stepHistory}
@@ -600,6 +597,18 @@ function NotebookSession({ file, saveFile, toast, readOnly }) {
         tool={tool} color={color} width={width} opacity={opacity} zoom={zoom} transform={transform} replaceInk={replaceInk} />
     </div>
   </div>
+}
+
+/** The last versions of a page, fewer when its text is very long. Same rule as recentHistory in NotebookScreen.kt. */
+function recentHistory(versions) {
+  const texts = new Set()
+  let size = 0, kept = 0
+  for (const version of versions.slice(-80).reverse()) {
+    for (const { html = '' } of version.textBoxes || []) if (!texts.has(html)) { texts.add(html); size += html.length }
+    if (size >= 6_000_000 && kept) break
+    kept += 1
+  }
+  return versions.slice(-kept)
 }
 
 /** Shows another version of a zone, with the caret where the two differ. */
@@ -790,7 +799,6 @@ function NotebookPage({ page, paper, mode, editor, sheetHeight, placeText, activ
       if (isShapeTool(stroke.tool)) stroke.points = [stroke.points[0], stroke.points.at(-1)]
       const edges = paper.layout === 'continuous' ? shapeSamples(stroke.tool, stroke.points) : []
       return replaceInk([...page.strokes, stroke], {
-        width: edges.some(point => point.x > pageWidth - 100) ? Math.ceil(pageWidth + 500) : null,
         height: edges.some(point => point.y > pageHeight - 100) ? Math.ceil(pageHeight + 650) : null,
       })
     }
@@ -837,7 +845,7 @@ function NotebookPage({ page, paper, mode, editor, sheetHeight, placeText, activ
           }}
           onPointerCancel={() => { drag.current = null; setPreviewPhoto(null) }}
           onLostPointerCapture={() => { drag.current = null; setPreviewPhoto(null) }}>
-          {/^(data:image\/(?:jpeg|png|webp);base64,)/i.test(item.src) && <img src={item.src} draggable="false" alt={item.caption || 'Photo du carnet'} />}
+          {/^(data:image\/(?:jpeg|png|webp);base64,)/i.test(item.src) && <img src={item.src} decoding="async" draggable="false" alt={item.caption || 'Photo du carnet'} />}
           {item.caption && <figcaption>{item.caption}</figcaption>}
           {selected && <button type="button" className="notebook-photo-grip" title="Redimensionner la photo" aria-label="Redimensionner la photo"
             onKeyDown={event => {
@@ -893,6 +901,7 @@ function NotebookTextZone({ zone, editable, selected, revision, stepHistory, sca
   const report = useRef(onHeight)
   const shown = useRef(null)
   const word = useRef(0)
+  const lines = useRef(null)
   report.current = onHeight
   const frame = preview || zone
   useLayoutEffect(() => {
@@ -925,7 +934,7 @@ function NotebookTextZone({ zone, editable, selected, revision, stepHistory, sca
   const latestStep = useRef(stepHistory)
   latestStep.current = stepHistory
   function changed(event) {
-    const html = cleanHtml(event.currentTarget.innerHTML)
+    const html = cleanZone(event.currentTarget, lines)
     if (html === shown.current) return
     shown.current = html
     const { inputType = '', data } = event.nativeEvent

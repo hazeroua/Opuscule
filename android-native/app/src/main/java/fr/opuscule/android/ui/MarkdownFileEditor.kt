@@ -20,7 +20,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.semantics.Role
@@ -63,14 +62,13 @@ internal fun MarkdownFileEditor(
     RegisterFileNavigation(navigation, file.id, autosave)
     val close = { autosave.save(onBack) }
     BackHandler { close() }
-    val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var converting by remember { mutableStateOf(false) }
     var choosing by remember { mutableStateOf(false) }
     fun toNotebook(continuous: Boolean) = autosave.save {
         converting = true
         scope.launch {
-            runCatching { createNotebookFromNote(context, state, file, draft, continuous) }
+            runCatching { createNotebookFromNote(state, file, draft, continuous) }
                 .onSuccess { state.filesRevision++; state.notify("Carnet créé. La note est conservée."); openFile(it) }
                 .onFailure(state::handle)
             converting = false

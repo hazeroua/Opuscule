@@ -177,7 +177,7 @@ internal fun NotebookScreen(
         val before = currentPage()
         if (step != null && before.getString("id") == id) {
             val now = SystemClock.uptimeMillis()
-            if (step.isEmpty() || step != lastStep[0] || now - lastStep[1] as Long > 1500) undo = undo.takeLast(79) + before
+            if (step.isEmpty() || step != lastStep[0] || now - lastStep[1] as Long > 1500) undo = recentHistory(undo + before)
             redo = emptyList()
             lastStep[0] = step
             lastStep[1] = now
@@ -194,12 +194,8 @@ internal fun NotebookScreen(
         val target = viewport.transform(current, gesture)
         if (grow && continuous && !reading && abs(gesture.zoom - 1f) < .02f) {
             val near = viewport.remaining(target)
-            val growX = gesture.pan.x > 3 && near.x < 52
-            val growY = gesture.pan.y > 3 && near.y < 52
-            if (growX || growY) editPage(step = null) {
-                if (growX) it.put("width", maxOf(it.optInt("width"), pageWidth.roundToInt() + 500))
-                if (growY) it.put("height", maxOf(it.optInt("height"), renderedHeight.roundToInt() + 650))
-            }
+            // Downwards only: the width is chosen in the paper settings.
+            if (gesture.pan.y > 3 && near.y < 52) editPage(step = null) { it.put("height", maxOf(it.optInt("height"), renderedHeight.roundToInt() + 650)) }
         }
         cameras[cameraKey] = target
         return (viewport.origin(target) - viewport.origin(current)).getDistance()
@@ -315,7 +311,6 @@ internal fun NotebookScreen(
         val edges = if (continuous && stroke.tool != "eraser") shapeSamples(stroke.tool, stroke.points) else emptyList()
         editPage {
             it.put("strokes", next)
-            if (edges.any { point -> point.position.x > pageWidth - 100 }) it.put("width", pageWidth.roundToInt() + 500)
             if (edges.any { point -> point.position.y > renderedHeight - 100 }) it.put("height", renderedHeight.roundToInt() + 650)
         }
         return true
@@ -633,17 +628,18 @@ internal fun NotebookScreen(
         HorizontalDivider(color = Divider)
         val currentFrames by rememberUpdatedState(frames)
         val currentViewport by rememberUpdatedState(viewport)
-        val visible by remember(cameraKey) {
+        // What to lay out of each page in sight, by steps of half a screen: scrolling rarely recomposes.
+        val windows by remember(cameraKey) {
             derivedStateOf {
                 val camera = cameras[cameraKey] ?: NotebookCamera()
                 val top = currentViewport.origin(camera).y
                 val scale = currentViewport.scale(camera)
                 val margin = currentViewport.size.height * .5f
                 currentFrames.filter { top + it.bounds.bottom * scale > -margin && top + it.bounds.top * scale < currentViewport.size.height + margin }
-                    .map { it.id }
+                    .associate { it.id to currentViewport.window(camera, layoutZoom, it.bounds) }
             }
         }
-        val shown = if (viewportSize == IntSize.Zero) emptyList() else frames.filter { it.id in visible }
+        val shown = if (viewportSize == IntSize.Zero) emptyList() else frames.filter { it.id in windows }
         Box(
             Modifier.fillMaxSize().clipToBounds().onSizeChanged { viewportSize = it }
                 .notebookWheel { stopFling(); moveLatest(NotebookTransform(it, 1f, Offset.Zero), true) }
@@ -663,7 +659,7 @@ internal fun NotebookScreen(
                     shown.forEach { frame ->
                         key(frame.id) {
                             NotebookSheet(
-                                frame.page, paper, baseScale * layoutZoom / density.density, if (reading) "read" else mode, photoId, activeZone, newZone,
+                                frame.page, paper, baseScale * layoutZoom / density.density, if (reading) "read" else mode, photoId, activeZone, newZone, windows.getValue(frame.id),
                                 NotebookSheetActions(
                                     editor = { view, zone -> editor = view; activeZone = zone },
                                     textState = { textState = it },
@@ -720,7 +716,9 @@ internal fun NotebookScreen(
                     val scale = viewport.scale(camera)
                     sheets.forEachIndexed { index, sheet ->
                         val bounds = shown[index].bounds
-                        sheet.placeWithLayer((origin.x + bounds.left * scale).roundToInt(), (origin.y + bounds.top * scale).roundToInt()) {
+                        val stretch = camera.zoom / layoutZoom
+                        val shift = windowShift(windows.getValue(shown[index].id), baseScale * layoutZoom)
+                        sheet.placeWithLayer((origin.x + bounds.left * scale + shift.x * stretch).roundToInt(), (origin.y + bounds.top * scale + shift.y * stretch).roundToInt()) {
                             transformOrigin = TransformOrigin(0f, 0f)
                             scaleX = camera().zoom / layoutZoom
                             scaleY = scaleX
@@ -835,6 +833,17 @@ private fun BoxScope.NotebookPenPanel(pen: PenButtons, close: () -> Unit) {
             style = MaterialTheme.typography.bodySmall, color = Muted,
         )
     }
+}
+
+/** The last versions of a page, fewer when its text is very long: each keeps its own copy of what was edited. */
+internal fun recentHistory(versions: List<JSONObject>): List<JSONObject> {
+    val texts = java.util.IdentityHashMap<String, Unit>()
+    var size = 0L
+    val kept = versions.asReversed().take(80).takeWhile { version ->
+        version.optJSONArray("textBoxes")?.objects().orEmpty().forEach { val html = it.optString("html"); if (texts.put(html, Unit) == null) size += html.length }
+        size < 6_000_000
+    }
+    return kept.asReversed().ifEmpty { versions.takeLast(1) }
 }
 
 internal class PageFrame(val page: JSONObject, val bounds: Rect) {

@@ -20,6 +20,20 @@ export function cleanHtml(html) {
   return holder.innerHTML.replaceAll('\u200b', '')
 }
 
+/** cleanHtml of a zone being typed: only the lines that changed since `known` are cleaned again. */
+export function cleanZone(element, known) {
+  const nodes = [...element.childNodes]
+  if (nodes.some(node => node.nodeType !== Node.ELEMENT_NODE)) return cleanHtml(element.innerHTML)
+  const lines = new Map()
+  const html = nodes.map(node => {
+    const source = node.outerHTML
+    if (!lines.has(source)) lines.set(source, known.current?.get(source) ?? cleanHtml(source))
+    return lines.get(source)
+  }).join('')
+  known.current = lines
+  return html
+}
+
 /** Lays zones out exactly like the sheet, but outside the screen. */
 export function withZoneLayout(action) {
   const host = document.createElement('div')

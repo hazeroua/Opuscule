@@ -26,16 +26,19 @@ import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.PointMode
-import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import fr.opuscule.android.data.NotebookHeight
@@ -44,6 +47,7 @@ import fr.opuscule.android.data.objects
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
+import kotlin.math.ceil
 import kotlin.math.cos
 import kotlin.math.roundToInt
 import kotlin.math.sin
@@ -94,6 +98,21 @@ internal class NotebookSheetActions(
     val revision: Int,
 )
 
+/** Pixels between the corner of the page and the corner of what is laid out of it. */
+internal fun windowShift(window: Rect, unit: Float) = IntOffset((window.left * unit).roundToInt(), (window.top * unit).roundToInt())
+
+/** Space taken by a photo, whatever its rotation. */
+private fun photoBounds(photo: JSONObject): Rect {
+    val width = photo.optDouble("width", 580.0).toFloat()
+    val height = width / photo.optDouble("ratio", 1.0).toFloat().coerceAtLeast(.1f)
+    val center = Offset(photo.optDouble("x", 0.0).toFloat() + width / 2, photo.optDouble("y", 0.0).toFloat() + height / 2)
+    return Rect(center, maxOf(width, height) / 2 + 60f)
+}
+
+/**
+ * Lays out the part of the page inside [window], in sheet units, and nothing else: a continuous sheet
+ * can be hundreds of screens long, more than Compose can measure and far more than it can draw.
+ */
 @Composable
 internal fun NotebookSheet(
     page: JSONObject,
@@ -103,84 +122,109 @@ internal fun NotebookSheet(
     photoId: String?,
     activeZone: String?,
     newZone: String?,
+    window: Rect,
     actions: NotebookSheetActions,
 ) {
     val current by rememberUpdatedState(actions)
     val pageWidth = notebookPageWidth(page)
     val photos = page.getJSONArray("photos").objects()
     val zones = page.optJSONArray("textBoxes")?.objects().orEmpty()
-    val zoneHeights = remember { mutableStateMapOf<String, Float>() }
-    val textBottom = zones.maxOfOrNull { it.optDouble("y", 0.0).toFloat() + (zoneHeights[it.getString("id")] ?: 0f) + 60f } ?: 0f
+    // With the text they were measured for: a zone out of sight is only laid out again once it changes.
+    val zoneHeights = remember { mutableStateMapOf<String, Pair<String, Float>>() }
+    val textBottom = zones.maxOfOrNull { it.optDouble("y", 0.0).toFloat() + (zoneHeights[it.getString("id")]?.second ?: 0f) + 60f } ?: 0f
     val pageHeight = maxOf(notebookPageHeight(page), textBottom)
     LaunchedEffect(pageHeight) { current.height(pageHeight) }
     val density = LocalDensity.current.density
     val unit = ratio * density
+    val shift = windowShift(window, unit)
 
     val spacing = paper.optInt("spacing", 28)
     val spacingX = paper.optInt("spacingX", spacing).coerceIn(12, 80)
     val spacingY = paper.optInt("spacingY", spacing).coerceIn(12, 80)
     val pattern = paper.optString("kind")
     Box(
-        Modifier.size((pageWidth * ratio).dp, (pageHeight * ratio).dp).clipToBounds()
+        Modifier.size((window.width * ratio).dp, (window.height * ratio).dp).clipToBounds()
             .background(Color(inkColor(paper.optString("color", "#ffffff"))))
             .drawWithCache {
-                val area = size
-                // One draw call for the whole pattern keeps scrolling light.
-                val stepX = spacingX * area.width / pageWidth
-                val stepY = spacingY * area.width / pageWidth
-                val points = buildList {
-                    if (stepX <= 0f || stepY <= 0f) return@buildList
-                    val columns = (area.width / stepX).toInt()
-                    val rows = (area.height / stepY).toInt()
-                    if (pattern == "dots") for (row in 0..rows) for (column in 0..columns) add(Offset(column * stepX, row * stepY))
-                    if (pattern == "lined" || pattern == "grid") for (row in 0..rows) {
-                        add(Offset(0f, row * stepY)); add(Offset(area.width, row * stepY))
-                    }
-                    if (pattern == "grid") for (column in 0..columns) {
-                        add(Offset(column * stepX, 0f)); add(Offset(column * stepX, area.height))
-                    }
+                val stepX = spacingX * unit
+                val stepY = spacingY * unit
+                val (width, height) = size
+                // Same place whatever part of the page is shown: counted from its corner.
+                val xs = (ceil(shift.x / stepX).toInt()..((shift.x + width) / stepX).toInt()).map { it * stepX - shift.x }
+                val ys = (ceil(shift.y / stepY).toInt()..((shift.y + height) / stepY).toInt()).map { it * stepY - shift.y }
+                val points = FloatArray(when (pattern) {
+                    "dots" -> xs.size * ys.size * 2
+                    "lined" -> ys.size * 4
+                    "grid" -> (xs.size + ys.size) * 4
+                    else -> 0
+                })
+                var at = 0
+                fun add(x: Float, y: Float) { points[at++] = x; points[at++] = y }
+                if (pattern == "dots") ys.forEach { y -> xs.forEach { x -> add(x, y) } }
+                else if (points.isNotEmpty()) {
+                    ys.forEach { y -> add(0f, y); add(width, y) }
+                    if (pattern == "grid") xs.forEach { x -> add(x, 0f); add(x, height) }
                 }
+                val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+                    color = 0x55818096
+                    strokeWidth = if (pattern == "dots") 2.6f else 1f
+                    if (pattern == "dots") strokeCap = android.graphics.Paint.Cap.ROUND
+                }
+                // One draw call for the whole pattern keeps scrolling light.
                 onDrawBehind {
-                    if (points.isEmpty()) return@onDrawBehind
-                    if (pattern == "dots") drawPoints(points, PointMode.Points, Color(0x55818096), 2.6f, StrokeCap.Round)
-                    else drawPoints(points, PointMode.Lines, Color(0x55818096), 1f)
+                    if (points.isNotEmpty()) drawIntoCanvas {
+                        if (pattern == "dots") it.nativeCanvas.drawPoints(points, paint) else it.nativeCanvas.drawLines(points, paint)
+                    }
                 }
             },
     ) {
         if (mode == "text") Box(Modifier.matchParentSize().pointerInput(Unit) { detectTapGestures { current.deselect() } })
-        photos.filter { it.optString("layer") == "belowText" }.forEach { photo ->
-            key(photo.optString("id")) { NotebookPhoto(photo, ratio, pageWidth, mode == "photo", photoId, actions) }
+        val near = photos.filter { (mode == "photo" && it.optString("id") == photoId) || photoBounds(it).overlaps(window) }
+        Layout(
+            content = {
+                near.filter { it.optString("layer") == "belowText" }.forEach { photo ->
+                    key(photo.optString("id")) { NotebookPhoto(photo, ratio, pageWidth, mode == "photo", photoId, actions) }
+                }
+                zones.forEach { zone ->
+                    val id = zone.getString("id")
+                    val html = zone.optString("html")
+                    val top = zone.optDouble("y", 0.0).toFloat()
+                    val height = zoneHeights[id]?.takeIf { it.first == html }?.second
+                    // The one being written stays, even scrolled away: it holds the keyboard.
+                    if (activeZone == id || newZone == id || (top < window.bottom && (height == null || top + height > window.top))) key(id) {
+                        NotebookTextZone(zone, ratio, pageWidth, mode == "text", activeZone == id, newZone == id, window, actions) { zoneHeights[id] = html to it }
+                    }
+                }
+                near.filter { it.optString("layer") != "belowText" }.forEach { photo ->
+                    key(photo.optString("id")) { NotebookPhoto(photo, ratio, pageWidth, mode == "photo", photoId, actions) }
+                }
+            },
+            modifier = Modifier.matchParentSize(),
+        ) { children, constraints ->
+            val placed = children.map { it.measure(Constraints()) }
+            layout(constraints.maxWidth, constraints.maxHeight) { placed.forEach { it.place(-shift.x, -shift.y) } }
         }
-        zones.forEach { zone ->
-            val id = zone.getString("id")
-            key(id) {
-                NotebookTextZone(zone, ratio, pageWidth, mode == "text", activeZone == id, newZone == id, actions) { zoneHeights[id] = it }
-            }
-        }
-        photos.filter { it.optString("layer") != "belowText" }.forEach { photo ->
-            key(photo.optString("id")) { NotebookPhoto(photo, ratio, pageWidth, mode == "photo", photoId, actions) }
-        }
-        NotebookInkLayer(page.getJSONArray("strokes"), pageWidth)
-        if (mode == "place-text") NotebookZonePlacer(unit, pageWidth) { current.place(it) }
+        NotebookInkLayer(page.getJSONArray("strokes"), unit, shift, window)
+        if (mode == "place-text") NotebookZonePlacer(unit, pageWidth, Offset(shift.x.toFloat(), shift.y.toFloat())) { current.place(it) }
     }
 }
 
 /** Drag draws the zone at the wanted size; a tap drops a standard one. */
 @Composable
-private fun BoxScope.NotebookZonePlacer(unit: Float, pageWidth: Float, place: (Rect) -> Unit) {
+private fun BoxScope.NotebookZonePlacer(unit: Float, pageWidth: Float, shift: Offset, place: (Rect) -> Unit) {
     var drawn by remember { mutableStateOf<Rect?>(null) }
     val done by rememberUpdatedState(place)
     fun frame(a: Offset, b: Offset) = Rect(
         minOf(a.x, b.x).coerceAtLeast(0f), minOf(a.y, b.y).coerceAtLeast(0f), maxOf(a.x, b.x).coerceAtMost(pageWidth), maxOf(a.y, b.y),
     )
     Box(
-        Modifier.matchParentSize().semantics { contentDescription = "Dessiner la zone de texte" }.pointerInput(unit, pageWidth) {
+        Modifier.matchParentSize().semantics { contentDescription = "Dessiner la zone de texte" }.pointerInput(unit, pageWidth, shift) {
             awaitEachGesture {
                 val down = awaitFirstDown()
-                val start = down.position / unit
+                val start = (down.position + shift) / unit
                 var end = start
                 val finished = drag(down.id) { change ->
-                    end = change.position / unit
+                    end = (change.position + shift) / unit
                     if (((end - start) * unit).getDistance() > viewConfiguration.touchSlop) drawn = frame(start, end)
                     change.consume()
                 }
@@ -199,7 +243,7 @@ private fun BoxScope.NotebookZonePlacer(unit: Float, pageWidth: Float, place: (R
     ) {
         drawn?.let {
             val density = LocalDensity.current.density
-            Box(Modifier.offset((it.left * unit / density).dp, (it.top * unit / density).dp)
+            Box(Modifier.offset(((it.left * unit - shift.x) / density).dp, ((it.top * unit - shift.y) / density).dp)
                 .size((it.width * unit / density).dp, (it.height * unit / density).dp)
                 .background(Color(0x227652D2)).border(1.5.dp, Color(0xFF7652D2)))
         }
@@ -233,6 +277,7 @@ private fun NotebookTextZone(
     editable: Boolean,
     selected: Boolean,
     focusNow: Boolean,
+    window: Rect,
     actions: NotebookSheetActions,
     onHeight: (Float) -> Unit,
 ) {
@@ -248,6 +293,10 @@ private fun NotebookTextZone(
     var measured by remember { mutableFloatStateOf(minHeight) }
     var removing by remember { mutableStateOf(false) }
     val latest by rememberUpdatedState(saved)
+    val reportHeight by rememberUpdatedState(onHeight)
+    var sized by remember { mutableStateOf(false) }
+    // A text can change without changing height.
+    LaunchedEffect(zone.optString("html")) { if (sized) reportHeight(measured) }
     val frame = preview ?: saved
     val violet = Color(0xFF7652D2)
 
@@ -287,6 +336,7 @@ private fun NotebookTextZone(
                 if (editor.textSize != size) editor.setTextSize(TypedValue.COMPLEX_UNIT_PX, size)
                 val height = (frame.height * ratio * editor.resources.displayMetrics.density).roundToInt()
                 if (editor.minHeight != height) editor.minHeight = height
+                (ratio * editor.resources.displayMetrics.density).let { editor.show((window.top - frame.top) * it, (window.bottom - frame.top) * it) }
                 val hint = if (editable) "Zone de texte" else null
                 if (editor.hint != hint) editor.hint = hint
                 if (editor.isEnabled != editable || editor.isFocusable != editable) {
@@ -312,7 +362,8 @@ private fun NotebookTextZone(
             },
             modifier = Modifier.fillMaxWidth().onSizeChanged {
                 measured = it.height / unit
-                onHeight(measured)
+                sized = true
+                reportHeight(measured)
             }.then(if (!editable) Modifier else if (selected) Modifier.border(1.5.dp, violet) else Modifier.border(1.dp, Color(0x55818096))),
         )
         if (editable && selected) {
@@ -358,8 +409,18 @@ private fun NotebookTextZone(
     )
 }
 
+/** Photos embedded in a converted note keep the size of the camera; Android refuses to draw the largest ones. */
+internal fun decodePhoto(bytes: ByteArray): Bitmap? {
+    val options = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+    BitmapFactory.decodeByteArray(bytes, 0, bytes.size, options)
+    options.inJustDecodeBounds = false
+    options.inSampleSize = 1
+    while (maxOf(options.outWidth, options.outHeight) / options.inSampleSize > 2048) options.inSampleSize *= 2
+    return BitmapFactory.decodeByteArray(bytes, 0, bytes.size, options)
+}
+
 /** Pages leave the screen while reading; decoding their photos again would make them blink. */
-private val photoCache = object : LruCache<String, Bitmap>(96 * 1024 * 1024) {
+private val photoCache = object : LruCache<String, Bitmap>((Runtime.getRuntime().maxMemory() / 6).coerceAtMost(96L * 1024 * 1024).toInt()) {
     override fun sizeOf(key: String, value: Bitmap) = value.byteCount
 }
 
@@ -373,7 +434,7 @@ private fun NotebookPhoto(photo: JSONObject, ratio: Float, pageWidth: Float, pla
         if (value == null) value = withContext(Dispatchers.IO) {
             runCatching {
                 val bytes = Base64.decode(source.substringAfter(','), Base64.DEFAULT)
-                BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+                decodePhoto(bytes)
             }.getOrNull()
         }?.also { photoCache.put(cacheKey, it) }
     }

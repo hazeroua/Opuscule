@@ -44,7 +44,7 @@ class NotebookExportTest {
         val note = "---\ntitle: Kant\n---\n# Critique de la raison pure\n\nUn **gras**, *italique*, `code` et [[Hume|un lien]].\n\n- alpha\n- beta\n  1. un\n  2. deux\n\n" +
             "> citation\n\n- [x] fait\n\n| Terme | Sens |\n|---|---|\n| a priori | avant |\n\n![carré](${photo()})\n\nsuite\n\n" +
             (1..30).joinToString("\n\n") { "## Partie $it\n\n" + "Lorem ipsum dolor sit amet, consectetur adipiscing elit. ".repeat(6) }
-        val book = notebookFromMarkdown(context, "Kant", note)
+        val book = notebookFromMarkdown("Kant", note)
         val pages = book.getJSONArray("pages").objects()
         assertTrue("${pages.size} pages", pages.size in 5..8)
         assertEquals(1, pages.sumOf { it.getJSONArray("photos").length() })
@@ -63,7 +63,7 @@ class NotebookExportTest {
 
     @Test fun aNoteCanBecomeOneLongColouredSheet() {
         val note = "# Un\n\n## Deux\n\n### Trois\n\nDu `code`\n\n> cité\n\n- a\n- b\n\n" + (1..30).joinToString("\n\n") { "## Partie $it\n\n" + "Lorem ipsum dolor sit amet. ".repeat(12) }
-        val book = notebookFromMarkdown(context, "Kant", note, continuous = true)
+        val book = notebookFromMarkdown("Kant", note, continuous = true)
         val page = book.getJSONArray("pages").objects().single()
         assertEquals("continuous", book.getJSONObject("paper").getString("layout"))
         assertTrue(page.getString("id"), page.getInt("height") > 3000)

@@ -9,11 +9,13 @@ import android.text.Editable
 import android.text.Layout
 import android.text.Spannable
 import android.text.Spanned
+import android.text.StaticLayout
 import android.text.TextPaint
 import android.text.TextWatcher
 import android.text.style.AlignmentSpan
 import android.text.style.LeadingMarginSpan
 import android.text.style.MetricAffectingSpan
+import android.text.style.UpdateLayout
 import android.view.Gravity
 import android.view.KeyEvent
 import android.widget.EditText
@@ -52,7 +54,7 @@ internal fun headingStyle(level: Int) = NotebookTextStyle(bold = level > 0, size
 internal data class NotebookTextState(val style: NotebookTextStyle, val paragraph: NotebookParagraph)
 
 private val plainText = NotebookTextStyle()
-private val typefaces = mutableMapOf<Triple<String?, Boolean, Boolean>, Typeface>()
+private val typefaces = java.util.concurrent.ConcurrentHashMap<Triple<String?, Boolean, Boolean>, Typeface>()
 
 private fun typefaceOf(style: NotebookTextStyle): Typeface = typefaces.getOrPut(Triple(style.family, style.bold, style.italic)) {
     val base = Typeface.create(style.family ?: "sans-serif", Typeface.NORMAL)
@@ -84,7 +86,8 @@ internal class NotebookStyleSpan(val style: NotebookTextStyle) : MetricAffecting
 }
 
 /** Indentation of one paragraph, with its bullet, number or quote bar. */
-private class NotebookMarginSpan(private val paragraph: NotebookParagraph, private val textSize: () -> Float) : LeadingMarginSpan {
+// UpdateLayout: without it, Android keeps the old line breaks when a paragraph becomes a list.
+private class NotebookMarginSpan(val paragraph: NotebookParagraph, private val textSize: () -> Float) : LeadingMarginSpan, UpdateLayout {
     private val step get() = textSize() * NotebookIndent / NotebookTextSize
     override fun getLeadingMargin(first: Boolean): Int =
         (step * paragraph.indent + if (paragraph.list) textSize() * 1.3f else if (paragraph.quote) textSize() * .8f else 0f).toInt()
@@ -115,9 +118,38 @@ private class NotebookMarginSpan(private val paragraph: NotebookParagraph, priva
     }
 }
 
-private class NotebookAlignSpan(align: Int) : AlignmentSpan.Standard(
+private fun <T : Any> Spanned.kept(kind: Class<T>, start: Int, end: Int, same: (T) -> Boolean) =
+    getSpans(start, end, kind).any { getSpanStart(it) == start && getSpanEnd(it) == end && same(it) }
+
+/** Indentation, bullets and alignment of the paragraphs [from]..[to], the first one starting at [offset]. */
+private fun Spannable.putParagraphs(paragraphs: List<NotebookParagraph>, textSize: () -> Float, from: Int = 0, to: Int = paragraphs.lastIndex, offset: Int = 0) {
+    var start = offset
+    for (index in from..to) {
+        val paragraph = paragraphs[index]
+        val end = indexOf('\n', start).let { if (it < 0) length else it + 1 }
+        if (end > start) {
+            if ((paragraph.list || paragraph.quote || paragraph.indent > 0) && !(kept(NotebookMarginSpan::class.java, start, end) { it.paragraph == paragraph }))
+                setSpan(NotebookMarginSpan(paragraph, textSize), start, end, Spanned.SPAN_PARAGRAPH)
+            if (paragraph.align != 0 && !kept(NotebookAlignSpan::class.java, start, end) { it.align == paragraph.align }) setSpan(NotebookAlignSpan(paragraph.align), start, end, Spanned.SPAN_PARAGRAPH)
+        }
+        start = end
+    }
+}
+
+/** Lines of a text exactly as a zone breaks them, without any view: works on every thread. */
+internal fun notebookLines(html: String, width: Int, textSize: Float): Layout {
+    val content = notebookFromHtml(html)
+    (content.text as Spannable).putParagraphs(content.paragraphs, { textSize })
+    val paint = TextPaint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG or Paint.LINEAR_TEXT_FLAG)
+    paint.textSize = textSize
+    paint.typeface = Typeface.create("sans-serif", Typeface.NORMAL).let { if (Build.VERSION.SDK_INT >= 28) Typeface.create(it, 400, false) else it }
+    return StaticLayout.Builder.obtain(content.text, 0, content.text.length, paint, width).setIncludePad(false).setLineSpacing(0f, 1.3f)
+        .apply { if (Build.VERSION.SDK_INT >= 28) setUseLineSpacingFromFallbacks(true) }.build()
+}
+
+private class NotebookAlignSpan(val align: Int) : AlignmentSpan.Standard(
     if (align == 1) Layout.Alignment.ALIGN_CENTER else Layout.Alignment.ALIGN_OPPOSITE,
-)
+), UpdateLayout
 
 private fun styleChange(change: (NotebookTextStyle) -> NotebookTextStyle) = change
 private val boldRule = styleChange { it.copy(bold = true) }
@@ -171,6 +203,10 @@ internal class NotebookTextEditor(context: Context) : EditText(context) {
     var revision = 0
     private var word = 0
     private var shown = ""
+    /** What each paragraph was last written as, null once it changed: a letter costs its own paragraph only. */
+    private val written = mutableListOf<String?>(null)
+    private var visibleTop = 0f
+    private var visibleBottom = Float.MAX_VALUE
 
     // EditText's constructor already reports selections, before these fields exist.
     private var ready = false
@@ -184,6 +220,7 @@ internal class NotebookTextEditor(context: Context) : EditText(context) {
     private var replacedStyles = emptyList<NotebookTextStyle>()
 
     init {
+        setEditableFactory(object : Editable.Factory() { override fun newEditable(source: CharSequence): Editable = NotebookZoneText(source) })
         setBackgroundColor(android.graphics.Color.TRANSPARENT)
         setTextColor(android.graphics.Color.rgb(36, 35, 43))
         setHintTextColor(android.graphics.Color.rgb(107, 103, 122))
@@ -215,13 +252,31 @@ internal class NotebookTextEditor(context: Context) : EditText(context) {
         ready = false
         val content = notebookFromHtml(html)
         paragraphs = content.paragraphs.toMutableList()
+        forgetWritten()
+        (content.text as Spannable).putParagraphs(paragraphs, ::getTextSize)
         setText(content.text, BufferType.EDITABLE)
-        renderParagraphs(text)
         typing = if (length() == 0) plainText else caretStyle(length())
         typingAt = -1
         shown = html()
         ready = true
     }
+
+    /** Only the lines between these heights are drawn, in pixels of the view. */
+    fun show(top: Float, bottom: Float) {
+        if (top == visibleTop && bottom == visibleBottom) return
+        visibleTop = top
+        visibleBottom = bottom
+        invalidate()
+    }
+
+    override fun onDraw(canvas: Canvas) {
+        canvas.save()
+        canvas.clipRect(-textSize, visibleTop, width + textSize, visibleBottom)
+        super.onDraw(canvas)
+        canvas.restore()
+    }
+
+    private fun forgetWritten() { written.clear(); repeat(paragraphs.size) { written.add(null) } }
 
     /** Shows an earlier or later version, with the caret where it differs. */
     fun restore(html: String) {
@@ -261,9 +316,12 @@ internal class NotebookTextEditor(context: Context) : EditText(context) {
             }
         })
 
-        val at = text.subSequence(0, start).count { it == '\n' }.coerceAtMost(paragraphs.lastIndex)
-        repeat(old.count { it == '\n' }) { if (at + 1 < paragraphs.size) paragraphs.removeAt(at + 1) }
-        repeat(inserted.count { it == '\n' }) { paragraphs.add(at + 1, paragraphs[at]) }
+        val at = paragraphAt(start)
+        val removed = old.count { it == '\n' }
+        val added = inserted.count { it == '\n' }
+        repeat(removed) { if (at + 1 < paragraphs.size) { paragraphs.removeAt(at + 1); written.removeAt(at + 1) } }
+        repeat(added) { paragraphs.add(at + 1, paragraphs[at]); written.add(at + 1, null) }
+        written[at] = null
         val enter = inserted == "\n" && old.isEmpty()
         val special = paragraphs[at].list || paragraphs[at].quote || paragraphs[at].indent > 0
         if (enter && special && (start == 0 || text[start - 1] == '\n') && (start + 1 == text.length || text[start + 1] == '\n')) {
@@ -283,8 +341,7 @@ internal class NotebookTextEditor(context: Context) : EditText(context) {
         }
         // Typed one letter at a time, even when the keyboard rewrites the word being composed.
         if (inserted.length == prefix + 1 && appended && typedMarkdown(text, start + changeCount, inserted.last())) return
-        renumber()
-        renderParagraphs(text)
+        if (renumber()) renderParagraphs(text) else renderParagraphs(text, at - 1, at + added + 1)
         if (changeCount == 0 && text.isNotEmpty()) typing = caretStyle(selectionStart.coerceAtLeast(0))
         typingAt = selectionStart
         changing = false
@@ -292,19 +349,26 @@ internal class NotebookTextEditor(context: Context) : EditText(context) {
         emit(step)
     }
 
-    private fun paragraphAt(offset: Int) = text.subSequence(0, offset).count { it == '\n' }.coerceAtMost(paragraphs.lastIndex)
+    private fun paragraphAt(offset: Int): Int {
+        val text = text
+        var count = 0
+        for (index in 0 until offset) if (text[index] == '\n') count++
+        return count.coerceAtMost(paragraphs.lastIndex)
+    }
 
-    /** Items follow each other; the first one of a list keeps its number. */
-    private fun renumber() {
+    /** Items follow each other; the first one of a list keeps its number. True when one changed. */
+    private fun renumber(): Boolean {
+        var changed = false
         val last = mutableMapOf<Int, Int>()
         paragraphs.forEachIndexed { index, paragraph ->
             last.keys.removeAll { it > paragraph.indent || (it == paragraph.indent && paragraph.number == 0) }
             if (paragraph.number > 0) {
                 val number = last[paragraph.indent]?.plus(1) ?: paragraph.number
-                if (number != paragraph.number) paragraphs[index] = paragraph.copy(number = number)
+                if (number != paragraph.number) { paragraphs[index] = paragraph.copy(number = number); changed = true }
                 last[paragraph.indent] = number
             }
         }
+        return changed
     }
 
     /** Markdown typed by hand takes effect as soon as it is complete. */
@@ -341,6 +405,7 @@ internal class NotebookTextEditor(context: Context) : EditText(context) {
         text.delete(caret - mark, caret)
         text.delete(from, from + mark)
         text.putNotebookStyles(from, text.notebookStyles(from, from + inside.length).map(change))
+        written[index] = null
         setSelection(from + inside.length)
         typing = before
         typingAt = selectionStart
@@ -362,6 +427,7 @@ internal class NotebookTextEditor(context: Context) : EditText(context) {
         text.putNotebookStyles(start, styles)
         if (fresh) paragraphs[index] = content.paragraphs[0]
         paragraphs.addAll(index + 1, content.paragraphs.drop(1))
+        forgetWritten()
         ready = true
         renderParagraphs(text)
         setSelection((start + content.text.length).coerceAtMost(length()))
@@ -383,6 +449,7 @@ internal class NotebookTextEditor(context: Context) : EditText(context) {
             val base = headingStyle(level)
             text.putNotebookStyles(start, text.notebookStyles(start, end).map { it.copy(bold = base.bold, size = base.size) })
             paragraphs[index] = NotebookParagraph(align = paragraphs[index].align, heading = level)
+            written[index] = null
         }
         typing = typing.copy(bold = level > 0, size = headingStyle(level).size)
         typingAt = selectionStart
@@ -397,7 +464,16 @@ internal class NotebookTextEditor(context: Context) : EditText(context) {
         return start
     }
 
-    fun html(): String = notebookToHtml(text, paragraphs)
+    fun html(): String {
+        val text = text
+        var start = 0
+        return paragraphsToHtml(paragraphs.mapIndexed { index, paragraph ->
+            val end = text.indexOf('\n', start).let { if (it < 0) text.length else it }
+            val line = written[index] ?: notebookLineToHtml(text, start, end, paragraph).also { written[index] = it }
+            start = (end + 1).coerceAtMost(text.length)
+            MarkdownLine(line, paragraph)
+        })
+    }
 
     private fun caretStyle(at: Int): NotebookTextStyle {
         val text = text
@@ -435,6 +511,7 @@ internal class NotebookTextEditor(context: Context) : EditText(context) {
             typingAt = selectionStart
         } else {
             text.putNotebookStyles(start, text.notebookStyles(start, end).map(change))
+            paragraphRange().forEach { written[it] = null }
             emit()
         }
         publish()
@@ -446,7 +523,7 @@ internal class NotebookTextEditor(context: Context) : EditText(context) {
     fun toggleStrike() = state().style.strike.let { on -> applyStyle { it.copy(strike = !on) } }
 
     fun applyParagraph(change: (NotebookParagraph) -> NotebookParagraph) {
-        paragraphRange().forEach { paragraphs[it] = change(paragraphs[it]) }
+        paragraphRange().forEach { paragraphs[it] = change(paragraphs[it]); written[it] = null }
         renumber()
         renderParagraphs(text)
         publish()
@@ -457,19 +534,31 @@ internal class NotebookTextEditor(context: Context) : EditText(context) {
     fun toggleNumbers() = state().paragraph.number.let { on -> applyParagraph { it.copy(number = if (on > 0) 0 else 1, bullet = false) } }
     fun toggleQuote() = state().paragraph.quote.let { on -> applyParagraph { it.copy(quote = !on) } }
 
-    private fun renderParagraphs(text: Editable) {
-        (text.getSpans(0, text.length, NotebookMarginSpan::class.java).toList<Any>() +
-            text.getSpans(0, text.length, NotebookAlignSpan::class.java)).forEach(text::removeSpan)
-        if (paragraphs.all { it == NotebookParagraph() }) return
-        var start = 0
-        paragraphs.forEach { paragraph ->
-            val end = text.indexOf('\n', start).let { if (it < 0) text.length else it + 1 }
-            if (end > start) {
-                if (paragraph.list || paragraph.quote || paragraph.indent > 0) text.setSpan(NotebookMarginSpan(paragraph, ::getTextSize), start, end, Spanned.SPAN_PARAGRAPH)
-                if (paragraph.align != 0) text.setSpan(NotebookAlignSpan(paragraph.align), start, end, Spanned.SPAN_PARAGRAPH)
-            }
-            start = end
+    private fun renderParagraphs(text: Editable, first: Int = 0, last: Int = paragraphs.lastIndex) {
+        val from = first.coerceAtLeast(0)
+        val to = last.coerceAtMost(paragraphs.lastIndex)
+        val start = lineStart(from)
+        var end = start
+        // What each paragraph of the range should have, by its start: spans already right stay, the layout has nothing to redo.
+        val wanted = HashMap<Int, Pair<Int, NotebookParagraph>>()
+        for (index in from..to) {
+            val next = text.indexOf('\n', end).let { if (it < 0) text.length else it + 1 }
+            if (next > end) wanted[end] = next to paragraphs[index]
+            end = next
         }
+        val seen = HashSet<Pair<Int, Boolean>>()
+        fun right(span: Any): Boolean {
+            val at = text.getSpanStart(span)
+            val (until, paragraph) = wanted[at] ?: return false
+            val margin = span is NotebookMarginSpan
+            return text.getSpanEnd(span) == until && (if (span is NotebookMarginSpan) span.paragraph == paragraph && (paragraph.list || paragraph.quote || paragraph.indent > 0)
+                else (span as NotebookAlignSpan).align == paragraph.align) && seen.add(at to margin)
+        }
+        // The paragraph just before ends where this range starts: it is not part of it.
+        fun inside(span: Any) = text.getSpanStart(span) >= start && (text.getSpanStart(span) < end || end == text.length)
+        (text.getSpans(start, end, NotebookMarginSpan::class.java).toList<Any>() + text.getSpans(start, end, NotebookAlignSpan::class.java))
+            .filter { inside(it) && !right(it) }.forEach(text::removeSpan)
+        text.putParagraphs(paragraphs, ::getTextSize, from, to, start)
     }
 
     override fun onSelectionChanged(start: Int, end: Int) {

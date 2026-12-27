@@ -132,7 +132,7 @@ const SECTIONS = [
       {
         icon: 'file',
         title: 'Fond de page',
-        text: 'Choisis des pages séparées ou une feuille continue. La feuille continue grandit à droite ou en bas lorsque tu approches du bord. Tu peux aussi l’agrandir avec + Largeur et + Hauteur.',
+        text: 'Choisis des pages séparées ou une feuille continue. La feuille continue grandit vers le bas lorsque tu approches du bord. Sa largeur ne change que si tu le demandes, avec + Largeur dans les réglages du papier.',
       },
       {
         icon: 'download',

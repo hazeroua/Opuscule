@@ -1,6 +1,5 @@
 package fr.opuscule.android.ui
 
-import android.content.Context
 import android.graphics.BitmapFactory
 import android.util.Base64
 import fr.opuscule.android.AppState
@@ -19,12 +18,14 @@ private const val Left = 65f
 private const val Top = 60f
 private const val ZoneWidth = 870f
 private const val Bottom = 1240f
-/** The web spaces lines a little more: pages cut here must hold there too. */
+/** The web may break a few more lines: what is placed here must hold there too. */
 private const val WebLines = 1.5f / 1.3f
+/** On a long sheet the same margin would add up to whole blank screens. */
+private const val WebLinesContinuous = 1.03f
 private val embeddedPhoto = Regex("^data:image/(jpeg|png|webp);base64,", RegexOption.IGNORE_CASE)
 
 /** A whole Markdown note as a notebook: cut into pages, or on a single sheet as long as needed. */
-internal fun notebookFromMarkdown(context: Context, title: String, markdown: String, continuous: Boolean = false): JSONObject {
+internal fun notebookFromMarkdown(title: String, markdown: String, continuous: Boolean = false): JSONObject {
     class Photo(val src: String, val alt: String, val width: Int, val ratio: Double)
     val items: List<Any> = markdownItems(markdown, colors = true).map { item ->
         if (item !is MarkdownImage) return@map item
@@ -37,12 +38,11 @@ internal fun notebookFromMarkdown(context: Context, title: String, markdown: Str
         else MarkdownLine("<i>[${item.alt.ifEmpty { "image" }.replace(Regex("[&<>]"), "")}]</i>", NotebookParagraph())
     }
     val lines = items.filterIsInstance<MarkdownLine>()
-    val text = notebookTextLayout(context, paragraphsToHtml(lines), ZoneWidth)
-    val layout = text.layout
+    val layout = notebookLines(paragraphsToHtml(lines), (ZoneWidth * TextDetail).toInt(), NotebookTextSize.toFloat() * TextDetail)
     val tops = mutableListOf(0)
-    text.text.forEachIndexed { index, char -> if (char == '\n') tops.add(layout.getLineTop(layout.getLineForOffset(index + 1))) }
+    layout.text.forEachIndexed { index, char -> if (char == '\n') tops.add(layout.getLineTop(layout.getLineForOffset(index + 1))) }
     tops.add(layout.height)
-    fun heightOf(line: Int) = if (line + 1 < tops.size) (tops[line + 1] - tops[line]) * WebLines / TextDetail else 0f
+    fun heightOf(line: Int) = if (line + 1 < tops.size) (tops[line + 1] - tops[line]) * (if (continuous) WebLinesContinuous else WebLines) / TextDetail else 0f
 
     val pages = mutableListOf(notebookPage())
     var y = Top
@@ -91,10 +91,10 @@ internal fun notebookFromMarkdown(context: Context, title: String, markdown: Str
 }
 
 /** Creates the notebook beside its note, which is never modified. Returns its id. */
-internal suspend fun createNotebookFromNote(context: Context, state: AppState, file: FileDetail, markdown: String, continuous: Boolean): String {
+internal suspend fun createNotebookFromNote(state: AppState, file: FileDetail, markdown: String, continuous: Boolean): String {
     val token = state.token ?: error("Session expirée")
     val title = file.name.replace(Regex("\\.md$", RegexOption.IGNORE_CASE), "")
-    val notebook = notebookFromMarkdown(context, title, markdown, continuous)
+    val notebook = withContext(Dispatchers.Default) { notebookFromMarkdown(title, markdown, continuous) }
     var copy = 1
     while (true) {
         val name = if (copy == 1) title else "$title $copy"

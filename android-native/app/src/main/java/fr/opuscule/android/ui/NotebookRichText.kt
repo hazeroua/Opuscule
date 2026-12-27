@@ -145,18 +145,27 @@ internal fun notebookToHtml(text: Spanned, paragraphs: List<NotebookParagraph>):
     var start = 0
     return paragraphsToHtml(text.split('\n').mapIndexed { index, line ->
         val paragraph = paragraphs.getOrElse(index) { NotebookParagraph() }
-        val styles = text.notebookStyles(start, start + line.length)
+        val from = start
         start += line.length + 1
-        MarkdownLine(buildString {
-            var run = 0
-            while (run < line.length) {
-                var end = run + 1
-                while (end < line.length && styles[end] == styles[run]) end++
-                appendRun(line, run, end, styles[run], headingStyle(paragraph.heading))
-                run = end
-            }
-        }, paragraph)
+        MarkdownLine(notebookLineToHtml(text, from, from + line.length, paragraph), paragraph)
     })
+}
+
+internal fun notebookLineToHtml(text: Spanned, from: Int, to: Int, paragraph: NotebookParagraph): String {
+    if (from >= to) return ""
+    val line = android.text.TextUtils.substring(text, from, to)
+    val styles = text.notebookStyles(from, to)
+    // A list item is not written as a title: it says its size and weight itself.
+    val base = headingStyle(if (paragraph.list) 0 else paragraph.heading)
+    return buildString {
+        var run = 0
+        while (run < line.length) {
+            var end = run + 1
+            while (end < line.length && styles[end] == styles[run]) end++
+            appendRun(line, run, end, styles[run], base)
+            run = end
+        }
+    }
 }
 
 private fun StringBuilder.appendRun(line: String, from: Int, to: Int, style: NotebookTextStyle, base: NotebookTextStyle) {

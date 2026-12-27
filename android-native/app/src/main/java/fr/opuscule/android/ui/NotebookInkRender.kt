@@ -14,6 +14,7 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.asAndroidPath
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.unit.IntOffset
 import fr.opuscule.android.data.objects
 import org.json.JSONArray
 import org.json.JSONObject
@@ -35,7 +36,7 @@ internal fun pressureRadius(width: Float, pressure: Float): Float = width * (.45
 
 /** Geometry of one stroke in sheet units, computed once. */
 internal class InkShape(private val tool: String, raw: List<InkPoint>, color: Int, private val width: Float, opacity: Float) {
-    private val points = if (isShapeTool(tool)) raw else smoothInkPoints(raw)
+    private val points by lazy { if (isShapeTool(tool)) raw else smoothInkPoints(raw) }
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         this.color = color
         alpha = (opacity.coerceIn(0f, 1f) * 255).roundToInt()
@@ -43,7 +44,24 @@ internal class InkShape(private val tool: String, raw: List<InkPoint>, color: In
         strokeCap = Paint.Cap.ROUND
         strokeJoin = Paint.Join.ROUND
     }
-    private val path: android.graphics.Path = Path().apply {
+    // Strokes out of sight are never drawn: their outline waits.
+    private val path: android.graphics.Path by lazy { outline() }
+    private val bounds = RectF()
+
+    init {
+        raw.forEachIndexed { index, point ->
+            val (x, y) = point.position
+            if (index == 0) bounds.set(x, y, x, y) else bounds.union(x, y)
+        }
+        if (tool == "circle" && raw.isNotEmpty()) {
+            val center = raw.first().position
+            val radius = (raw.last().position - center).getDistance()
+            bounds.set(center.x - radius, center.y - radius, center.x + radius, center.y + radius)
+        }
+        bounds.inset(-width, -width)
+    }
+
+    private fun outline() = Path().apply {
         val first = points.firstOrNull()?.position ?: return@apply
         val last = points.last().position
         val outlined = isShapeTool(tool) || ((tool == "highlighter" || tool == "eraser") && points.size > 1)
@@ -58,9 +76,10 @@ internal class InkShape(private val tool: String, raw: List<InkPoint>, color: In
         }
     }.asAndroidPath()
     private val hitPoints by lazy { shapeSamples(tool, points) }
-    private val bounds by lazy { RectF().also { @Suppress("DEPRECATION") path.computeBounds(it, true) } }
 
-    fun draw(canvas: Canvas) = canvas.drawPath(path, paint)
+    fun draw(canvas: Canvas) = path.let { canvas.drawPath(it, paint) }
+
+    fun crosses(area: Rect) = bounds.left < area.right && bounds.right > area.left && bounds.top < area.bottom && bounds.bottom > area.top
 
     fun touches(position: Offset): Boolean {
         val reach = 16 + width / 2
@@ -110,12 +129,12 @@ internal fun applyInk(strokes: JSONArray, stroke: NotebookPenStroke, id: String)
 }
 
 @Composable
-internal fun BoxScope.NotebookInkLayer(strokes: JSONArray, pageWidth: Float) {
-    val drawn = remember(strokes) { strokes.objects().map(::inkShape) }
+internal fun BoxScope.NotebookInkLayer(strokes: JSONArray, scale: Float, shift: IntOffset, window: Rect) {
+    val drawn = remember(strokes, window) { strokes.objects().map(::inkShape).filter { it.crosses(window) } }
     Canvas(Modifier.matchParentSize()) {
-        val scale = size.width / pageWidth
         drawIntoCanvas { canvas ->
             canvas.save()
+            canvas.translate(-shift.x.toFloat(), -shift.y.toFloat())
             canvas.scale(scale, scale)
             drawn.forEach { it.draw(canvas.nativeCanvas) }
             canvas.restore()

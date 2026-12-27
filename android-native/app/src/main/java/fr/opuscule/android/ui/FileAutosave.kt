@@ -57,6 +57,10 @@ internal class FileAutosave<T>(
                 } catch (error: Exception) {
                     failed = true
                     state.handle(error)
+                } catch (_: OutOfMemoryError) {
+                    // The draft stays open and the next change tries again: better than losing everything.
+                    failed = true
+                    state.notify("Ce fichier est trop lourd pour la mémoire de la tablette. Retire ou réduis des photos.", "error")
                 } finally {
                     saving = false
                 }

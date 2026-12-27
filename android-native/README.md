@@ -95,7 +95,7 @@ L’icône de livre d’une note Markdown crée un carnet paginé à côté d’
 de texte, le Markdown tapé ou collé est mis en forme. L’icône d’export du carnet
 enregistre le JSON et le PDF dans `Téléchargements/Opuscule`.
 
-La feuille continue s’étend aux bords. `Réglages du papier` regroupe ses dimensions,
+La feuille continue s’étend vers le bas ; sa largeur se règle avec `+ Largeur`. `Réglages du papier` regroupe ses dimensions,
 les motifs et les espacements. Les carnets et les notes Markdown enregistrent
 automatiquement. Le zoom Markdown est commun à `Éditer`, `Split` et `Aperçu`.
 Un carnet illisible peut être rechargé ou restauré depuis l’historique après confirmation.
