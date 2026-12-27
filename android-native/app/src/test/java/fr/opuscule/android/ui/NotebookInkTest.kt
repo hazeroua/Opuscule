@@ -1,8 +1,12 @@
 package fr.opuscule.android.ui
 
+import android.app.Activity
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
+import android.os.Looper
+import android.view.SurfaceView
+import android.widget.FrameLayout
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import fr.opuscule.android.data.editBookPage
@@ -16,7 +20,9 @@ import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.GraphicsMode
 import kotlin.math.sin
 
@@ -59,6 +65,22 @@ class NotebookInkTest {
         val eraser = NotebookPenStroke("eraser", "#000000", 4, .2f, listOf(wave(0).points[40]))
         assertEquals(listOf("2"), applyInk(two, eraser, "x")!!.objects().map { it.getString("id") })
         assertNull(applyInk(two, eraser.copy(points = listOf(InkPoint(Offset(900f, 1200f), .5f))), "x"))
+    }
+
+    /** A surface placed under the window punches a hole in the sheet, which shows as a black screen. */
+    @Test fun instantInkSurfaceLeavesTheSheetVisible() {
+        val activity = Robolectric.buildActivity(Activity::class.java).setup().get()
+        val surface = inkSurface(activity)
+        val root = FrameLayout(activity).apply { setBackgroundColor(Color.WHITE); addView(surface) }
+        activity.setContentView(root)
+        shadowOf(Looper.getMainLooper()).idle()
+        // Robolectric creates no real surface: do what SurfaceView.updateSurface does once it has one.
+        fun field(name: String) = SurfaceView::class.java.getDeclaredField(name).apply { isAccessible = true }
+        field("mSubLayer").setInt(surface, field("mRequestedSubLayer").getInt(surface))
+        field("mDrawFinished").setBoolean(surface, true)
+        val bitmap = Bitmap.createBitmap(root.width, root.height, Bitmap.Config.ARGB_8888)
+        root.draw(Canvas(bitmap))
+        assertEquals(Color.WHITE, bitmap.getPixel(root.width / 2, root.height / 2))
     }
 
     /** The live trace is replaced by the saved one: any difference would be seen as a jump. */

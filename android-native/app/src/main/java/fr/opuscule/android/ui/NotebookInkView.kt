@@ -5,6 +5,7 @@ import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Path
+import android.graphics.PixelFormat
 import android.os.Build
 import android.view.MotionEvent
 import android.view.SurfaceView
@@ -201,9 +202,18 @@ internal class InkBatch(val values: FloatArray, val context: Int, val color: Int
     }
 }
 
+/**
+ * By default a surface is opaque and sits under the window, which cuts a hole to show it: the sheet turns black.
+ * This one must stay a transparent layer above the sheet.
+ */
+internal fun inkSurface(context: Context) = SurfaceView(context).apply {
+    setZOrderOnTop(true)
+    holder.setFormat(PixelFormat.TRANSLUCENT)
+}
+
 @RequiresApi(33)
 private class FrontInk(context: Context) {
-    val view = SurfaceView(context)
+    val view = inkSurface(context)
     private val renderer = CanvasFrontBufferedRenderer(view, object : CanvasFrontBufferedRenderer.Callback<InkBatch> {
         override fun onDrawFrontBufferedLayer(canvas: Canvas, bufferWidth: Int, bufferHeight: Int, param: InkBatch) = param.draw(canvas)
         override fun onDrawMultiBufferedLayer(canvas: Canvas, bufferWidth: Int, bufferHeight: Int, params: Collection<InkBatch>) =
