@@ -2,6 +2,7 @@ import { useReducer, useCallback, useRef } from 'react'
 import { Ctx } from './AppContextCore'
 import * as api from '../api'
 import { clearReviewSessionMemory } from '../utils/reviewSessionMemory'
+import { feel } from '../utils/feel'
 
 function isMobileViewport() {
   return typeof window !== 'undefined' && window.matchMedia('(max-width: 768px)').matches
@@ -251,7 +252,8 @@ export function AppProvider({ children }) {
     }
   }, [])
 
-  const toast = useCallback((message, type = 'success') => {
+  const toast = useCallback((message, type = 'success', cue = type === 'error' ? 'error' : null) => {
+    if (cue) feel(cue)
     const id = Date.now() + Math.random()
     dispatch({ type: 'ADD_TOAST', payload: { id, message, type } })
     setTimeout(() => dispatch({ type: 'REMOVE_TOAST', payload: id }), 3500)

@@ -1,5 +1,6 @@
 package fr.opuscule.android.ui
 
+import fr.opuscule.android.Cue
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -65,7 +66,7 @@ internal fun MarkdownFileEditor(
         converting = true
         scope.launch {
             runCatching { createNotebookFromNote(state, file, draft, continuous) }
-                .onSuccess { state.filesRevision++; state.notify("Carnet créé. La note est conservée."); openFile(it) }
+                .onSuccess { state.filesRevision++; state.notify("Carnet créé. La note est conservée.", cue = Cue.DROP); openFile(it) }
                 .onFailure(state::handle)
             converting = false
         }

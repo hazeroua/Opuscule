@@ -15,6 +15,11 @@ const SECTIONS = [
         text: "Accueil, Agenda, Réviser et Articles restent à portée au-dessus de tes fichiers. Le bouton en haut à droite réduit la barre à une colonne d’icônes pour laisser la place à ta page. « Créer » rassemble tous les types de fichiers.",
       },
       {
+        icon: 'sound',
+        title: 'Des sons et des vibrations discrets',
+        text: "Une tâche cochée, une bonne réponse, une idée capturée ou une série terminée ont chacune leur son, et les réussites qui s’enchaînent montent la gamme. Changer de page fait un bruit de papier, le Focus s’ouvre et se ferme sur un bol. Rien ne sonne pendant l’écriture ou un enregistrement. Pour couper : Ctrl+K puis « sons ». Dans l’app Android : Réglages → Apparence.",
+      },
+      {
         icon: 'paint',
         title: 'Une couleur par usage',
         text: "Violet pour écrire, orange pour apprendre, vert pour organiser, bleu pour relier, rose pour publier. Tu les retrouves dans l’arbre, les onglets et l’app Android. Le thème clair ou sombre se change en bas de la barre latérale.",

@@ -8,6 +8,7 @@ import * as api from '../api'
 import { useFileScrollRestoration } from '../utils/useFileScrollRestoration'
 import { loadReviewSession, saveReviewSession } from '../utils/reviewSessionMemory'
 import WikiLinkPreview from './WikiLinkPreview'
+import { feel } from '../utils/feel'
 
 const AUTOSAVE_DELAY = 800
 
@@ -182,6 +183,7 @@ export default function DefinitionsEditor() {
 
   const recordResult = useCallback(async (correct) => {
     if (!currentCard) return
+    feel(currentIndex + 1 >= session.length ? 'finish' : correct ? 'done' : 'retry')
     try {
       await api.saveQuestionnaireResult({
         question_key: currentCard.question_key,
@@ -363,7 +365,7 @@ export default function DefinitionsEditor() {
                       {!revealed ? (
                         <>
                           <span className="quiz-mental-hint">Pense à la définition, puis retourne la carte.</span>
-                          <button type="button" className="btn-primary quiz-reveal-btn" onClick={() => setRevealed(true)}>
+                          <button type="button" className="btn-primary quiz-reveal-btn" onClick={() => { feel('tap'); setRevealed(true) }}>
                             <Icon name="eye" size={18} /> Afficher la solution
                           </button>
                         </>

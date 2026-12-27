@@ -161,11 +161,11 @@ export default function SocialJournal() {
       const saved = editingId
         ? await api.updateArticle(editingId, payload)
         : await api.createArticle(payload)
-      toast(saved.status === 'published' ? 'Article publié' : 'Brouillon enregistré')
+      toast(saved.status === 'published' ? 'Article publié' : 'Brouillon enregistré', 'success', saved.status === 'published' ? 'finish' : 'drop')
       await loadArticles()
       await openArticle(saved.id)
     } catch (err) {
-      toast(err.message || 'Article impossible a enregistrer', 'error')
+      toast(err.message || 'Article impossible à enregistrer', 'error')
     }
   }
 
@@ -176,7 +176,7 @@ export default function SocialJournal() {
       setSelected(null)
       setScreen('feed')
       await loadArticles()
-      toast('Article supprimé')
+      toast('Article supprimé', 'success', 'remove')
     } catch (err) {
       toast(err.message || 'Suppression impossible', 'error')
     }
@@ -186,7 +186,7 @@ export default function SocialJournal() {
     const url = `${window.location.origin}/articles/${encodeURIComponent(article.id)}`
     try {
       await navigator.clipboard.writeText(url)
-      toast('Lien public copie')
+      toast('Lien public copié')
     } catch (_) {
       window.prompt('Lien public de l article', url)
     }

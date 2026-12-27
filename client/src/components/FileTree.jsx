@@ -149,7 +149,7 @@ function FileNode({
       await api.lockEncryptedFolder(node.id)
       setExpanded(false)
       await loadTree()
-      toast('Dossier verrouillé dans cette session')
+      toast('Dossier verrouillé dans cette session', 'success', 'lock')
     } catch (error) {
       toast(error.message, 'error')
     }
@@ -203,7 +203,7 @@ function FileNode({
     if (!window.confirm(message)) return
     try {
       await deleteFile(node.id, { confirmChildren: isFolder && descendantCount > 0 })
-      toast(`"${node.name}" placé dans la corbeille`)
+      toast(`"${node.name}" placé dans la corbeille`, 'success', 'remove')
     } catch (err) {
       toast(err.message, 'error')
     }

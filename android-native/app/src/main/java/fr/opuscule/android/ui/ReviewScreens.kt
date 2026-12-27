@@ -1,5 +1,7 @@
 package fr.opuscule.android.ui
 
+import fr.opuscule.android.Feel
+import fr.opuscule.android.Cue
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateContentSize
@@ -59,8 +61,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -92,7 +92,6 @@ fun ReviewScreen(state: AppState, openSource: (String) -> Unit, onImmersiveChang
     var editing by remember { mutableStateOf<ReviewQuestion?>(null) }
     var deleting by remember { mutableStateOf<ReviewQuestion?>(null) }
     val scope = rememberCoroutineScope()
-    val haptic = LocalHapticFeedback.current
     val current = session.getOrNull(index)
     val immersive = session.isNotEmpty() || selector
     DisposableEffect(immersive) {
@@ -130,10 +129,10 @@ fun ReviewScreen(state: AppState, openSource: (String) -> Unit, onImmersiveChang
         if (grading) return
         current ?: return
         grading = true
+        Feel.play(if (index == session.lastIndex) Cue.FINISH else if (value) Cue.DONE else Cue.RETRY)
         scope.launch {
             runCatching { state.api.saveReview(token, current, value) }
                 .onSuccess {
-                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                     if (value) known++ else missed = missed + current
                     history.add(current to value)
                     index++
@@ -174,8 +173,8 @@ fun ReviewScreen(state: AppState, openSource: (String) -> Unit, onImmersiveChang
             selectedChoice,
             grading,
             history.isNotEmpty(),
-            { selectedChoice = it; haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove) },
-            { revealed = true; haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove) },
+            { selectedChoice = it; Feel.play(Cue.TAP) },
+            { revealed = true; Feel.play(Cue.TAP) },
             { grade(false) },
             { grade(true) },
             ::back,
@@ -233,7 +232,7 @@ fun ReviewScreen(state: AppState, openSource: (String) -> Unit, onImmersiveChang
                             .onSuccess {
                                 session = session.filterIndexed { i, _ -> i != index }
                                 revealed = false
-                                state.notify("Question supprimée")
+                                state.notify("Question supprimée", cue = Cue.REMOVE)
                             }
                             .onFailure(state::handle)
                     }
@@ -573,7 +572,6 @@ private fun ReviewScopeSelector(
     var loading by remember { mutableStateOf(true) }
     var loadFailed by remember { mutableStateOf(false) }
     var reloadKey by remember { mutableIntStateOf(0) }
-    val haptic = LocalHapticFeedback.current
     LaunchedEffect(reloadKey) {
         loading = true
         loadFailed = false
@@ -596,10 +594,10 @@ private fun ReviewScopeSelector(
                 Text(if (revisionMode) "Mode révision" else "Mode quiz", style = MaterialTheme.typography.titleMedium)
                 Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                     KindToggle("Quiz", "quiz-mode", if (!revisionMode) setOf("quiz-mode") else emptySet(), {
-                        updateRevisionMode(false); haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        updateRevisionMode(false); Feel.play(Cue.TAP)
                     })
                     KindToggle("Révision", "revision-mode", if (revisionMode) setOf("revision-mode") else emptySet(), {
-                        updateRevisionMode(true); haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        updateRevisionMode(true); Feel.play(Cue.TAP)
                     })
                 }
                 Text("Types de cartes", style = MaterialTheme.typography.titleMedium)
@@ -621,7 +619,7 @@ private fun ReviewScopeSelector(
                     Row(
                         Modifier.fillMaxWidth().clickable {
                         selected = if (selected.contains(source.id)) selected - source.id else selected + source.id
-                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        Feel.play(Cue.TAP)
                         }.padding(vertical = 11.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {

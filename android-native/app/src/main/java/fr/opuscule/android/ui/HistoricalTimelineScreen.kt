@@ -1,5 +1,6 @@
 package fr.opuscule.android.ui
 
+import fr.opuscule.android.Cue
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -93,7 +94,7 @@ fun HistoricalTimelineScreen(state: AppState, back: () -> Unit) {
                         selected = saved
                         creating = false
                         editing = null
-                        state.notify("Repère historique enregistré")
+                        state.notify("Repère historique enregistré", cue = Cue.DROP)
                     }.onFailure(state::handle)
                 }
             },
@@ -116,7 +117,7 @@ fun HistoricalTimelineScreen(state: AppState, back: () -> Unit) {
                         .onSuccess {
                             events = events.filterNot { it.id == target.id }
                             selected = null
-                            state.notify("Repère historique supprimé")
+                            state.notify("Repère historique supprimé", cue = Cue.REMOVE)
                         }.onFailure(state::handle)
                 }
             }

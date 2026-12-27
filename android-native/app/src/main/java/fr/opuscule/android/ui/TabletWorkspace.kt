@@ -1,5 +1,7 @@
 package fr.opuscule.android.ui
 
+import fr.opuscule.android.Feel
+import fr.opuscule.android.Cue
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -185,7 +187,7 @@ internal fun TabletWorkspace(state: AppState) {
                                 val active = view == WorkspaceView.FILE && selected == id
                                 Row(
                                     Modifier.height(36.dp).clip(RoundedCornerShape(12.dp)).background(if (active) OpusculeSoft else Color.Transparent)
-                                        .clickable(role = Role.Tab) { open(id) }.padding(start = 13.dp, end = 3.dp),
+                                        .clickable(role = Role.Tab) { Feel.play(Cue.TAP); open(id) }.padding(start = 13.dp, end = 3.dp),
                                     verticalAlignment = Alignment.CenterVertically,
                                 ) {
                                     Text(name, Modifier.widthIn(max = 170.dp), maxLines = 1, overflow = TextOverflow.Ellipsis,
@@ -232,7 +234,7 @@ private fun Place(item: WorkspaceView, active: Boolean, open: () -> Unit) {
     val tint = if (active) Opuscule else Ink
     Row(
         Modifier.fillMaxWidth().height(40.dp).clip(RoundedCornerShape(12.dp)).background(if (active) Opuscule.copy(alpha = .13f) else Color.Transparent)
-            .selectable(active, role = Role.Tab, onClick = open).padding(horizontal = 11.dp),
+            .selectable(active, role = Role.Tab) { Feel.play(Cue.TAP); open() }.padding(horizontal = 11.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(item.icon, null, tint = if (active) Opuscule else Muted, modifier = Modifier.size(20.dp))
@@ -244,7 +246,7 @@ private fun Place(item: WorkspaceView, active: Boolean, open: () -> Unit) {
 private fun RailButton(icon: ImageVector, label: String, active: Boolean, open: () -> Unit) {
     Box(
         Modifier.size(44.dp).clip(RoundedCornerShape(14.dp)).background(if (active) Opuscule.copy(alpha = .13f) else Color.Transparent)
-            .selectable(active, role = Role.Tab, onClick = open),
+            .selectable(active, role = Role.Tab) { Feel.play(Cue.TAP); open() },
         contentAlignment = Alignment.Center,
     ) { Icon(icon, label, tint = if (active) Opuscule else Muted, modifier = Modifier.size(22.dp)) }
 }

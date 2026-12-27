@@ -6,6 +6,7 @@ import FileHistoryControls, { useFileHistoryActions } from './FileHistoryControl
 import * as api from '../api'
 import { useFileScrollRestoration } from '../utils/useFileScrollRestoration'
 import { loadReviewSession, saveReviewSession } from '../utils/reviewSessionMemory'
+import { feel } from '../utils/feel'
 
 const AUTOSAVE_DELAY = 800
 const REVIEW_LIMIT = 12
@@ -116,7 +117,7 @@ export default function QuestionnaireEditor() {
       setRevealed(false)
       setSessionStartedAt(Date.now())
       if (typeof window !== 'undefined' && window.matchMedia('(max-width: 768px)').matches) setMode('preview')
-      toast(`${result.questions.length} question(s) chargee(s)`)
+      toast(`${result.questions.length} question(s) chargée(s)`)
     } catch (err) {
       toast(err.message, 'error')
     }
@@ -124,6 +125,7 @@ export default function QuestionnaireEditor() {
 
   const recordResult = useCallback(async (correct) => {
     if (!currentQuestion) return
+    feel(currentIndex + 1 >= session.length ? 'finish' : correct ? 'done' : 'retry')
     try {
       await api.saveQuestionnaireResult({
         question_key: currentQuestion.question_key,
@@ -162,7 +164,7 @@ export default function QuestionnaireEditor() {
       setSession(previous => previous.filter((_, index) => index !== currentIndex))
       setAnswer('')
       setRevealed(false)
-      toast('Question supprimée du questionnaire')
+      toast('Question supprimée du questionnaire', 'success', 'remove')
     } catch (err) {
       toast(err.message, 'error')
     }
@@ -185,7 +187,7 @@ export default function QuestionnaireEditor() {
       setContent(formatted)
       triggerSave(formatted)
       setSourceModalOpen(false)
-      toast(`${selectedFiles.length} fichier(s) lie(s) au questionnaire`)
+      toast(`${selectedFiles.length} fichier(s) lié(s) au questionnaire`)
     } catch (err) {
       toast(`JSON invalide : ${err.message}`, 'error')
     }
@@ -577,7 +579,7 @@ function QuizPanel({
                     key={choice}
                     type="button"
                     className={answer === choice ? 'active' : ''}
-                    onClick={() => setAnswer(choice)}
+                    onClick={() => { feel('tap'); setAnswer(choice) }}
                   >
                     {choice}
                   </button>
@@ -615,7 +617,7 @@ function QuizPanel({
             {!revealed ? (
               <>
                 <span className="quiz-mental-hint">Pense à ta réponse, puis retourne la carte.</span>
-                <button type="button" className="btn-primary quiz-reveal-btn" onClick={() => setRevealed(true)}>
+                <button type="button" className="btn-primary quiz-reveal-btn" onClick={() => { feel('tap'); setRevealed(true) }}>
                   <Icon name="eye" size={18} /> Afficher la solution
                 </button>
               </>

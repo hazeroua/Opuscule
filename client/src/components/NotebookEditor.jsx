@@ -8,6 +8,7 @@ import { cleanHtml, cleanZone } from '../utils/notebookHtml'
 import { convertZone, leaveQuote, pasteText, typedMarkdown } from '../utils/notebookTyping'
 import { PenButtons, penActions, penKey, penSourceName, penSources, savePenActions } from '../utils/notebookPen'
 import './NotebookEditor.css'
+import { feel } from '../utils/feel'
 
 const pens = { pen: 'Stylo', highlighter: 'Fluo', pencil: 'Crayon', eraser: 'Gomme', line: 'Trait droit', circle: 'Cercle', rectangle: 'Rectangle' }
 const paperKinds = { plain: 'Uni', lined: 'Lignes', dots: 'Points', grid: 'Quadrillage' }
@@ -249,6 +250,7 @@ function NotebookSession({ file, saveFile, toast, readOnly }) {
   }
 
   function switchPage(index) {
+    if (index !== pageIndex) feel('page')
     releaseEditor()
     setPhotoId(null)
     history.current = { undo: [], redo: [], step: '', time: 0 }

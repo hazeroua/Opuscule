@@ -1,5 +1,7 @@
 package fr.opuscule.android.ui
 
+import fr.opuscule.android.Feel
+import fr.opuscule.android.Cue
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -210,11 +212,11 @@ private fun IdeasScreen(state: AppState, back: () -> Unit) {
         }
     }
     if (adding) SimpleCreateDialog("Nouvelle idée", "Votre idée", { adding = false }) { content, _, _ ->
-        scope.launch { runCatching { state.api.createIdea(token, content) }.onSuccess { adding = false; state.notify("Idée semée"); load() }.onFailure(state::handle) }
+        scope.launch { runCatching { state.api.createIdea(token, content) }.onSuccess { adding = false; state.notify("Idée semée", cue = Cue.DROP); load() }.onFailure(state::handle) }
     }
     deleting?.let { idea ->
         ConfirmDeleteDialog("Supprimer cette idée ?", "Cette graine sera retirée définitivement.", { deleting = null }) {
-            scope.launch { runCatching { state.api.deleteIdea(token, idea.id) }.onSuccess { deleting = null; state.notify("Idée supprimée"); load() }.onFailure(state::handle) }
+            scope.launch { runCatching { state.api.deleteIdea(token, idea.id) }.onSuccess { deleting = null; state.notify("Idée supprimée", cue = Cue.REMOVE); load() }.onFailure(state::handle) }
         }
     }
 }
@@ -246,11 +248,11 @@ private fun QuotesScreen(state: AppState, back: () -> Unit) {
         }
     }
     if (adding) SimpleCreateDialog("Nouvelle citation", "Citation", { adding = false }, secondaryLabel = "Auteur", thirdLabel = "Source") { quote, author, source ->
-        scope.launch { runCatching { state.api.createQuote(token, quote, author, source) }.onSuccess { adding = false; state.notify("Citation ajoutée"); load() }.onFailure(state::handle) }
+        scope.launch { runCatching { state.api.createQuote(token, quote, author, source) }.onSuccess { adding = false; state.notify("Citation ajoutée", cue = Cue.DROP); load() }.onFailure(state::handle) }
     }
     deleting?.let { quote ->
         ConfirmDeleteDialog("Supprimer cette citation ?", "Elle disparaîtra de votre bibliothèque intérieure.", { deleting = null }) {
-            scope.launch { runCatching { state.api.deleteQuote(token, quote.id) }.onSuccess { deleting = null; state.notify("Citation supprimée"); load() }.onFailure(state::handle) }
+            scope.launch { runCatching { state.api.deleteQuote(token, quote.id) }.onSuccess { deleting = null; state.notify("Citation supprimée", cue = Cue.REMOVE); load() }.onFailure(state::handle) }
         }
     }
 }
@@ -312,11 +314,11 @@ private fun FactsScreen(state: AppState, back: () -> Unit) {
         }
     }
     if (adding) SimpleCreateDialog("Nouveau fact check", "Affirmation à vérifier", { adding = false }, secondaryLabel = "Source", thirdLabel = "Notes") { claim, source, notes ->
-        scope.launch { runCatching { state.api.createFact(token, claim, source, notes) }.onSuccess { adding = false; state.notify("Enquête ajoutée"); load() }.onFailure(state::handle) }
+        scope.launch { runCatching { state.api.createFact(token, claim, source, notes) }.onSuccess { adding = false; state.notify("Enquête ajoutée", cue = Cue.DROP); load() }.onFailure(state::handle) }
     }
     deleting?.let { fact ->
         ConfirmDeleteDialog("Supprimer cette enquête ?", "L’affirmation, sa source et son verdict seront supprimés.", { deleting = null }) {
-            scope.launch { runCatching { state.api.deleteFact(token, fact.id) }.onSuccess { deleting = null; state.notify("Fact check supprimé"); load() }.onFailure(state::handle) }
+            scope.launch { runCatching { state.api.deleteFact(token, fact.id) }.onSuccess { deleting = null; state.notify("Fact check supprimé", cue = Cue.REMOVE); load() }.onFailure(state::handle) }
         }
     }
 }
@@ -348,7 +350,7 @@ private fun TodosScreen(state: AppState, back: () -> Unit) {
                         items(group, key = Todo::id) { row ->
                             TodoActionCard(
                                 row,
-                                toggle = { scope.launch { runCatching { state.api.toggleTodo(token, row) }.onSuccess { state.notify(if (row.status == "done") "Tâche rouverte" else "Tâche accomplie"); load() }.onFailure(state::handle) } },
+                                toggle = { scope.launch { runCatching { state.api.toggleTodo(token, row) }.onSuccess { state.notify(if (row.status == "done") "Tâche rouverte" else "Tâche accomplie", cue = if (row.status == "done") Cue.TAP else Cue.DONE); load() }.onFailure(state::handle) } },
                                 edit = { editing = row },
                                 delete = { deleting = row },
                             )
@@ -366,11 +368,11 @@ private fun TodosScreen(state: AppState, back: () -> Unit) {
         thirdLabel = "Notes",
         secondaryDefault = LocalDate.now().toString(),
     ) { title, date, notes ->
-        scope.launch { runCatching { state.api.createTodo(token, title, date, notes) }.onSuccess { adding = false; state.notify("Tâche planifiée"); load() }.onFailure(state::handle) }
+        scope.launch { runCatching { state.api.createTodo(token, title, date, notes) }.onSuccess { adding = false; state.notify("Tâche planifiée", cue = Cue.DROP); load() }.onFailure(state::handle) }
     }
     deleting?.let { todo ->
         ConfirmDeleteDialog("Supprimer cette tâche ?", "Cette action ne pourra pas être annulée.", { deleting = null }) {
-            scope.launch { runCatching { state.api.deleteTodo(token, todo.id) }.onSuccess { deleting = null; state.notify("Tâche supprimée"); load() }.onFailure(state::handle) }
+            scope.launch { runCatching { state.api.deleteTodo(token, todo.id) }.onSuccess { deleting = null; state.notify("Tâche supprimée", cue = Cue.REMOVE); load() }.onFailure(state::handle) }
         }
     }
     editing?.let { todo ->
@@ -446,6 +448,12 @@ private fun AgendaScreen(state: AppState, back: () -> Unit) {
                 val done = data!!.checks.any { it.practiceId == practice.id && it.entryDate == selected.toString() && it.done }
                 Row(Modifier.fillMaxWidth().padding(vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
                     Row(Modifier.weight(1f).clickable {
+                        // La dernière habitude du jour referme la journée.
+                        val others = data!!.practices.filter { it.active && it.id != practice.id }
+                        val complete = !done && others.isNotEmpty() && others.all { other ->
+                            data!!.checks.any { it.practiceId == other.id && it.entryDate == selected.toString() && it.done }
+                        }
+                        Feel.play(if (complete) Cue.FINISH else if (done) Cue.TAP else Cue.DONE)
                         scope.launch {
                             runCatching { state.api.checkPractice(token, practice.id, selected.toString(), !done) }
                                 .onSuccess { load() }.onFailure(state::handle)
@@ -474,7 +482,7 @@ private fun AgendaScreen(state: AppState, back: () -> Unit) {
         }
     }
     if (addingPractice) SimpleCreateDialog("Nouvelle habitude", "Nom de l’habitude", { addingPractice = false }) { title, _, _ ->
-        scope.launch { runCatching { state.api.createPractice(token, title) }.onSuccess { addingPractice = false; load() }.onFailure(state::handle) }
+        scope.launch { runCatching { state.api.createPractice(token, title) }.onSuccess { addingPractice = false; Feel.play(Cue.DROP); load() }.onFailure(state::handle) }
     }
     editingPractice?.let { practice ->
         SimpleCreateDialog("Modifier l’habitude", "Nom de l’habitude", { editingPractice = null }, primaryDefault = practice.title, saveLabel = "Enregistrer") { title, _, _ ->
@@ -483,12 +491,12 @@ private fun AgendaScreen(state: AppState, back: () -> Unit) {
     }
     deletingPractice?.let { practice ->
         ConfirmDeleteDialog("Supprimer cette habitude ?", "Son historique de coches sera supprimé.", { deletingPractice = null }) {
-            scope.launch { runCatching { state.api.deletePractice(token, practice.id) }.onSuccess { deletingPractice = null; state.notify("Habitude supprimée"); load() }.onFailure(state::handle) }
+            scope.launch { runCatching { state.api.deletePractice(token, practice.id) }.onSuccess { deletingPractice = null; state.notify("Habitude supprimée", cue = Cue.REMOVE); load() }.onFailure(state::handle) }
         }
     }
     deletingEvent?.let { event ->
         ConfirmDeleteDialog("Supprimer cet événement ?", "Il sera retiré de votre agenda.", { deletingEvent = null }) {
-            scope.launch { runCatching { state.api.deleteAgendaEvent(token, event.id) }.onSuccess { deletingEvent = null; state.notify("Événement supprimé"); load() }.onFailure(state::handle) }
+            scope.launch { runCatching { state.api.deleteAgendaEvent(token, event.id) }.onSuccess { deletingEvent = null; state.notify("Événement supprimé", cue = Cue.REMOVE); load() }.onFailure(state::handle) }
         }
     }
     editingEvent?.let { event ->
@@ -505,7 +513,7 @@ private fun AgendaScreen(state: AppState, back: () -> Unit) {
         "Nouvel événement", "Titre", { addingEvent = false },
         secondaryLabel = "Date AAAA-MM-JJ", thirdLabel = "Notes", secondaryDefault = selected.toString(),
     ) { title, date, notes ->
-        scope.launch { runCatching { state.api.createAgendaEvent(token, title, date, notes) }.onSuccess { addingEvent = false; state.notify("Événement ajouté"); load() }.onFailure(state::handle) }
+        scope.launch { runCatching { state.api.createAgendaEvent(token, title, date, notes) }.onSuccess { addingEvent = false; state.notify("Événement ajouté", cue = Cue.DROP); load() }.onFailure(state::handle) }
     }
 }
 

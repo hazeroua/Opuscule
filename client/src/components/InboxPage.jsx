@@ -53,7 +53,7 @@ function ResourcesSection() {
       setForm({ url: '', title: '', type: 'article', notes: '' })
       setShowForm(false)
       await load()
-      toast('Ressource ajoutée')
+      toast('Ressource ajoutée', 'success', 'drop')
     } catch (err) {
       toast(err.message, 'error')
     }
@@ -68,7 +68,7 @@ function ResourcesSection() {
   const handleDelete = async (id) => {
     await api.deleteResource(id)
     setResources(prev => prev.filter(r => r.id !== id))
-    toast('Supprimé')
+    toast('Supprimé', 'success', 'remove')
   }
 
   // Auto-detect type from URL
@@ -234,7 +234,7 @@ function IdeasSection() {
       setDraft('')
       localStorage.removeItem('inbox-draft')
       textareaRef.current?.focus()
-      toast('Idée capturée')
+      toast('Idée capturée', 'success', 'drop')
     } catch (err) {
       toast(err.message, 'error')
     }
@@ -247,7 +247,7 @@ function IdeasSection() {
   const handleDelete = async (id) => {
     await api.deleteIdea(id)
     setIdeas(prev => prev.filter(i => i.id !== id))
-    toast('Supprimé')
+    toast('Supprimé', 'success', 'remove')
   }
 
   const startEdit = (idea) => {

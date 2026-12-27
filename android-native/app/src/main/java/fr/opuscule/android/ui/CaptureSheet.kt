@@ -1,5 +1,6 @@
 package fr.opuscule.android.ui
 
+import fr.opuscule.android.Cue
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -195,6 +196,7 @@ fun QuickCaptureSheet(state: AppState, dismiss: () -> Unit) {
                                     CaptureKind.FACT -> "Enquête ouverte"
                                     CaptureKind.TODO -> "Tâche ajoutée"
                                 },
+                                cue = Cue.DROP,
                             )
                             dismiss()
                         }.onFailure(state::handle)

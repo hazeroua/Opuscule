@@ -1,5 +1,9 @@
 package fr.opuscule.android.ui
 
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.material3.Switch
+import fr.opuscule.android.Feel
+import fr.opuscule.android.Cue
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivity
 import androidx.compose.animation.AnimatedContent
@@ -326,7 +330,7 @@ private fun OpusculeDock(backdrop: GlassBackdrop, selected: RootTab, select: (Ro
                 val tint by animateColorAsState(if (active) Opuscule else Ink.copy(alpha = .72f), label = "dock-tint")
                 val pill by animateColorAsState(Opuscule.copy(alpha = if (active) .14f else 0f), label = "dock-pill")
                 Column(
-                    Modifier.weight(1f).fillMaxHeight().clip(shape).background(pill).selectable(active, role = Role.Tab) { select(item) },
+                    Modifier.weight(1f).fillMaxHeight().clip(shape).background(pill).selectable(active, role = Role.Tab) { Feel.play(Cue.TAP); select(item) },
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterVertically),
                 ) {
@@ -337,7 +341,7 @@ private fun OpusculeDock(backdrop: GlassBackdrop, selected: RootTab, select: (Ro
         }
         Box(
             Modifier.size(66.dp).shadow(12.dp, CircleShape, ambientColor = Opuscule, spotColor = Opuscule).clip(CircleShape).background(Opuscule)
-                .clickable(role = Role.Button) { select(RootTab.CAPTURE) },
+                .clickable(role = Role.Button) { Feel.play(Cue.TAP); select(RootTab.CAPTURE) },
             contentAlignment = Alignment.Center,
         ) { Icon(Glyphs.Add, "Capturer", tint = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.size(26.dp)) }
     }
@@ -390,7 +394,7 @@ internal fun SettingsScreen(state: AppState, onBack: () -> Unit) {
             SurfaceGroup {
                 ActionRow(
                     "Apparence",
-                    "$themeLabel · ${(state.interfaceZoom * 100).toInt()} % · Police et densité",
+                    "$themeLabel · ${(state.interfaceZoom * 100).toInt()} % · Police, densité, sons",
                     Glyphs.TipsAndUpdates,
                     onClick = { appearanceVisible = true },
                 )
@@ -448,6 +452,15 @@ internal fun SettingsScreen(state: AppState, onBack: () -> Unit) {
                 SettingsChoice("Confort · éléments plus espacés", !state.compactInterface) {
                     state.updateCompactInterface(false)
                 }
+                SectionLabel("Sons et vibrations")
+                SettingsSwitch(Glyphs.Sound, "Sons", "Tâche faite, réponse, création, page tournée", Feel.sound) {
+                    Feel.updateSound(it)
+                    if (it) Feel.play(Cue.DONE)
+                }
+                SettingsSwitch(Glyphs.Vibration, "Vibrations", "Une touche légère sous le doigt", Feel.haptic) {
+                    Feel.updateHaptic(it)
+                    if (it) Feel.play(Cue.DONE)
+                }
                 PrimaryButton("Terminé", { appearanceVisible = false }, Modifier.fillMaxWidth())
                 Spacer(Modifier.height(8.dp))
             }
@@ -488,6 +501,22 @@ internal fun SettingsScreen(state: AppState, onBack: () -> Unit) {
                 Spacer(Modifier.height(8.dp))
             }
         }
+    }
+}
+
+@Composable
+private fun SettingsSwitch(icon: ImageVector, label: String, detail: String, checked: Boolean, change: (Boolean) -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().clip(androidx.compose.foundation.shape.RoundedCornerShape(15.dp)).background(Surface)
+            .toggleable(checked, role = Role.Switch, onValueChange = change).padding(horizontal = 15.dp, vertical = 9.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(icon, null, tint = Opuscule, modifier = Modifier.size(22.dp))
+        Column(Modifier.weight(1f).padding(horizontal = 13.dp)) {
+            Text(label, style = MaterialTheme.typography.labelLarge)
+            Text(detail, color = Muted, style = MaterialTheme.typography.bodySmall)
+        }
+        Switch(checked, null)
     }
 }
 

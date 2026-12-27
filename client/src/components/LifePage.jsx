@@ -67,7 +67,7 @@ export default function LifePage() {
       setQuotes(prev => [created, ...prev])
       setForm({ quote: '', author: '', source: '', notes: '', tags: '' })
       setShowQuoteForm(false)
-      toast('Citation ajoutée')
+      toast('Citation ajoutée', 'success', 'drop')
     } catch (err) {
       toast(err.message, 'error')
     }
@@ -76,7 +76,7 @@ export default function LifePage() {
   async function removeQuote(id) {
     await api.deleteQuote(id)
     setQuotes(prev => prev.filter(q => q.id !== id))
-    toast('Citation supprimée')
+    toast('Citation supprimée', 'success', 'remove')
   }
 
   async function addFactCheck(e) {
@@ -87,7 +87,7 @@ export default function LifePage() {
       setFactChecks(prev => [created, ...prev])
       setFactForm({ claim: '', source: '', notes: '', tags: '' })
       setShowFactForm(false)
-      toast('Idée ajoutée au fact check')
+      toast('Idée ajoutée au fact check', 'success', 'drop')
     } catch (err) {
       toast(err.message, 'error')
     }
@@ -105,7 +105,7 @@ export default function LifePage() {
   async function removeFactCheck(id) {
     await api.deleteFactCheck(id)
     setFactChecks(prev => prev.filter(f => f.id !== id))
-    toast('Idée supprimée')
+    toast('Idée supprimée', 'success', 'remove')
   }
 
   return (

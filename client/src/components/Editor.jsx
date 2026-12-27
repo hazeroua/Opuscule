@@ -20,6 +20,7 @@ import { useFileScrollRestoration } from '../utils/useFileScrollRestoration'
 import { loadReviewSession, saveReviewSession } from '../utils/reviewSessionMemory'
 import * as api from '../api'
 import CloudCollaborationBar from './CloudCollaborationBar'
+import { feel } from '../utils/feel'
 
 const AUTOSAVE_DELAY = 800
 const markdownZoomOptions = [70, 85, 100, 115, 130, 150, 175, 200]
@@ -537,6 +538,7 @@ function LinkedQuizLauncher({ currentFile }) {
 
   const recordResult = useCallback(async (correct) => {
     if (!currentQuestion) return
+    feel(currentIndex + 1 >= session.length ? 'finish' : correct ? 'done' : 'retry')
     try {
       await api.saveQuestionnaireResult({
         question_key: currentQuestion.question_key,
@@ -606,7 +608,7 @@ function LinkedQuizLauncher({ currentFile }) {
                         key={choice}
                         type="button"
                         className={answer === choice ? 'active' : ''}
-                        onClick={() => setAnswer(choice)}
+                        onClick={() => { feel('tap'); setAnswer(choice) }}
                       >
                         {choice}
                       </button>
@@ -633,7 +635,7 @@ function LinkedQuizLauncher({ currentFile }) {
                 {!revealed ? (
                   <>
                     <span className="quiz-mental-hint">Pense à ta réponse, puis retourne la carte.</span>
-                    <button type="button" className="btn-primary quiz-reveal-btn" onClick={() => setRevealed(true)}>
+                    <button type="button" className="btn-primary quiz-reveal-btn" onClick={() => { feel('tap'); setRevealed(true) }}>
                       <Icon name="eye" size={18} /> Afficher la solution
                     </button>
                   </>

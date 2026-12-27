@@ -23,7 +23,7 @@ export default function Trash() {
     try {
       const result = await api.restoreTrashItem(item.id)
       await Promise.all([loadTree(), loadTrash()])
-      toast(`« ${result.name} » restauré`)
+      toast(`« ${result.name} » restauré`, 'success', 'drop')
     } catch (err) { toast(err.message, 'error') }
     finally { setBusyId(null) }
   }
@@ -36,7 +36,7 @@ export default function Trash() {
     try {
       await api.permanentlyDeleteTrashItem(item.id)
       await loadTrash()
-      toast('Suppression définitive effectuée')
+      toast('Suppression définitive effectuée', 'success', 'remove')
     } catch (err) { toast(err.message, 'error') }
     finally { setBusyId(null) }
   }
@@ -48,7 +48,7 @@ export default function Trash() {
     try {
       await api.emptyTrash()
       setItems([])
-      toast('Corbeille vidée')
+      toast('Corbeille vidée', 'success', 'remove')
     } catch (err) { toast(err.message, 'error') }
     finally { setBusyId(null) }
   }

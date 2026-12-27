@@ -3,6 +3,7 @@ import { useApp } from '../context/useApp'
 import Icon from './Icons'
 import * as api from '../api'
 import { getLogicalDay } from '../hooks/useAppUsageTracker'
+import { feel } from '../utils/feel'
 
 const ACTIVITIES = [
   { id: 'reading', label: 'Lecture', icon: 'journal' },
@@ -93,7 +94,7 @@ export default function Timer() {
 
   const stop = useCallback(() => {
     setRunning(false)
-    if (seconds >= 10) setPendingSave(true)
+    if (seconds >= 10) { feel('bell'); setPendingSave(true) }
     else setSeconds(0)
   }, [seconds])
 
@@ -130,7 +131,7 @@ export default function Timer() {
   const deleteSession = useCallback(async (id) => {
     await api.deleteTimerSession(id)
     await loadData()
-    toast('Session supprimée')
+    toast('Session supprimée', 'success', 'remove')
   }, [toast])
 
   return (
@@ -152,7 +153,7 @@ export default function Timer() {
       {!pendingSave ? (
         <div className="timer-controls">
           {!running ? (
-            <button className="btn-primary timer-start" onClick={() => setRunning(true)}>
+            <button className="btn-primary timer-start" onClick={() => { feel('bell'); setRunning(true) }}>
               <Icon name="play" size={18} /> Démarrer
             </button>
           ) : (

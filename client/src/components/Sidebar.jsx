@@ -37,7 +37,7 @@ export default function Sidebar() {
     if (!window.confirm(`Mettre ${ids.length} élément(s) sélectionné(s) à la corbeille ?\n\nIls pourront être restaurés pendant 30 jours.`)) return
     try {
       const result = await batchTrashFiles(ids)
-      toast(`${result.selected} élément(s) placé(s) dans la corbeille`)
+      toast(`${result.selected} élément(s) placé(s) dans la corbeille`, 'success', 'remove')
       setSelectedIds(new Set())
       setSelectionMode(false)
     } catch (error) {

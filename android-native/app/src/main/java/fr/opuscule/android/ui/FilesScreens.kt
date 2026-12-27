@@ -1,5 +1,7 @@
 package fr.opuscule.android.ui
 
+import fr.opuscule.android.Feel
+import fr.opuscule.android.Cue
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.background
@@ -212,6 +214,7 @@ internal fun FilesScreen(
         FileNameDialog(kind, parent?.name, dismiss = { creation = null }) { title ->
             runCatching { state.api.createFile(token, title, kind, parent?.id) }
                 .onSuccess { id ->
+                    Feel.play(Cue.DROP)
                     creation = null
                     if (parent != null && parent.id !in expanded) expanded = ArrayList(expanded + parent.id)
                     load()

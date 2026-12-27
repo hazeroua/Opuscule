@@ -235,6 +235,7 @@ Contenu Markdown avec [[liens-wiki]] et #tags inline...
 
 - Dark/light via `document.documentElement.setAttribute('data-theme', ...)`
 - CSS variables dans `:root` et `[data-theme="light"]` dans `index.css`; charpente et composants de base dans `design.css` (chargé après)
+- Sons et vibrations (quand en mettre, lequel choisir) : voir « Sons et vibrations » dans `AGENTS.md`
 - Direction artistique, logo, icônes et verre : voir « Direction artistique » dans `AGENTS.md`. Nouvelle vue ou nouveau type de fichier : l'ajouter dans `client/src/utils/features.js` (palette Ctrl+K, onglets, arbre)
 - Persisté dans `localStorage` sous la clé `pw-theme`
 

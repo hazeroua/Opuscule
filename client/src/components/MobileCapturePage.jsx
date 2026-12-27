@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useApp } from '../context/useApp'
 import * as api from '../api'
+import { feel } from '../utils/feel'
 
 const MODES = [
   ['idea', 'Idée', 'Une pensée rapide avant qu’elle disparaisse.'],
@@ -53,7 +54,7 @@ function SimpleCapture({ type, toast }) {
       if (type === 'fact') await api.createFactCheck({ ...form, tags: [] })
       if (type === 'todo') await api.createTodo(form)
       setForm(empty)
-      toast(type === 'todo' ? 'Tâche ajoutée' : 'Capture enregistrée')
+      toast(type === 'todo' ? 'Tâche ajoutée' : 'Capture enregistrée', 'success', 'drop')
     } catch (err) { toast(err.message, 'error') }
     finally { setSaving(false) }
   }
@@ -101,6 +102,9 @@ function AgendaCapture({ toast }) {
   useEffect(() => { load() }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
   async function toggle(practice) {
+    const nextDone = !checked.has(practice.id)
+    const complete = nextDone && practices.length > 1 && practices.every(item => item.id === practice.id || checked.has(item.id))
+    feel(complete ? 'finish' : nextDone ? 'done' : 'tap')
     try {
       await api.setPracticeCheck(practice.id, { entry_date: dashboard.today, done: !checked.has(practice.id) })
       await load()
@@ -113,7 +117,7 @@ function AgendaCapture({ toast }) {
       await api.createPractice({ title: title.trim() })
       setTitle('')
       await load()
-      toast('Habitude ajoutée')
+      toast('Habitude ajoutée', 'success', 'drop')
     } catch (err) { toast(err.message, 'error') }
   }
 

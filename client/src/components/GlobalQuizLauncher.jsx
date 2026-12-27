@@ -3,6 +3,7 @@ import { useApp } from '../context/useApp'
 import Icon from './Icons'
 import * as api from '../api'
 import { recordActorReview, removeQuestionFromQuestionnaire, setReviewItemRequireChange } from '../utils/questionnaireFile'
+import { feel } from '../utils/feel'
 
 export default function GlobalQuizLauncher() {
   const { tree, dispatch, toast, openFile, openFileId } = useApp()
@@ -63,7 +64,7 @@ export default function GlobalQuizLauncher() {
       setStartedAt(Date.now())
       setSessionResults([])
       setStopped(false)
-      toast(`${result.questions.length} question(s) chargee(s)`)
+      toast(`${result.questions.length} question(s) chargée(s)`)
     } catch (err) {
       toast(err.message, 'error')
     } finally {
@@ -96,6 +97,7 @@ export default function GlobalQuizLauncher() {
 
   const recordResult = useCallback(async (correct) => {
     if (!currentQuestion) return
+    feel(currentIndex + 1 >= session.length ? 'finish' : correct ? 'done' : 'retry')
     try {
       const resultPayload = {
         question_key: currentQuestion.question_key,
@@ -181,7 +183,7 @@ export default function GlobalQuizLauncher() {
       setAnswer('')
       setRevealed(false)
       if (openFileId === file.id) await openFile(file.id)
-      toast('Question supprimée du questionnaire')
+      toast('Question supprimée du questionnaire', 'success', 'remove')
     } catch (err) {
       toast(err.message, 'error')
     }
@@ -288,7 +290,7 @@ export default function GlobalQuizLauncher() {
                           key={choice}
                           type="button"
                           className={answer === choice ? 'active' : ''}
-                          onClick={() => setAnswer(choice)}
+                          onClick={() => { feel('tap'); setAnswer(choice) }}
                         >
                           {choice}
                         </button>
@@ -331,7 +333,7 @@ export default function GlobalQuizLauncher() {
                   {!revealed ? (
                     <>
                     <span className="quiz-mental-hint">Pense à ta réponse, puis retourne la carte.</span>
-                    <button type="button" className="btn-primary quiz-reveal-btn" onClick={() => setRevealed(true)}>
+                    <button type="button" className="btn-primary quiz-reveal-btn" onClick={() => { feel('tap'); setRevealed(true) }}>
                       <Icon name="eye" size={18} /> Afficher la solution
                     </button>
                   </>

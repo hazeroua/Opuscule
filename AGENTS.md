@@ -130,6 +130,22 @@ Contenu Markdown avec [[liens-wiki]] et #tags inline...
   Android 13+, flou sur Android 12, teinte translucide avant). Toujours garder un repli.
 - `IdentityTest` rend les écrans principaux Android dans `app/build/identity-shots`.
 
+## Sons et vibrations
+
+- Vocabulaire unique pour le web (`client/src/utils/feel.js`, `feel('done')`) et l'APK
+  (`Feel.kt`, `Feel.play(Cue.DONE)`). Les fichiers viennent de
+  `client/scripts/generate-sounds.py`, qui écrit les deux copies : ne pas les éditer à la main.
+- `done` accompli ou su, `retry` à revoir, `finish` série ou journée complète, `drop` créé ou
+  capturé, `remove` supprimé, `page` page de carnet, `bell` Focus (web), `lock` coffre (web),
+  `tap` et `error` vibration seule.
+- Un son marque un moment, jamais un geste courant : la navigation vibre au plus, l'écriture
+  (clavier, stylet) reste muette, un enregistrement coupe tout (`hush`, `Feel.hushed`).
+- Un seul retour par action, au moment du geste. Pour un message, le passer en dernier argument :
+  `toast(message, 'success', 'drop')`, `state.notify(message, cue = Cue.DROP)`. Les erreurs
+  vibrent déjà d'elles-mêmes.
+- Deux réglages séparés, actifs par défaut : palette Ctrl+K sur le web, Réglages → Apparence sur
+  Android. Le mode silencieux de l'appareil est respecté sur Android, et un échec audio reste muet.
+
 ## Navigation et panneau Fonctionnalites
 
 - La sidebar garde l'arbre de fichiers comme surface principale.

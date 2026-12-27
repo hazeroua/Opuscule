@@ -1,5 +1,7 @@
 package fr.opuscule.android.ui
 
+import fr.opuscule.android.Feel
+import fr.opuscule.android.Cue
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -268,6 +270,7 @@ fun TodayScreen(
                             if (rated[occurrenceKey] == true) return@KnowledgeSectionPage
                             rated[occurrenceKey] = true
                             completed += 1
+                            Feel.play(if (cursor == section.items.lastIndex) Cue.FINISH else if (known) Cue.DONE else Cue.RETRY)
                             transitionDirections[section.id] = if (known) 1 else -1
                             sectionCursors[section.id] = cursor + 1
                             if (item is KnowledgeItem.Recall) {
@@ -349,7 +352,7 @@ fun TodayScreen(
                                     }
                                     if (remaining.isEmpty()) null else section.copy(items = remaining)
                                 }
-                                state.notify("Question supprimée")
+                                state.notify("Question supprimée", cue = Cue.REMOVE)
                             }
                             .onFailure(state::handle)
                     }
@@ -377,7 +380,7 @@ fun TodayScreen(
                                     }
                                     if (remaining.isEmpty()) null else section.copy(items = remaining)
                                 }
-                                state.notify("Repère historique supprimé")
+                                state.notify("Repère historique supprimé", cue = Cue.REMOVE)
                             }
                             .onFailure(state::handle)
                     }
@@ -745,7 +748,7 @@ private fun RecallSwipePage(
             ) {
                 Text(question.prompt, style = MaterialTheme.typography.titleLarge)
                 if (!revealed && hasChoices) {
-                    ReviewChoiceList(question, selectedChoice, false) { selectedChoice = it }
+                    ReviewChoiceList(question, selectedChoice, false) { selectedChoice = it; Feel.play(Cue.TAP) }
                 }
                 if (revealed && hasChoices) {
                     ReviewChoiceResult(question, selectedChoice)
@@ -770,7 +773,7 @@ private fun RecallSwipePage(
             if (!revealed) {
                 PrimaryButton(
                     if (hasChoices) "Valider mon choix" else "Afficher la réponse",
-                    reveal,
+                    { Feel.play(Cue.TAP); reveal() },
                     Modifier.fillMaxWidth(),
                     enabled = !hasChoices || selectedChoice != null,
                 )

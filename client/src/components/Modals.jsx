@@ -60,7 +60,7 @@ function NoteToNotebookModal({ modal, hideModal }) {
       await loadTree()
       await openFile(file.id)
       hideModal()
-      toast(`Carnet « ${file.name.replace(/\.json$/i, '')} » créé. La note est conservée.`)
+      toast(`Carnet « ${file.name.replace(/\.json$/i, '')} » créé. La note est conservée.`, 'success', 'drop')
     } catch (error) { toast(error.message, 'error'); setConverting(false) }
   }
   return <div className="modal" role="dialog" aria-label="Transformer en carnet">
@@ -89,7 +89,7 @@ function NewNotebookModal({ modal, hideModal }) {
       await loadTree()
       await openFile(file.id)
       hideModal()
-      toast(`Carnet « ${title} » créé`)
+      toast(`Carnet « ${title} » créé`, 'success', 'drop')
     } catch (error) { toast(error.message, 'error'); setSubmitting(false) }
   }
   return <div className="modal"><div className="modal-header"><h3>Nouveau carnet</h3><button className="icon-btn" onClick={hideModal}><Icon name="close" size={15} /></button></div><form className="modal-body" onSubmit={submit}><input ref={inputRef} className="modal-input" value={name} onChange={event => setName(event.target.value)} placeholder="Nom du carnet" /><p className="modal-hint">Texte, photos et dessin au stylet dans un même fichier.</p><div className="modal-actions"><button className="btn-primary" disabled={!name.trim() || submitting}>Créer</button><button type="button" className="btn-ghost" onClick={hideModal}>Annuler</button></div></form></div>
@@ -116,7 +116,7 @@ function NewActorNetworkModal({ modal, hideModal }) {
       await loadTree()
       await openFile(file.id)
       hideModal()
-      toast(`Réseau d’acteurs « ${baseName} » créé`)
+      toast(`Réseau d’acteurs « ${baseName} » créé`, 'success', 'drop')
     } catch (error) {
       toast(error.message, 'error')
       setSubmitting(false)
@@ -162,7 +162,7 @@ function NewSpreadsheetModal({ modal, hideModal }) {
       await loadTree()
       await openFile(file.id)
       hideModal()
-      toast(importFile ? `Classeur « ${file.name} » importé` : `Classeur « ${file.name} » créé`)
+      toast(importFile ? `Classeur « ${file.name} » importé` : `Classeur « ${file.name} » créé`, 'success', 'drop')
     } catch (err) {
       toast(err.message, 'error')
       setSubmitting(false)
@@ -232,7 +232,7 @@ function NewDefinitionsModal({ modal, hideModal }) {
       await loadTree()
       await openFile(f.id)
       hideModal()
-      toast(`Définitions « ${fileName} » créées`)
+      toast(`Définitions « ${fileName} » créées`, 'success', 'drop')
     } catch (err) {
       toast(err.message, 'error')
       setSubmitting(false)
@@ -290,7 +290,7 @@ function NewQuestionnaireModal({ modal, hideModal }) {
       await loadTree()
       await openFile(f.id)
       hideModal()
-      toast(`Questionnaire "${fileName}" créé`)
+      toast(`Questionnaire "${fileName}" créé`, 'success', 'drop')
     } catch (err) {
       toast(err.message, 'error')
       setSubmitting(false)
@@ -348,7 +348,7 @@ function NewGraphModal({ modal, hideModal }) {
       await loadTree()
       await openFile(f.id)
       hideModal()
-      toast(`Graphe "${fileName}" créé`)
+      toast(`Graphe "${fileName}" créé`, 'success', 'drop')
     } catch (err) {
       toast(err.message, 'error')
       setSubmitting(false)
@@ -404,7 +404,7 @@ function NewFileModal({ modal, hideModal }) {
       await loadTree()
       await openFile(f.id, { editorMode: 'split' })
       hideModal()
-      toast(`"${fileName}" créé`)
+      toast(`"${fileName}" créé`, 'success', 'drop')
     } catch (err) {
       toast(err.message, 'error')
       setSubmitting(false)
@@ -459,7 +459,7 @@ function NewFolderModal({ modal, hideModal }) {
       })
       await loadTree()
       hideModal()
-      toast(`Dossier "${name.trim()}" créé`)
+      toast(`Dossier "${name.trim()}" créé`, 'success', 'drop')
     } catch (err) {
       toast(err.message, 'error')
       setSubmitting(false)
@@ -510,7 +510,7 @@ function LockFolderModal({ modal, hideModal }) {
       await api.enableFolderEncryption(modal.data.id, password)
       await loadTree()
       hideModal()
-      toast('Chiffrement activé : le dossier reste ouvert dans cette session')
+      toast('Chiffrement activé : le dossier reste ouvert dans cette session', 'success', 'lock')
     } catch (err) {
       toast(err.message, 'error')
       setSubmitting(false)

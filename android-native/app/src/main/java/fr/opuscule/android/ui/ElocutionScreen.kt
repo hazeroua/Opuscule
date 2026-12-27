@@ -1,5 +1,6 @@
 package fr.opuscule.android.ui
 
+import fr.opuscule.android.Feel
 import android.Manifest
 import android.content.pm.PackageManager
 import android.media.MediaRecorder
@@ -142,6 +143,7 @@ private fun MobileElocutionExercise(state: AppState, exercise: ElocutionExercise
                 setAudioSamplingRate(44_100)
                 setOutputFile(file.absolutePath)
                 prepare(); start()
+                Feel.hushed = true
                 recorder = this
             }
             output = file; seconds = 0; recording = true
@@ -159,6 +161,7 @@ private fun MobileElocutionExercise(state: AppState, exercise: ElocutionExercise
         val file = output
         runCatching { recorder?.stop() }
         recorder?.release(); recorder = null; recording = false
+        Feel.hushed = false
         if (file != null && file.exists()) scope.launch {
             runCatching { state.api.uploadElocutionAudio(token, exercise.id, file, seconds.coerceAtLeast(1)) }
                 .onSuccess { state.notify("Enregistrement synchronisé"); reload() }
@@ -167,7 +170,7 @@ private fun MobileElocutionExercise(state: AppState, exercise: ElocutionExercise
         }
     }
     LaunchedEffect(recording) { while (recording && isActive) { delay(1_000); seconds++ } }
-    DisposableEffect(Unit) { onDispose { runCatching { recorder?.stop() }; recorder?.release(); output?.delete() } }
+    DisposableEffect(Unit) { onDispose { runCatching { recorder?.stop() }; recorder?.release(); Feel.hushed = false; output?.delete() } }
 
     Column(Modifier.fillMaxWidth().padding(17.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text(exercise.type.replace('_', ' ').replaceFirstChar(Char::uppercase), color = Opuscule, style = MaterialTheme.typography.labelMedium)

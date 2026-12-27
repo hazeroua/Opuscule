@@ -1,5 +1,7 @@
 package fr.opuscule.android.ui
 
+import fr.opuscule.android.Feel
+import fr.opuscule.android.Cue
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.os.SystemClock
@@ -243,6 +245,7 @@ internal fun NotebookScreen(
 
     fun openPage(index: Int) {
         stopFling()
+        if (index != pageIndex) Feel.play(Cue.PAGE)
         if (reading) {
             val target = frames[index].bounds
             val zoom = camera().zoom

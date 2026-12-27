@@ -193,7 +193,7 @@ export default function RoadTrips() {
         await api.createRoadTripNote(tripId, { lat: latlng.lat, lng: latlng.lng, title: '', body: '' })
         await load()
         setMobilePanel('edit') // sur mobile : file écrire la note
-        toast('Note posée sur la carte — écris-la dans le panneau')
+        toast('Note posée sur la carte — écris-la dans le panneau', 'success', 'drop')
       } else if (placement.type === 'note-move') {
         await api.updateRoadTripNote(placement.noteId, { lat: latlng.lat, lng: latlng.lng })
         await load()
@@ -201,7 +201,7 @@ export default function RoadTrips() {
       } else if (placement.type === 'photo') {
         await api.updateRoadTripPhoto(placement.photoId, { lat: latlng.lat, lng: latlng.lng })
         await load()
-        toast('Photo placée sur la carte')
+        toast('Photo placée sur la carte', 'success', 'drop')
       }
     } catch (err) {
       toast(err.message, 'error')
@@ -214,7 +214,7 @@ export default function RoadTrips() {
       await api.deleteRoadTrip(id)
       setTrips(prev => prev.filter(t => t.id !== id))
       setSelectedId(prev => prev === id ? null : prev)
-      toast('Road trip supprimé')
+      toast('Road trip supprimé', 'success', 'remove')
     } catch (err) {
       toast(err.message, 'error')
     }
@@ -688,7 +688,7 @@ function TripEditor({ trip, placement, onPatch, onDelete, onReload, onStory, onO
     try {
       await api.updateRoadTripPhoto(photo.id, { lat: point.lat, lng: point.lng })
       await onReload()
-      toast(`Photo épinglée à ${point.name}`)
+      toast(`Photo épinglée à ${point.name}`, 'success', 'drop')
     } catch (err) { toast(err.message, 'error') }
   }
   const unpinPhoto = async (photo) => {

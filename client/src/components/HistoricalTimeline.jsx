@@ -181,7 +181,7 @@ export default function HistoricalTimeline() {
       await loadEvents()
       setFocusId(saved.id)
       resetForm()
-      toast(editingId ? 'Date modifiée' : 'Date ajoutée')
+      toast(editingId ? 'Date modifiée' : 'Date ajoutée', 'success', 'drop')
     } catch (err) {
       toast(err.message || 'Date invalide', 'error')
     }
@@ -196,7 +196,7 @@ export default function HistoricalTimeline() {
     try {
       await api.deleteHistoricalEvent(event.id)
       await loadEvents()
-      toast('Date supprimée')
+      toast('Date supprimée', 'success', 'remove')
     } catch (err) {
       toast(err.message, 'error')
     }
@@ -224,7 +224,7 @@ export default function HistoricalTimeline() {
   const copyJsonPrompt = async () => {
     try {
       await navigator.clipboard.writeText(IMPORT_PROMPT)
-      toast('Prompt JSON copie')
+      toast('Prompt JSON copié')
     } catch (_) {
       window.prompt('Prompt JSON pour la frise', IMPORT_PROMPT)
     }
@@ -315,7 +315,7 @@ export default function HistoricalTimeline() {
       await loadEvents()
       if (lastId) setFocusId(lastId)
       closeImportReview()
-      toast(`${selected.length} repère${selected.length > 1 ? 's' : ''} ajouté${selected.length > 1 ? 's' : ''}`)
+      toast(`${selected.length} repère${selected.length > 1 ? 's' : ''} ajouté${selected.length > 1 ? 's' : ''}`, 'success', 'drop')
     } catch (err) {
       toast(err.message || 'Import impossible', 'error')
     } finally {

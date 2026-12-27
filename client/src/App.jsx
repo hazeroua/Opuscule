@@ -34,6 +34,7 @@ import Icon from './components/Icons'
 import useLens from './utils/useLens'
 import CommandCenter from './components/CommandCenter'
 import { VIEWS, fileLook } from './utils/features'
+import { feel } from './utils/feel'
 import useFocusRecovery from './hooks/useFocusRecovery'
 import useAppUsageTracker from './hooks/useAppUsageTracker'
 
@@ -372,14 +373,14 @@ function MobileNav() {
           key={item.key}
           type="button"
           className={`mobile-nav-btn ${item.active ? 'active' : ''}`}
-          onClick={item.action}
+          onClick={() => { feel('tap'); item.action() }}
         >
           <span className="mobile-nav-icon"><Icon name={item.icon} size={23} /></span>
           <span>{item.label}</span>
         </button>
       ))}</div>
       <button type="button" className={`mobile-search glass ${featuresOpen ? 'active' : ''}`} aria-label="Rechercher et toutes les fonctions"
-        onClick={() => dispatch({ type: 'SET_FEATURES_OPEN', payload: !featuresOpen })}><Icon name="search" size={23} /></button>
+        onClick={() => { feel('tap'); dispatch({ type: 'SET_FEATURES_OPEN', payload: !featuresOpen }) }}><Icon name="search" size={23} /></button>
     </nav>
   )
 }

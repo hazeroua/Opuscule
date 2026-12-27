@@ -92,7 +92,8 @@ class AppState(application: Application) : AndroidViewModel(application) {
         if (current != null) viewModelScope.launch { runCatching { api.logout(current) } }
     }
 
-    fun notify(value: String?, tone: String = "success") {
+    fun notify(value: String?, tone: String = "success", cue: Cue? = if (tone == "error") Cue.ERROR else null) {
+        if (value != null) cue?.let(Feel::play)
         message = value
         if (value != null) messageTone = tone
     }
@@ -140,6 +141,7 @@ class AppState(application: Application) : AndroidViewModel(application) {
         if (error is ApiException && error.status == 401) clearSession()
         message = error.userMessage()
         messageTone = "error"
+        Feel.play(Cue.ERROR)
     }
 
     private fun clearSession() {

@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { useApp } from '../context/useApp'
 import Icon from './Icons'
 import * as api from '../api'
+import { feel } from '../utils/feel'
 
 const STATUS_FILTERS = [
   { value: 'open', label: 'Ouvertes' },
@@ -139,13 +140,14 @@ export default function TodosPage({ section = 'tasks' }) {
       setTodos(prev => filter === 'done' ? prev : [created, ...prev].sort(sortTodos))
       setForm({ title: '', notes: '', due_at: todayInput() })
       setShowForm(false)
-      toast('Tâche ajoutée')
+      toast('Tâche ajoutée', 'success', 'drop')
     } catch (err) {
       toast(err.message, 'error')
     }
   }
 
   async function toggleTodo(todo) {
+    feel(todo.status === 'done' ? 'tap' : 'done')
     try {
       const nextStatus = todo.status === 'done' ? 'open' : 'done'
       const updated = await api.updateTodo(todo.id, { status: nextStatus })
@@ -162,7 +164,7 @@ export default function TodosPage({ section = 'tasks' }) {
     try {
       await api.deleteTodo(id)
       setTodos(prev => prev.filter(todo => todo.id !== id))
-      toast('Tâche supprimée')
+      toast('Tâche supprimée', 'success', 'remove')
     } catch (err) {
       toast(err.message, 'error')
     }
@@ -189,7 +191,7 @@ export default function TodosPage({ section = 'tasks' }) {
       const created = await api.createPractice(practiceForm)
       setDashboard(prev => ({ ...prev, practices: [...prev.practices, created] }))
       setPracticeForm({ title: '' })
-      toast('Habitude ajoutée')
+      toast('Habitude ajoutée', 'success', 'drop')
     } catch (err) {
       toast(err.message, 'error')
     }
@@ -242,7 +244,7 @@ export default function TodosPage({ section = 'tasks' }) {
         setEditingPracticeId(null)
         setEditingPracticeTitle('')
       }
-      toast('Habitude supprimée')
+      toast('Habitude supprimée', 'success', 'remove')
     } catch (err) {
       toast(err.message, 'error')
     }
@@ -251,6 +253,10 @@ export default function TodosPage({ section = 'tasks' }) {
   async function togglePracticeCheck(practice, entryDate = dashboard.today) {
     const key = `${practice.id}:${entryDate}`
     const nextDone = !checkMap.get(key)
+    // La dernière habitude du jour referme la journée.
+    const others = dashboard.practices.filter(item => item.active && item.id !== practice.id)
+    const complete = nextDone && others.length > 0 && others.every(item => checkMap.get(`${item.id}:${entryDate}`))
+    feel(complete ? 'finish' : nextDone ? 'done' : 'tap')
     try {
       await api.setPracticeCheck(practice.id, { entry_date: entryDate, done: nextDone })
       setDashboard(prev => {
@@ -295,7 +301,7 @@ export default function TodosPage({ section = 'tasks' }) {
       setShowEventForm(false)
       setEditingEventId(null)
       setEventForm(emptyAgendaEvent(saved.start_date))
-      toast(editingEventId ? 'Événement modifié' : 'Événement ajouté')
+      toast(editingEventId ? 'Événement modifié' : 'Événement ajouté', 'success', 'drop')
     } catch (err) {
       toast(err.message, 'error')
     }
@@ -310,7 +316,7 @@ export default function TodosPage({ section = 'tasks' }) {
         setEditingEventId(null)
         setShowEventForm(false)
       }
-      toast('Événement supprimé')
+      toast('Événement supprimé', 'success', 'remove')
     } catch (err) {
       toast(err.message, 'error')
     }

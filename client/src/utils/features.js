@@ -1,5 +1,6 @@
 import { useMemo } from 'react'
 import { useApp } from '../context/useApp'
+import { canVibrate, setFeel, useFeel } from './feel'
 
 /** Chaque famille a sa couleur (voir --hue-* dans design.css) : elle est la même partout. */
 export const FILE_KINDS = {
@@ -49,6 +50,7 @@ export const VIEWS = {
 }
 
 export function useFeatures({ importVault }) {
+  const { sound, haptic } = useFeel()
   const { view, theme, showQuizLauncher, dispatch, showModal, openJournalToday } = useApp()
   return useMemo(() => {
     const open = (key, words = '') => ({
@@ -76,12 +78,14 @@ export function useFeatures({ importVault }) {
         { key: 'export', label: 'Exporter', icon: 'download', hue: 'tool', words: 'zip obsidian sauvegarde', run: () => showModal('export-vault', {}) },
         { key: 'import', label: 'Importer', icon: 'upload', hue: 'tool', words: 'zip obsidian', run: importVault },
         { key: 'theme', label: theme === 'dark' ? 'Thème clair' : 'Thème sombre', icon: theme === 'dark' ? 'sun' : 'moon', hue: 'tool', words: 'apparence', run: () => dispatch({ type: 'SET_THEME', payload: theme === 'dark' ? 'light' : 'dark' }) },
+        { key: 'sound', label: sound ? 'Couper les sons' : 'Activer les sons', icon: sound ? 'soundOff' : 'sound', hue: 'tool', words: 'son audio muet silence bruit', run: () => setFeel({ sound: !sound }) },
+        ...(canVibrate ? [{ key: 'haptic', label: haptic ? 'Couper les vibrations' : 'Activer les vibrations', icon: 'phone', hue: 'tool', words: 'vibration haptique retour tactile', run: () => setFeel({ haptic: !haptic }) }] : []),
         { key: 'apk', label: 'App Android', icon: 'phone', hue: 'tool', words: 'apk télécharger tablette', run: () => { window.location.href = '/download/android' } },
         { key: 'account', label: 'Compte', icon: 'user', hue: 'tool', words: 'mot de passe déconnexion', run: () => showModal('account', {}) },
         open('trash', 'supprimés restaurer'), open('security', 'chiffrement'), open('tutorial', 'tutoriel fonctionnalités'),
       ] },
     ]
-  }, [dispatch, importVault, openJournalToday, showModal, showQuizLauncher, theme, view])
+  }, [dispatch, haptic, importVault, openJournalToday, showModal, showQuizLauncher, sound, theme, view])
 }
 
 const plain = text => String(text || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/’/g, "'").toLowerCase()

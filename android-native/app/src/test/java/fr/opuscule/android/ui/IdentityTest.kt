@@ -1,7 +1,14 @@
 package fr.opuscule.android.ui
 
+import org.junit.Assert.assertTrue
+import org.junit.Assert.assertFalse
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.platform.ViewRootForTest
+import fr.opuscule.android.Feel
+import fr.opuscule.android.Cue
 import android.graphics.Bitmap
 import android.graphics.Canvas
+import android.view.View
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.MutableState
 import androidx.compose.ui.test.*
@@ -63,10 +70,9 @@ class IdentityTest {
         return state
     }
 
-    private fun shot(name: String) {
+    private fun shot(name: String, view: View = compose.activity.window.decorView) {
         repeat(6) { Thread.sleep(60); compose.waitForIdle() }
         compose.runOnUiThread {
-            val view = compose.activity.window.decorView
             val bitmap = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
             view.draw(Canvas(bitmap))
             File("build/identity-shots").apply { mkdirs() }.resolve("$name.png").outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 90, it) }
@@ -118,5 +124,24 @@ class IdentityTest {
     @Test @Config(qualifiers = "w393dp-h852dp-xhdpi") fun auth() {
         compose.setContent { OpusculeTheme(themeMode = "light") { AuthScreen(AppState(compose.activity.application)) } }
         shot("phone-light-0auth")
+    }
+
+    @Test @Config(qualifiers = "w393dp-h852dp-xhdpi") fun soundAndVibrationSettings() {
+        Feel.updateSound(true)
+        Feel.updateHaptic(true)
+        compose.setContent { OpusculeTheme(themeMode = "light") { SettingsScreen(state()) {} } }
+        compose.onNodeWithText("Apparence").performClick()
+        compose.onNodeWithText("Sons").performScrollTo().performClick()
+        assertFalse(Feel.sound)
+        assertTrue(Feel.haptic)
+        compose.onNodeWithText("Vibrations").performScrollTo().performClick()
+        assertFalse(Feel.haptic)
+        Feel.last = null
+        compose.onNodeWithText("Sons").performClick()
+        assertTrue("activer fait entendre un exemple", Feel.sound && Feel.last == Cue.DONE)
+        // La feuille de réglages a sa propre fenêtre.
+        val sheet = (compose.onNodeWithText("Sons").fetchSemanticsNode().root as ViewRootForTest).view
+        shot("phone-light-8sounds", sheet)
+        Feel.updateHaptic(true)
     }
 }

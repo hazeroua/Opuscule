@@ -134,7 +134,7 @@ export default function KnowledgeGraph() {
         prompt,
       })
       await navigator.clipboard.writeText(result.text)
-      toast(`${result.count} fichier(s) lie(s) copie(s)`)
+      toast(`${result.count} fichier(s) lié(s) copié(s)`)
     } catch (err) {
       toast(err.message, 'error')
     } finally {

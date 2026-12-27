@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import * as api from '../api'
 import Icon from './Icons'
+import { hush } from '../utils/feel'
 
 export default function ElocutionPage() {
   const [courses, setCourses] = useState([])
@@ -155,7 +156,7 @@ function formatDuration(seconds) { return `${Math.floor(seconds/60)}:${String(se
 function useRecorder(onComplete, onError) {
   const [recording, setRecording] = useState(false); const [seconds, setSeconds] = useState(0)
   const media = useRef(null); const chunks = useRef([]); const timer = useRef(null); const started = useRef(0)
-  const start = async () => { try { const stream = await navigator.mediaDevices.getUserMedia({ audio: true }); chunks.current = []; const recorder = new MediaRecorder(stream); media.current = recorder; started.current = Date.now(); recorder.ondataavailable = e => { if (e.data.size) chunks.current.push(e.data) }; recorder.onstop = () => { stream.getTracks().forEach(track => track.stop()); clearInterval(timer.current); setRecording(false); const duration = Math.max(1, Math.round((Date.now()-started.current)/1000)); onComplete(new Blob(chunks.current, { type: recorder.mimeType || 'audio/webm' }), duration) }; recorder.start(); setSeconds(0); setRecording(true); timer.current = setInterval(() => setSeconds(Math.round((Date.now()-started.current)/1000)), 1000) } catch (err) { onError(err.message || 'Microphone indisponible.') } }
+  const start = async () => { try { const stream = await navigator.mediaDevices.getUserMedia({ audio: true }); chunks.current = []; const recorder = new MediaRecorder(stream); hush(true); recorder.addEventListener('stop', () => hush(false), { once: true }); media.current = recorder; started.current = Date.now(); recorder.ondataavailable = e => { if (e.data.size) chunks.current.push(e.data) }; recorder.onstop = () => { stream.getTracks().forEach(track => track.stop()); clearInterval(timer.current); setRecording(false); const duration = Math.max(1, Math.round((Date.now()-started.current)/1000)); onComplete(new Blob(chunks.current, { type: recorder.mimeType || 'audio/webm' }), duration) }; recorder.start(); setSeconds(0); setRecording(true); timer.current = setInterval(() => setSeconds(Math.round((Date.now()-started.current)/1000)), 1000) } catch (err) { onError(err.message || 'Microphone indisponible.') } }
   const stop = () => media.current?.state === 'recording' && media.current.stop()
   useEffect(() => () => { clearInterval(timer.current); media.current?.stream?.getTracks().forEach(track => track.stop()) }, [])
   return { recording, seconds, start, stop }
