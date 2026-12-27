@@ -1,7 +1,10 @@
 package fr.opuscule.android
 
 import android.Manifest
+import android.annotation.SuppressLint
 import android.os.Bundle
+import android.view.KeyEvent
+import android.view.MotionEvent
 import android.content.pm.PackageManager
 import android.os.Build
 import androidx.activity.ComponentActivity
@@ -18,6 +21,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import fr.opuscule.android.ui.AuthScreen
 import fr.opuscule.android.ui.OpusculeApp
 import fr.opuscule.android.ui.OpusculeTheme
+import fr.opuscule.android.ui.PenButtons
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -42,6 +46,20 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+    }
+
+    // The buttons of a pen arrive as movements, hovers or keys depending on the device.
+    @SuppressLint("RestrictedApi")
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean = PenButtons.active?.key(event) == true || super.dispatchKeyEvent(event)
+
+    override fun dispatchTouchEvent(event: MotionEvent): Boolean {
+        PenButtons.active?.sync(event)
+        return super.dispatchTouchEvent(event)
+    }
+
+    override fun dispatchGenericMotionEvent(event: MotionEvent): Boolean {
+        PenButtons.active?.sync(event)
+        return super.dispatchGenericMotionEvent(event)
     }
 }
 

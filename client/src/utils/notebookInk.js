@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef } from 'react'
 
-export function useNotebookScroll(ink, transform) {
+// `penPans` lets a pen move the sheet like a finger. The palm resting beside it is then ignored.
+export function useNotebookScroll(ink, transform, penPans = () => false) {
   const gestures = useRef({ touches: new Map(), lastPair: null, blocked: false, frame: 0 })
   const apply = useRef(transform)
   apply.current = transform
@@ -29,10 +30,13 @@ export function useNotebookScroll(ink, transform) {
 
   return {
     down(event, cancelInk, capture = true, allowSinglePan = false) {
-      if (event.pointerType !== 'touch') return false
       const state = gestures.current
+      const pen = event.pointerType === 'pen' && penPans()
+      if (event.pointerType !== 'touch' && !pen) return false
+      if (pen) state.touches.clear()
+      else if ([...state.touches.values()].some(point => point.pen)) return true
       if (capture) event.currentTarget.setPointerCapture(event.pointerId)
-      state.touches.set(event.pointerId, { x: event.clientX, y: event.clientY, allowSinglePan })
+      state.touches.set(event.pointerId, { x: event.clientX, y: event.clientY, allowSinglePan, pen })
       if (state.touches.size >= 2) {
         state.blocked = true
         state.lastPair = pair(state.touches)
@@ -41,14 +45,17 @@ export function useNotebookScroll(ink, transform) {
       return state.blocked
     },
     move(event) {
-      if (event.pointerType !== 'touch') return false
       const state = gestures.current
+      if (event.pointerType !== 'touch' && !state.touches.has(event.pointerId)) return false
       const previous = state.touches.get(event.pointerId)
-      if (previous) state.touches.set(event.pointerId, { ...previous, x: event.clientX, y: event.clientY })
+      // Until it really moves, a contact keeps its starting point: a slow drag counts too.
+      const waiting = state.touches.size === 1 && previous?.allowSinglePan && !state.blocked &&
+        Math.hypot(previous.x - event.clientX, previous.y - event.clientY) < (previous.pen ? 6 : 3)
+      if (previous && !waiting) state.touches.set(event.pointerId, { ...previous, x: event.clientX, y: event.clientY })
       if (state.touches.size >= 2 && !state.frame) state.frame = requestAnimationFrame(flush)
       if (state.touches.size === 1 && previous?.allowSinglePan && !state.lastPair) {
         const x = previous.x - event.clientX, y = previous.y - event.clientY
-        if (state.blocked || Math.hypot(x, y) >= 3) {
+        if (!waiting) {
           state.blocked = true
           event.currentTarget.setPointerCapture(event.pointerId)
           apply.current({ x, y, ratio: 1 })
@@ -57,8 +64,8 @@ export function useNotebookScroll(ink, transform) {
       return state.blocked
     },
     up(event) {
-      if (event.pointerType !== 'touch') return false
       const state = gestures.current
+      if (event.pointerType !== 'touch' && !state.touches.has(event.pointerId)) return false
       const blocked = state.blocked
       if (state.frame) {
         cancelAnimationFrame(state.frame)

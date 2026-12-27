@@ -1,10 +1,12 @@
 import { memo, useEffect, useLayoutEffect, useRef, useState } from 'react'
-import DOMPurify from 'dompurify'
 import { useApp } from '../context/useApp'
 import Icon from './Icons'
 import { getNotebookRecovery, updateFile } from '../api'
 import { newPage, PAGE_HEIGHT, PAGE_WIDTH, parseNotebook } from '../utils/notebookFile'
 import { defaultInkOpacity, isShapeTool, pressureOutline, shapeSamples, smoothCenterline, smoothInkPoints, useNotebookScroll } from '../utils/notebookInk'
+import { cleanHtml } from '../utils/notebookHtml'
+import { convertZone, leaveQuote, pasteText, typedMarkdown } from '../utils/notebookTyping'
+import { PenButtons, penActions, penKey, penSourceName, penSources, savePenActions } from '../utils/notebookPen'
 import './NotebookEditor.css'
 
 const pens = { pen: 'Stylo', highlighter: 'Fluo', pencil: 'Crayon', eraser: 'Gomme', line: 'Trait droit', circle: 'Cercle', rectangle: 'Rectangle' }
@@ -16,23 +18,6 @@ const MIN_ZONE_HEIGHT = 40
 function Tool({ icon, label, ...props }) {
   return <button type="button" className="notebook-tool" aria-label={label} title={label} {...props}><Icon name={icon} size={18} /></button>
 }
-const styleNames = ['color', 'background-color', 'font-size', 'font-family', 'font-weight', 'font-style', 'text-decoration', 'text-align', 'margin-left']
-function cleanHtml(html) {
-  const clean = DOMPurify.sanitize(html || '', {
-    ALLOWED_TAGS: ['p', 'div', 'br', 'b', 'strong', 'i', 'em', 'u', 's', 'strike', 'span', 'font', 'h1', 'h2', 'h3', 'ul', 'ol', 'li', 'blockquote'],
-    ALLOWED_ATTR: ['style', 'color', 'face', 'size', 'align'],
-    RETURN_DOM_FRAGMENT: true,
-  })
-  for (const element of clean.querySelectorAll('[style]')) {
-    for (const name of Array.from(element.style)) {
-      if (!styleNames.includes(name) || /url\s*\(/i.test(element.style.getPropertyValue(name))) element.style.removeProperty(name)
-    }
-  }
-  const holder = document.createElement('div')
-  holder.append(clean)
-  return holder.innerHTML
-}
-
 export default function NotebookEditor({ readOnly = false }) {
   const { currentFile, saveFile, toast } = useApp()
   const fileId = currentFile?.id
@@ -110,6 +95,10 @@ function NotebookSession({ file, saveFile, toast, readOnly }) {
   const input = useRef(null)
   const paperSettings = useRef(null)
   const [textStyle, setTextStyle] = useState({})
+  const [exporting, setExporting] = useState(false)
+  const penTool = useRef('pen')
+  const performPen = useRef(null)
+  const [penButtons] = useState(() => new PenButtons(action => performPen.current(action)))
   const lastGrowth = useRef({ x: 0, y: 0 })
   save.current = saveFile
   const photo = page?.photos.find(item => item.id === photoId)
@@ -253,15 +242,66 @@ function NotebookSession({ file, saveFile, toast, readOnly }) {
     } catch { toast('Impossible d’importer cette photo.', 'error') }
   }
 
+  function chooseTool(next) {
+    if (next === 'highlighter') setColor('#ffd334')
+    else if (tool === 'highlighter') setColor('#25232d')
+    if (tool !== next) penTool.current = tool
+    setTool(next)
+  }
+
+  performPen.current = action => {
+    if (action === 'next' && pageIndex + 1 < book.pages.length) switchPage(pageIndex + 1)
+    else if (action === 'previous' && pageIndex > 0) switchPage(pageIndex - 1)
+    if (readOnly) return
+    if (action === 'undo' || action === 'redo') stepInk(action)
+    else if (action === 'keyboard') { releaseEditor(); setMode(mode === 'ink' ? 'text' : 'ink') }
+    // A click brings the tool back out, a second one returns to the previous tool.
+    else if (action === 'eraser' || action === 'highlighter') {
+      if (mode !== 'ink') { releaseEditor(); setMode('ink'); if (tool !== action) chooseTool(action) }
+      else chooseTool(tool === action ? (penTool.current === action ? 'pen' : penTool.current) : action)
+    }
+  }
+
+  useEffect(() => {
+    const down = event => {
+      const source = penKey(event)
+      if (!source || !(penButtons.listening || (penButtons.actions[source] || 'none') !== 'none')) return
+      event.preventDefault()
+      if (!event.repeat) penButtons.press(source)
+    }
+    const up = event => { const source = penKey(event); if (source) penButtons.release(source) }
+    window.addEventListener('keydown', down, true)
+    window.addEventListener('keyup', up, true)
+    return () => { window.removeEventListener('keydown', down, true); window.removeEventListener('keyup', up, true) }
+  }, [penButtons])
+
+  async function exportFiles() {
+    setExporting(true)
+    try {
+      const { exportNotebook } = await import('../utils/notebookPdf')
+      await exportNotebook(latest.current, file.name.replace(/\.json$/i, ''))
+      toast('Carnet exporté : un fichier JSON et un PDF')
+    } catch (error) { toast(`Export impossible : ${error.message}`, 'error') } finally { if (mounted.current) setExporting(false) }
+  }
+
   function readTextStyle() {
     const on = command => document.queryCommandState(command)
     const face = document.queryCommandValue('fontName').replace(/["']/g, '').toLowerCase()
+    const block = document.queryCommandValue('formatBlock').toLowerCase()
     setTextStyle({
+      paragraph: /^h[1-3]$|^blockquote$/.test(block) ? block : on('insertUnorderedList') ? 'insertUnorderedList' : on('insertOrderedList') ? 'insertOrderedList' : 'p',
       bold: on('bold'), italic: on('italic'), underline: on('underline'),
       font: ['serif', 'monospace', 'cursive'].includes(face) ? face : 'sans-serif',
       // 21px is the unformatted size; the legacy command has no name for it.
       size: getComputedStyle(window.getSelection().anchorNode?.parentElement || document.body).fontSize === '21px' ? '' : document.queryCommandValue('fontSize'),
     })
+  }
+
+  function formatParagraph(value) {
+    if (value === 'p' && /^insert/.test(textStyle.paragraph)) format(textStyle.paragraph)
+    else if (value === 'p' && textStyle.paragraph === 'blockquote') { format('outdent'); format('formatBlock', 'p') }
+    else if (/^(p|h\d|blockquote)$/.test(value)) format('formatBlock', value)
+    else format(value)
   }
 
   function format(command, value) {
@@ -322,7 +362,7 @@ function NotebookSession({ file, saveFile, toast, readOnly }) {
       viewport.scrollBy(x, y)
     }
   }
-  const viewportGestures = useNotebookScroll(mode !== 'ink', transform)
+  const viewportGestures = useNotebookScroll(mode !== 'ink', transform, () => modeRef.current === 'text')
 
   if (!page) return <NotebookRecovery file={file} />
 
@@ -380,13 +420,17 @@ function NotebookSession({ file, saveFile, toast, readOnly }) {
           {[['bold', 'G', 'Gras'], ['italic', 'I', 'Italique'], ['underline', 'S', 'Souligné']].map(([command, text, label]) =>
             <button key={command} title={label} aria-label={label} disabled={!activeZone} aria-pressed={!!textStyle[command]} onPointerDown={event => event.preventDefault()} onClick={() => format(command)}>{text}</button>)}
           <input type="color" disabled={!activeZone} title="Couleur du texte" aria-label="Couleur du texte" onChange={event => format('foreColor', event.target.value)} />
-          <select aria-label="Paragraphe" disabled={!activeZone} value="" onChange={event => format(event.target.value)}>
-            <option value="" disabled>Paragraphe</option><option value="justifyLeft">Gauche</option><option value="justifyCenter">Centré</option><option value="justifyRight">Droite</option><option value="insertUnorderedList">À puces</option><option value="insertOrderedList">Numéroté</option><option value="strikeThrough">Barré</option><option value="removeFormat">Effacer le format</option>
+          <select aria-label="Paragraphe" disabled={!activeZone} value={textStyle.paragraph || ''} onChange={event => formatParagraph(event.target.value)}>
+            <option value="" disabled>Paragraphe</option><option value="p">Texte</option><option value="h1">Titre 1</option><option value="h2">Titre 2</option><option value="h3">Titre 3</option><option value="insertUnorderedList">À puces</option><option value="insertOrderedList">Numéroté</option><option value="blockquote">Citation</option>
           </select>
+          <select aria-label="Alignement et format" disabled={!activeZone} value="" onChange={event => format(event.target.value)}>
+            <option value="" disabled>Format</option><option value="justifyLeft">Gauche</option><option value="justifyCenter">Centré</option><option value="justifyRight">Droite</option><option value="strikeThrough">Barré</option><option value="removeFormat">Effacer le format</option>
+          </select>
+          <button disabled={!activeZone} title="Mettre en forme le Markdown écrit dans cette zone" onPointerDown={event => event.preventDefault()} onClick={() => { if (editor.current) convertZone(editor.current) }}>Markdown</button>
         </>}
         {mode === 'place-text' && <><span className="notebook-page-count">Dessine la zone sur la feuille, ou clique à un endroit</span><button onClick={() => setMode('text')}>Annuler</button></>}
         {mode === 'ink' && <>
-          <select aria-label="Outil de dessin" value={tool} onChange={event => { setTool(event.target.value); if (event.target.value === 'highlighter') setColor('#ffd334'); else if (tool === 'highlighter') setColor('#25232d') }}>
+          <select aria-label="Outil de dessin" value={tool} onChange={event => chooseTool(event.target.value)}>
             {Object.entries(pens).map(([value, name]) => <option key={value} value={value}>{name}</option>)}
           </select>
           <input type="color" value={color} aria-label="Couleur du trait" onChange={event => setColor(event.target.value)} />
@@ -415,6 +459,7 @@ function NotebookSession({ file, saveFile, toast, readOnly }) {
             <option value="belowText">Sous le texte</option><option value="aboveText">Sur le texte</option>
           </select>
         </>}
+        {(mode === 'ink' || mode === 'text') && <PenSettings pen={penButtons} />}
         {editing && <>
           <Tool icon="file" label="Réglages du papier" aria-haspopup="dialog" onClick={event => {
             const rect = event.currentTarget.getBoundingClientRect()
@@ -457,6 +502,7 @@ function NotebookSession({ file, saveFile, toast, readOnly }) {
         : <Tool icon="plus" label="Ajouter une page" onClick={() => { change(next => next.pages.push(newPage())); switchPage(book.pages.length) }} />)}
       {!readOnly && status === 'error' && <button onClick={flush}>Réessayer l’enregistrement</button>}
       </div>
+      <Tool icon="download" label={exporting ? 'Export en cours' : 'Exporter en JSON et en PDF'} disabled={exporting} onClick={exportFiles} />
       <span className="notebook-divider" />
       {(!continuous || book.pages.length > 1) && <>
         <button aria-label="Page précédente" disabled={pageIndex === 0} onClick={() => switchPage(pageIndex - 1)}>‹</button>
@@ -469,13 +515,30 @@ function NotebookSession({ file, saveFile, toast, readOnly }) {
     </div>
     <div ref={desk} className={`notebook-desk ${editing ? '' : 'reading'}`}
       onPointerDownCapture={event => {
+        penButtons.sync(event)
+        if (mode === 'text' && event.pointerType === 'pen') {
+          // The pen moves the sheet from anywhere, text included; a simple tap still places the caret.
+          if (event.target.closest('button,input')) return
+          if (event.target.closest('[contenteditable=true]')) event.preventDefault()
+          viewportGestures.down(event, () => {}, false, true)
+          return
+        }
         if (mode !== 'ink') {
           if (viewportGestures.down(event, () => {}, false, !(!editing || mode === 'place-text' || event.target.closest('button,input,[contenteditable=true],.notebook-photos.placing')))) event.stopPropagation()
         }
       }}
-      onPointerMoveCapture={event => { if (mode !== 'ink' && viewportGestures.move(event)) event.stopPropagation() }}
-      onPointerUpCapture={event => { if (mode !== 'ink' && viewportGestures.up(event)) event.stopPropagation() }}
-      onPointerCancelCapture={event => { if (mode !== 'ink') viewportGestures.up(event) }}
+      onPointerMoveCapture={event => {
+        penButtons.sync(event)
+        if (mode !== 'ink' && viewportGestures.move(event)) event.stopPropagation()
+      }}
+      onPointerUpCapture={event => {
+        penButtons.sync(event)
+        if (mode === 'ink') return
+        const target = document.elementFromPoint(event.clientX, event.clientY)?.closest?.('[contenteditable=true]')
+        if (viewportGestures.up(event)) event.stopPropagation()
+        else if (mode === 'text' && event.pointerType === 'pen' && target && event.currentTarget.contains(target)) placeCaret(target, event)
+      }}
+      onPointerCancelCapture={event => { penButtons.sync(event); if (mode !== 'ink') viewportGestures.up(event) }}
       onScroll={event => {
         if (!continuous || !editing || zoomAnchor.current) return
         const { scrollHeight, scrollTop, clientHeight, scrollWidth, scrollLeft, clientWidth } = event.currentTarget
@@ -496,13 +559,76 @@ function NotebookSession({ file, saveFile, toast, readOnly }) {
           const item = target.photos.find(candidate => candidate.id === id)
           if (item) Object.assign(item, patch)
         })}
-        fingerInk={fingerInk}
+        fingerInk={fingerInk} pen={penButtons}
         tool={tool} color={color} width={width} opacity={opacity} zoom={zoom} transform={transform} replaceInk={replaceInk} />
     </div>
   </div>
 }
 
-function NotebookPage({ page, paper, mode, editor, sheetHeight, placeText, activeZone, selectZone, updateZone, removeZone, photoId, selectPhoto, changePhoto, fingerInk, tool, color, width, opacity, zoom, transform, replaceInk }) {
+function placeCaret(field, event) {
+  field.focus({ preventScroll: true })
+  const at = document.caretPositionFromPoint?.(event.clientX, event.clientY)
+  const range = at ? document.createRange() : document.caretRangeFromPoint?.(event.clientX, event.clientY)
+  if (at) range.setStart(at.offsetNode, at.offset)
+  if (!range || !field.contains(range.startContainer)) return
+  range.collapse(true)
+  const selection = window.getSelection()
+  selection.removeAllRanges()
+  selection.addRange(range)
+}
+
+/** Shows what this pen really sends, and what each signal does. */
+function PenSettings({ pen }) {
+  const panel = useRef(null)
+  const [actions, setActions] = useState(pen.actions)
+  const [last, setLast] = useState(null)
+  function assign(next) { pen.actions = next; setActions(next); savePenActions(next) }
+  useEffect(() => {
+    // React 18 only forwards `toggle` for <details>.
+    const element = panel.current
+    const listen = event => {
+      setLast(null)
+      pen.listening = event.newState === 'open' ? source => {
+        setLast(source)
+        if (!(source in pen.actions)) assign({ ...pen.actions, [source]: 'none' })
+      } : null
+    }
+    element.addEventListener('toggle', listen)
+    return () => { element.removeEventListener('toggle', listen); pen.listening = null }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pen])
+  const sources = [...new Set([...Object.keys(penSources), ...Object.keys(actions)])]
+  return <>
+    <Tool icon="stylus" label="Boutons du stylet" aria-haspopup="dialog" onClick={event => {
+      const rect = event.currentTarget.getBoundingClientRect()
+      panel.current.style.top = `${rect.bottom + 5}px`
+      panel.current.style.left = `${Math.max(8, Math.min(rect.left, window.innerWidth - 348))}px`
+      panel.current.togglePopover()
+    }} />
+    <div ref={panel} popover="auto" role="dialog" aria-label="Boutons du stylet" className="notebook-settings-panel notebook-pen-panel"
+      onContextMenu={event => event.preventDefault()}
+      onPointerDown={event => pen.sync(event)} onPointerMove={event => pen.sync(event)} onPointerUp={event => pen.sync(event)}>
+      <strong>Tester mon stylet</strong>
+      <p>Appuie sur un bouton du stylet, en gardant la pointe posée ici.</p>
+      <output className={last ? 'heard' : ''}>{last ? `Signal reçu : ${penSourceName(last)}` : 'En attente d’un signal…'}</output>
+      {sources.map(source => <label key={source} className={last === source ? 'heard' : ''}>{penSourceName(source)}
+        <select aria-label={`Action : ${penSourceName(source)}`} value={actions[source]} onChange={event => assign({ ...actions, [source]: event.target.value })}>
+          {Object.entries(penActions).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+        </select>
+      </label>)}
+      <strong>Mode d’emploi</strong>
+      <ul>
+        <li>Garde le bouton enfoncé et écris : la gomme ou le surligneur ne dure que ce temps-là.</li>
+        <li>Clique sans écrire : l’outil reste choisi, un second clic rend le précédent.</li>
+        <li>L’embout gomme efface toujours, sans réglage.</li>
+        <li>En mode Clavier, glisse le stylet pour te déplacer et touche une zone pour y écrire.</li>
+        <li>Si rien ne s’affiche ici, le navigateur ne reçoit pas ce bouton. L’application Android en reconnaît davantage, dont les gestes du Focus Pen Pro.</li>
+      </ul>
+    </div>
+  </>
+}
+
+function NotebookPage({ page, paper, mode, editor, sheetHeight, placeText, activeZone, selectZone, updateZone, removeZone, photoId, selectPhoto, changePhoto, fingerInk, pen, tool, color, width, opacity, zoom, transform, replaceInk }) {
   const paperRef = useRef(null)
   const drag = useRef(null)
   const placement = useRef(null)
@@ -512,7 +638,8 @@ function NotebookPage({ page, paper, mode, editor, sheetHeight, placeText, activ
   const [zoneHeights, setZoneHeights] = useState({})
   const [baseScale, setBaseScale] = useState(1)
   const scale = baseScale * zoom
-  const gestures = useNotebookScroll(mode === 'ink', transform)
+  const penPan = useRef(false)
+  const gestures = useNotebookScroll(mode === 'ink', transform, () => penPan.current)
   const pageWidth = Math.max(PAGE_WIDTH, page.width || 0)
 
   useLayoutEffect(() => {
@@ -551,14 +678,17 @@ function NotebookPage({ page, paper, mode, editor, sheetHeight, placeText, activ
       return
     }
     if (event.pointerType === 'touch' && drag.current?.pointerType === 'pen') return
-    if (gestures.down(event, () => finishInk(false), true, !fingerInk)) return
-    if (event.pointerType === 'touch' && !fingerInk) return
-    if (!event.isPrimary || (event.button > 0 && !(event.pointerType === 'pen' && event.button === 5))) return
+    const held = event.pointerType === 'pen' ? pen.land() : null
+    penPan.current = held === 'pan'
+    if (gestures.down(event, () => finishInk(false), true, !fingerInk || held === 'pan')) return
+    if ((event.pointerType === 'touch' && !fingerInk) || held === 'pan' || held === 'none') return
+    if (!event.isPrimary || (event.button > 0 && event.pointerType !== 'pen')) return
     event.preventDefault()
     event.currentTarget.setPointerCapture(event.pointerId)
     const point = position(event)
-    const effectiveTool = event.button === 5 || event.buttons === 32 ? 'eraser' : tool
-    const stroke = { id: crypto.randomUUID(), tool: effectiveTool, color, opacity: effectiveTool === 'eraser' ? .24 : opacity, width: width * (effectiveTool === 'highlighter' ? 5 : 1), points: [point] }
+    const effectiveTool = event.button === 5 || (event.buttons & 32) ? 'eraser' : held || tool
+    const borrowed = effectiveTool !== tool
+    const stroke = { id: crypto.randomUUID(), tool: effectiveTool, color: borrowed && effectiveTool === 'highlighter' ? '#ffd334' : color, opacity: borrowed ? defaultInkOpacity(effectiveTool) : opacity, width: width * (effectiveTool === 'highlighter' ? 5 : 1), points: [point] }
     drag.current = { stroke, pointerId: event.pointerId, pointerType: event.pointerType }
     setLive(stroke)
   }
@@ -747,8 +877,10 @@ function NotebookTextZone({ zone, editable, selected, scale, pageWidth, onFocus,
     <div ref={field} className="notebook-zone-text" contentEditable={editable} suppressContentEditableWarning role="textbox"
       style={{ width: frame.width, minHeight: frame.height || MIN_ZONE_HEIGHT, transform: `scale(${scale})` }}
       aria-multiline="true" aria-label="Zone de texte" onFocus={event => onFocus(event.currentTarget)}
-      onInput={event => onChange(event.currentTarget.innerHTML)}
-      onPaste={event => { event.preventDefault(); document.execCommand('insertText', false, event.clipboardData.getData('text/plain')) }} />
+      onCompositionEnd={event => { const field = event.currentTarget, native = event.nativeEvent; setTimeout(() => typedMarkdown(field, native)) }}
+      onKeyDown={event => leaveQuote(event.currentTarget, event)}
+      onInput={event => { typedMarkdown(event.currentTarget, event.nativeEvent); onChange(event.currentTarget.innerHTML) }}
+      onPaste={event => { event.preventDefault(); pasteText(event.clipboardData.getData('text/plain')) }} />
     {editable && selected && <>
       {zoneHandles.map(([side, bottom, label]) => <button key={label} type="button" className="notebook-zone-handle"
         aria-label={`Redimensionner ${label}`} title="Redimensionner"

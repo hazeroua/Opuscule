@@ -52,6 +52,7 @@ internal class NotebookPenInput {
         commit: (NotebookPenStroke) -> Unit,
         opacity: Float = defaultInkOpacity(tool),
         canDraw: Boolean = true,
+        penPans: Boolean = false,
         transform: (NotebookTransform) -> Unit = {},
     ): Boolean {
         fun addSample(x: Float, y: Float, pressure: Float) {
@@ -92,8 +93,7 @@ internal class NotebookPenInput {
             activeId = event.getPointerId(index)
             activeType = event.getToolType(index)
             val inverted = activeType == MotionEvent.TOOL_TYPE_ERASER
-            val eraseButton = event.isButtonPressed(MotionEvent.BUTTON_STYLUS_SECONDARY)
-            val selected = if (inverted || eraseButton) "eraser" else tool
+            val selected = if (inverted) "eraser" else tool
             stroke = NotebookPenStroke(selected, color, width, if (selected == "eraser") .24f else opacity, points)
             addSamples(index)
             capture(true)
@@ -121,7 +121,7 @@ internal class NotebookPenInput {
                 if (type == MotionEvent.TOOL_TYPE_MOUSE && event.isButtonPressed(MotionEvent.BUTTON_SECONDARY)) return false
                 if (canDraw && (!penOnly || isPen(type) || type == MotionEvent.TOOL_TYPE_MOUSE)) start(index)
                 else {
-                    if (!isPen(type)) lastTouch = Offset(event.x, event.y)
+                    if (!isPen(type) || penPans) lastTouch = Offset(event.x, event.y)
                     capture(true)
                 }
             }

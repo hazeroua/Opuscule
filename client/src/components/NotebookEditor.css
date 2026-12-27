@@ -12,6 +12,11 @@
 .notebook-settings-panel label { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-left: 4px; font-size: 13px; }
 .notebook-toolbar [type=color] { flex: none; width: 30px; height: 30px; border: none; background: transparent; padding: 2px; }
 .notebook-toolbar [type=range] { width: 72px; flex: none; accent-color: var(--accent); }
+.notebook-pen-panel { width: 340px; max-width: calc(100vw - 16px); max-height: calc(100dvh - 110px); overflow: auto; font-size: 13px; touch-action: pan-y; }
+.notebook-pen-panel p { margin: 0; }
+.notebook-pen-panel ul { margin: 0; padding-left: 18px; line-height: 1.45; }
+.notebook-pen-panel output { padding: 8px 10px; border: 1px dashed var(--border); border-radius: 8px; }
+.notebook-pen-panel .heard { border-radius: 8px; background: var(--accent-dim); color: var(--accent); font-weight: 600; }
 .notebook-divider { flex: none; height: 23px; border-left: 1px solid var(--border); }
 .notebook-page-count { font-size: 12px; }
 .notebook-desk { flex: 1; min-height: 0; overflow: auto; overflow-anchor: none; padding: 20px; touch-action: none; }
@@ -37,7 +42,11 @@
 .notebook-zone-text { transform-origin: 0 0; min-height: 40px; font: 21px/1.5 Arial, sans-serif; overflow-wrap: anywhere; outline: none; }
 .notebook-zone-text[contenteditable=true] { cursor: text; pointer-events: auto; }
 .notebook-zone-text[contenteditable=true]:empty::before { content: 'Zone de texte'; color: #6b677a; }
-.notebook-zone-text p { margin: 0; }
+.notebook-zone-text :is(p, h1, h2, h3, blockquote) { margin: 0; }
+.notebook-zone-text h1 { font-size: 32px; font-weight: 800; }
+.notebook-zone-text h2 { font-size: 28px; font-weight: 800; }
+.notebook-zone-text h3 { font-size: 24px; font-weight: 800; }
+.notebook-zone-text blockquote { border-left: 3px solid #b9a9dd; padding-left: 14px; }
 .notebook-zone-text ul, .notebook-zone-text ol { margin: 0; padding-left: 1.3em; }
 .notebook-zone-text :is(b, strong) { font-weight: 800; -webkit-text-stroke: .02em currentColor; }
 .notebook-text-zone.editable { outline: 1px dashed #81809699; }

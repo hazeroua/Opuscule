@@ -153,6 +153,16 @@ function FileNode({
     }
   }, [loadTree, node.id, toast])
 
+  const handleToNotebook = useCallback(async () => {
+    try {
+      const { createNotebookFromNote } = await import('../utils/notebookFromNote')
+      const file = await createNotebookFromNote(await api.getFile(node.id))
+      await loadTree()
+      await openFile(file.id)
+      toast(`Carnet « ${file.name.replace(/\.json$/i, '')} » créé. La note est conservée.`)
+    } catch (error) { toast(error.message, 'error') }
+  }, [loadTree, node.id, openFile, toast])
+
   const handleContextMenu = useCallback((e) => {
     e.preventDefault()
     e.stopPropagation()
@@ -179,6 +189,7 @@ function FileNode({
       : [
           isOwner && { icon: 'doc', label: 'Nouveau fichier a cote', action: () => showModal('new-file', { parent_id: node.parent_id || null }) },
           isOwner && { icon: '📓', label: 'Nouveau carnet à côté', action: () => showModal('new-notebook', { parent_id: node.parent_id || null }) },
+          isOwner && /\.md$/i.test(node.name) && { icon: '📓', label: 'Transformer en carnet', action: handleToNotebook },
           isOwner && { icon: 'graph', label: 'Nouveau graphe a cote', action: () => showModal('new-graph', { parent_id: node.parent_id || null }) },
           isOwner && { icon: '◉', label: 'Nouveau réseau d’acteurs a cote', action: () => showModal('new-actor-network', { parent_id: node.parent_id || null }) },
           isOwner && { icon: '?', label: 'Nouveau questionnaire a cote', action: () => showModal('new-questionnaire', { parent_id: node.parent_id || null }) },
@@ -190,7 +201,7 @@ function FileNode({
           isOwner && { icon: '🗑', label: 'Mettre à la corbeille', danger: true, action: () => handleDelete() },
         ].filter(Boolean)
     if (items.length) showContextMenu(e.clientX, e.clientY, items)
-  }, [canEdit, handleSessionLock, isEncrypted, isFolder, isInsideEncrypted, isLocked, isOwner, node, showModal, showContextMenu])
+  }, [canEdit, handleSessionLock, handleToNotebook, isEncrypted, isFolder, isInsideEncrypted, isLocked, isOwner, node, showModal, showContextMenu])
 
   const handleDelete = useCallback(async () => {
     const descendantCount = isFolder ? collectDescendantIds(node).length : 0

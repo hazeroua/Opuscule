@@ -14,7 +14,10 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -37,6 +40,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalContext
@@ -48,6 +52,7 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import fr.opuscule.android.AppState
 import fr.opuscule.android.data.FileDetail
 import fr.opuscule.android.data.NotebookWidth
@@ -104,6 +109,7 @@ internal fun NotebookScreen(
     var pageIndex by remember(file.id) { mutableIntStateOf(navigation?.pages?.get(file.id) ?: 0) }
     val heights = remember(file.id) { mutableStateMapOf<String, Float>() }
     var tool by remember { mutableStateOf("pen") }
+    var previousTool by remember { mutableStateOf("pen") }
     var color by remember { mutableStateOf(inkColors.first()) }
     var width by remember { mutableIntStateOf(4) }
     val opacities = remember { mutableStateMapOf<String, Float>() }
@@ -297,6 +303,65 @@ internal fun NotebookScreen(
 
     fun putInk(strokes: JSONArray) = editPage { it.put("strokes", strokes) }
 
+    fun undoInk() {
+        if (undo.isEmpty()) return
+        redo = redo + page.getJSONArray("strokes")
+        putInk(undo.last())
+        undo = undo.dropLast(1)
+    }
+
+    fun redoInk() {
+        if (redo.isEmpty()) return
+        undo = undo + page.getJSONArray("strokes")
+        putInk(redo.last())
+        redo = redo.dropLast(1)
+    }
+
+    fun chooseTool(next: String) {
+        if (next == "highlighter") color = "#ffd334" else if (tool == "highlighter") color = inkColors.first()
+        if (next != tool) previousTool = tool
+        tool = next
+    }
+
+    val performPen by rememberUpdatedState { action: String ->
+        when (action) {
+            "next" -> if (pageIndex + 1 < pages.length()) openPage(pageIndex + 1)
+            "previous" -> if (pageIndex > 0) openPage(pageIndex - 1)
+            "undo" -> if (editable) undoInk()
+            "redo" -> if (editable) redoInk()
+            "keyboard" -> if (editable) switchMode(if (mode == "ink") "text" else "ink")
+            // A click brings the tool out, a second one returns to the previous tool.
+            "eraser", "highlighter" -> if (editable) {
+                if (mode != "ink") { switchMode("ink"); if (tool != action) chooseTool(action) }
+                else chooseTool(if (tool != action) action else previousTool.takeIf { it != action } ?: "pen")
+            }
+        }
+    }
+    val penButtons = remember { PenButtons(inkPreferences) { performPen(it) } }
+    var penSettings by remember { mutableStateOf(false) }
+    LaunchedEffect(penSettings) { penButtons.listening = penSettings; penButtons.heard = null }
+    LifecycleResumeEffect(penButtons) {
+        PenButtons.active = penButtons
+        val xiaomi = XiaomiPen(context) { penButtons.xiaomi = it }.also { it.start() }
+        onPauseOrDispose {
+            xiaomi.stop()
+            penButtons.reset()
+            if (PenButtons.active === penButtons) PenButtons.active = null
+        }
+    }
+
+    var exporting by remember { mutableStateOf(false) }
+    var exported by remember { mutableStateOf<NotebookExport?>(null) }
+    fun export() {
+        exporting = true
+        scope.launch {
+            runCatching { exportNotebook(context, book, file.name.replace(Regex("\\.json$", RegexOption.IGNORE_CASE), "")) }
+                .onSuccess { exported = it }
+                .onFailure { state.notify("Export impossible : ${it.message}", "error") }
+            exporting = false
+        }
+    }
+
     if (reading) {
         val currentFrames by rememberUpdatedState(frames)
         val currentViewport by rememberUpdatedState(viewport)
@@ -313,7 +378,7 @@ internal fun NotebookScreen(
             }
         }
     }
-    BackHandler { autosave.save(onBack) }
+    BackHandler { if (penSettings) penSettings = false else autosave.save(onBack) }
 
     Column(Modifier.fillMaxSize().background(Canvas).imePadding()) {
         if (navigation == null) Row(
@@ -375,6 +440,27 @@ internal fun NotebookScreen(
                                     format { applyStyle { it.copy(color = inkColor(value)) } }
                                 }
                                 NotebookIcon(Icons.AutoMirrored.Rounded.FormatListBulleted, "Liste à puces", active, textState?.paragraph?.bullet == true) { format { toggleBullets() } }
+                                val paragraph = textState?.paragraph
+                                val kinds = listOf("Texte", "Titre 1", "Titre 2", "Titre 3", "À puces", "Numéroté", "Citation")
+                                val kind = when {
+                                    paragraph == null -> 0
+                                    paragraph.heading > 0 -> paragraph.heading
+                                    paragraph.bullet -> 4
+                                    paragraph.number > 0 -> 5
+                                    paragraph.quote -> 6
+                                    else -> 0
+                                }
+                                NotebookMenu(if (kind == 0) "Paragraphe" else kinds[kind], kinds, active) { index ->
+                                    if (index != kind) format {
+                                        when (index) {
+                                            4 -> toggleBullets()
+                                            5 -> toggleNumbers()
+                                            6 -> toggleQuote()
+                                            else -> setHeading(index)
+                                        }
+                                    }
+                                }
+                                NotebookButton("Markdown", active) { format { convertMarkdown() } }
                                 val aligns = listOf("Gauche", "Centré", "Droite")
                                 NotebookMenu(aligns[textState?.paragraph?.align ?: 0], aligns, active) { index -> format { applyParagraph { it.copy(align = index) } } }
                             }
@@ -384,10 +470,7 @@ internal fun NotebookScreen(
                             }
                             "ink" -> {
                                 NotebookMenu(tools.getValue(tool), tools.values.toList()) { index ->
-                                    val oldTool = tool
-                                    tool = tools.keys.elementAt(index)
-                                    if (tool == "highlighter") color = "#ffd334"
-                                    else if (oldTool == "highlighter") color = inkColors.first()
+                                    chooseTool(tools.keys.elementAt(index))
                                 }
                                 NotebookColorMenu("Couleur", inkColors, color) { color = it }
                                 NotebookMenu("Trait $width", listOf("1", "3", "4", "6", "10", "16", "24")) { width = listOf(1, 3, 4, 6, 10, 16, 24)[it] }
@@ -397,16 +480,8 @@ internal fun NotebookScreen(
                                         opacities[tool] = levels[index] / 100f
                                     }
                                 }
-                                NotebookIcon(Icons.AutoMirrored.Rounded.Undo, "Annuler le trait", enabled = undo.isNotEmpty()) {
-                                    redo = redo + page.getJSONArray("strokes")
-                                    putInk(undo.last())
-                                    undo = undo.dropLast(1)
-                                }
-                                NotebookIcon(Icons.AutoMirrored.Rounded.Redo, "Rétablir le trait", enabled = redo.isNotEmpty()) {
-                                    undo = undo + page.getJSONArray("strokes")
-                                    putInk(redo.last())
-                                    redo = redo.dropLast(1)
-                                }
+                                NotebookIcon(Icons.AutoMirrored.Rounded.Undo, "Annuler le trait", enabled = undo.isNotEmpty()) { undoInk() }
+                                NotebookIcon(Icons.AutoMirrored.Rounded.Redo, "Rétablir le trait", enabled = redo.isNotEmpty()) { redoInk() }
                                 NotebookIcon(Icons.Rounded.TouchApp, "Dessiner au doigt", selected = drawWithFinger) { drawWithFinger = !drawWithFinger }
                             }
                             "photo" -> {
@@ -442,6 +517,7 @@ internal fun NotebookScreen(
                             }
                         }
                     }
+                    if (editable && (mode == "ink" || mode == "text")) NotebookIcon(Icons.Rounded.SettingsRemote, "Boutons du stylet", selected = penSettings) { penSettings = !penSettings }
                     if (editable && mode != "read") {
                         NotebookIcon(Icons.Rounded.Tune, "Réglages du papier") { paperSettings = true }
                         if (!continuous) NotebookIcon(Icons.AutoMirrored.Rounded.NoteAdd, "Ajouter une page") {
@@ -457,6 +533,7 @@ internal fun NotebookScreen(
                         .background(Brush.horizontalGradient(listOf(Color.Transparent, Surface))))
                 }
             }
+            NotebookIcon(Icons.Rounded.Download, "Exporter en JSON et en PDF", enabled = !exporting) { export() }
             if (!continuous || pages.length() > 1) {
                 NotebookIcon(Icons.Rounded.ChevronLeft, "Page précédente", enabled = pageIndex > 0) { openPage(pageIndex - 1) }
                 Text("${pageIndex + 1} / ${pages.length()}", style = MaterialTheme.typography.labelSmall)
@@ -466,6 +543,26 @@ internal fun NotebookScreen(
                 stopFling()
                 moveSheet(NotebookTransform(Offset.Zero, target / camera().zoom, viewport.center))
             }
+        }
+        exported?.let { files ->
+            AlertDialog(
+                onDismissRequest = { exported = null },
+                title = { Text("Carnet exporté") },
+                text = { Text("Le JSON et le PDF sont dans ${files.folder}.") },
+                confirmButton = {
+                    if (files.pdf != null) Row {
+                        TextButton(onClick = {
+                            exported = null
+                            runCatching { context.startActivity(shareExport(files)) }.onFailure { state.notify("Partage impossible", "error") }
+                        }) { Text("Partager") }
+                        TextButton(onClick = {
+                            exported = null
+                            runCatching { context.startActivity(openPdf(files.pdf)) }.onFailure { state.notify("Aucune application ne lit les PDF", "error") }
+                        }) { Text("Ouvrir le PDF") }
+                    }
+                },
+                dismissButton = { TextButton(onClick = { exported = null }) { Text("Fermer") } },
+            )
         }
         if (paperSettings) AlertDialog(
             onDismissRequest = { paperSettings = false },
@@ -524,6 +621,7 @@ internal fun NotebookScreen(
                     enabled = mode != "ink" || !editable,
                     singleFinger = mode != "place-text",
                     anyPointer = reading,
+                    penPans = mode == "text",
                     blocked = { gestureClaimed[0] },
                     onStart = ::stopFling,
                     onFling = ::startFling,
@@ -608,6 +706,7 @@ internal fun NotebookScreen(
                         view.strokeWidth = width
                         view.opacity = opacity
                         view.penOnly = !drawWithFinger
+                        view.heldTool = penButtons::land
                         view.frame = { camera().let { InkFrame(origin(it), viewport.scale(it), pageWidth, renderedHeight) } }
                         view.onStroke = ::commitInk
                         view.onTransform = { moveLatest(it, true) }
@@ -619,7 +718,51 @@ internal fun NotebookScreen(
                     modifier = Modifier.fillMaxSize(),
                 )
             }
+            if (penSettings) NotebookPenPanel(penButtons) { penSettings = false }
         }
+    }
+}
+
+/** Not a dialog: another window would receive the pen's signals instead of the activity. */
+@Composable
+private fun BoxScope.NotebookPenPanel(pen: PenButtons, close: () -> Unit) {
+    Box(Modifier.matchParentSize().background(Color(0x55000000)).pointerInput(Unit) { detectTapGestures { close() } })
+    Column(
+        Modifier.align(Alignment.TopCenter).padding(12.dp).widthIn(max = 460.dp).clip(RoundedCornerShape(14.dp)).background(Surface)
+            .pointerInput(Unit) { detectTapGestures {} }.verticalScroll(rememberScrollState()).padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("Tester mon stylet", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, color = Ink)
+            NotebookButton("Fermer", onClick = close)
+        }
+        Text("Approche le stylet de l’écran, puis appuie sur un bouton, pince-le ou glisse le doigt dessus.", style = MaterialTheme.typography.bodySmall, color = Muted)
+        val heard = pen.heard
+        Text(
+            if (heard == null) "En attente d’un signal…" else "Signal reçu : ${penSourceName(heard)}",
+            Modifier.fillMaxWidth().background(if (heard == null) SurfacePressed else OpusculeSoft, RoundedCornerShape(8.dp)).padding(10.dp),
+            color = if (heard == null) Muted else Opuscule, style = MaterialTheme.typography.labelLarge,
+        )
+        val shown = listOf("primary", "secondary") + (if (pen.xiaomi) xiaomiGestures else emptyList()) +
+            pen.actions.keys.filter { it.startsWith("key:") || it == heard || it == "tertiary" || it == "tail" }.sorted()
+        shown.distinct().forEach { source ->
+            Row(
+                Modifier.fillMaxWidth().background(if (source == heard) OpusculeSoft else Color.Transparent, RoundedCornerShape(8.dp)).padding(start = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(penSourceName(source), Modifier.weight(1f), style = MaterialTheme.typography.labelMedium, color = Ink)
+                NotebookMenu(penActions[pen.actions[source]] ?: "Rien", penActions.values.toList()) { pen.assign(source, penActions.keys.elementAt(it)) }
+            }
+        }
+        Text("Mode d’emploi", style = MaterialTheme.typography.titleSmall, color = Ink)
+        listOf(
+            "Garde le bouton enfoncé et écris : la gomme ou le surligneur ne dure que ce temps-là.",
+            "Clique sans écrire : l’outil reste choisi, un second clic rend le précédent.",
+            "L’embout gomme efface toujours, sans réglage.",
+            "En mode Clavier, glisse le stylet pour te déplacer et touche une zone pour y écrire.",
+            if (pen.xiaomi) "Focus Pen Pro reconnu : pincer et glisser sur le stylet agissent aussi dans le carnet."
+            else "Un signal inconnu s’ajoute à cette liste dès qu’il est reçu. Si rien ne s’affiche, la tablette garde ce bouton pour elle : regarde ses réglages de stylet.",
+        ).forEach { Text("• $it", style = MaterialTheme.typography.bodySmall, color = Ink) }
     }
 }
 

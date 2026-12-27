@@ -2,6 +2,7 @@ package fr.opuscule.android
 
 import android.app.Application
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.AndroidViewModel
@@ -29,6 +30,8 @@ class AppState(application: Application) : AndroidViewModel(application) {
         private set
     var message by mutableStateOf<String?>(null)
         private set
+    /** Changes when a file is created outside of the file list. */
+    var filesRevision by mutableIntStateOf(0)
     var messageTone by mutableStateOf("success")
         private set
     var compactInterface by mutableStateOf(appearancePreferences.getBoolean("compact_interface", true))

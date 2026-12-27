@@ -343,6 +343,7 @@ function MarkdownEditor() {
           <FileHistoryControls history={history} />
           <GenerateQuizButton currentFile={currentFile} flushPending={flushPending} />
           <LinkedQuizLauncher currentFile={currentFile} />
+          <NotebookFromNoteButton flushPending={flushPending} contentRef={contentRef} />
           <span className="word-count">{wordCount} mots</span>
           <span className={`save-status ${isDirty ? 'dirty' : ''}`}>
             {saving ? 'Enregistrement…' : isDirty ? '● non sauvegardé' : '✓ sauvegardé'}
@@ -433,6 +434,25 @@ function GenerateQuizButton({ currentFile, flushPending }) {
       <Icon name="copy" size={15} /> {loading ? 'Preparation...' : 'Creer quiz'}
     </button>
   )
+}
+
+function NotebookFromNoteButton({ flushPending, contentRef }) {
+  const { currentFile, loadTree, openFile, toast } = useApp()
+  const [loading, setLoading] = useState(false)
+  async function convert() {
+    setLoading(true)
+    try {
+      await flushPending()
+      const { createNotebookFromNote } = await import('../utils/notebookFromNote')
+      const file = await createNotebookFromNote({ ...currentFile, content: contentRef.current })
+      await loadTree()
+      await openFile(file.id)
+      toast(`Carnet « ${file.name.replace(/\.json$/i, '')} » créé. La note est conservée.`)
+    } catch (error) { toast(error.message, 'error') } finally { setLoading(false) }
+  }
+  return <button type="button" className="btn-ghost editor-quiz-btn" onClick={convert} disabled={loading} title="Créer un carnet à partir de cette note">
+    <Icon name="book" size={15} /> {loading ? 'Conversion…' : 'En carnet'}
+  </button>
 }
 
 async function copyText(value) {

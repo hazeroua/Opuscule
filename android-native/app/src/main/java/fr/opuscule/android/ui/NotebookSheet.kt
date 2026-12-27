@@ -288,7 +288,7 @@ private fun NotebookTextZone(
                     editor.isLongClickable = editable
                     editor.isCursorVisible = editable
                     editor.showSoftInputOnFocus = editable
-                    if (android.os.Build.VERSION.SDK_INT >= 33) editor.isAutoHandwritingEnabled = editable
+                    if (android.os.Build.VERSION.SDK_INT >= 33) editor.isAutoHandwritingEnabled = false // the pen moves the sheet
                 }
                 if (focusNow && editable && editor.tag != "focused") {
                     editor.tag = "focused"

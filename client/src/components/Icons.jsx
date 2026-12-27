@@ -1,6 +1,7 @@
 const PATHS = {
   keyboard: (<><rect x="2" y="5" width="20" height="14" rx="3" /><path d="M6 9h1m4 0h1m4 0h1M6 13h1m3 2h7" /></>),
   textBox: (<><path d="M11 5H4v14h16v-7M15 5h6m-3-3v6M7 10h6m-3 0v6" /></>),
+  stylus: <><rect x="9" y="2" width="6" height="14" rx="1.5" /><path d="m9 16 3 6 3-6M12 6v4" /></>,
   hand: (<path d="M8 13V5a1.5 1.5 0 0 1 3 0v6-7a1.5 1.5 0 0 1 3 0v7-5a1.5 1.5 0 0 1 3 0v6-2a1.5 1.5 0 0 1 3 0v5a7 7 0 0 1-7 7h-1c-2 0-3.5-1-4.5-2.5L4 14a1.5 1.5 0 0 1 2.5-1.6l1.5 1.8" />),
   folder: (
     <>

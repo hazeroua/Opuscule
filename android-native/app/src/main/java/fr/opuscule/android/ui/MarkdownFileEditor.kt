@@ -8,6 +8,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.MenuBook
 import androidx.compose.material.icons.rounded.ZoomIn
 import androidx.compose.material.icons.rounded.ZoomOut
 import androidx.compose.material3.*
@@ -16,12 +17,14 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.unit.dp
 import fr.opuscule.android.AppState
 import fr.opuscule.android.data.FileDetail
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
@@ -35,6 +38,7 @@ internal fun MarkdownFileEditor(
     file: FileDetail,
     onBack: () -> Unit,
     navigation: NotebookNavigation?,
+    openFile: (String) -> Unit,
     onWikiLink: (String) -> Unit,
 ) {
     var draft by rememberSaveable(file.id) { mutableStateOf(file.content) }
@@ -55,6 +59,18 @@ internal fun MarkdownFileEditor(
     RegisterFileNavigation(navigation, file.id, autosave)
     val close = { autosave.save(onBack) }
     BackHandler { close() }
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var converting by remember { mutableStateOf(false) }
+    fun toNotebook() = autosave.save {
+        converting = true
+        scope.launch {
+            runCatching { createNotebookFromNote(context, state, file, draft) }
+                .onSuccess { state.filesRevision++; state.notify("Carnet créé. La note est conservée."); openFile(it) }
+                .onFailure(state::handle)
+            converting = false
+        }
+    }
     LaunchedEffect(draft, mode) {
         if (mode == MarkdownMode.SPLIT) delay(200)
         preview = draft
@@ -66,6 +82,9 @@ internal fun MarkdownFileEditor(
         applyStatusInset = navigation == null,
         action = {
             Row(verticalAlignment = Alignment.CenterVertically) {
+                IconButton(onClick = ::toNotebook, enabled = !converting, modifier = Modifier.size(36.dp)) {
+                    Icon(Icons.AutoMirrored.Rounded.MenuBook, "Transformer en carnet", modifier = Modifier.size(20.dp))
+                }
                 IconButton(onClick = { zoomBy(1f / 1.15f) }, enabled = zoom > .65f, modifier = Modifier.size(36.dp)) {
                     Icon(Icons.Rounded.ZoomOut, "Dézoomer le Markdown", modifier = Modifier.size(20.dp))
                 }

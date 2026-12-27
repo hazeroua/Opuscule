@@ -48,6 +48,8 @@ internal class NotebookInkView(context: Context, instant: Boolean) : FrameLayout
     var strokeWidth = 4
     var opacity = 1f
     var penOnly = true
+    /** What a held pen button asks for as the pen lands; see [PenButtons.land]. */
+    var heldTool: () -> String? = { null }
     var frame: () -> InkFrame = { InkFrame(Offset.Zero, 1f, 1f, 1f) }
     var onStroke: (NotebookPenStroke) -> Boolean = { false }
     var onTransform: (NotebookTransform) -> Unit = {}
@@ -62,6 +64,7 @@ internal class NotebookInkView(context: Context, instant: Boolean) : FrameLayout
     private var shownStrokes: JSONArray? = null
     private var awaitingStroke = false
     private var usingFront = false
+    private var held: String? = null
     private val clearFront = Runnable { front?.clear() }
 
     init {
@@ -91,16 +94,23 @@ internal class NotebookInkView(context: Context, instant: Boolean) : FrameLayout
             velocity = VelocityTracker.obtain()
         }
         velocity?.addMovement(event)
+        if (event.actionMasked == MotionEvent.ACTION_DOWN || event.actionMasked == MotionEvent.ACTION_POINTER_DOWN) {
+            val pen = event.getToolType(event.actionIndex) == MotionEvent.TOOL_TYPE_STYLUS
+            if (pen) held = heldTool() else if (event.actionMasked == MotionEvent.ACTION_DOWN) held = null
+        }
+        val borrowed = held.takeIf { it == "eraser" || it == "highlighter" }
+        val moves = held == "pan" || held == "none"
         predictor?.record(event)
         val wasDrawing = input.drawing
         val panning = input.panning
         val frame = frame()
         val handled = input.onMotionEvent(
-            event, frame::toPage, tool, color, strokeWidth, penOnly,
+            event, frame::toPage, borrowed ?: tool, if (borrowed == "highlighter") "#ffd334" else color, strokeWidth, penOnly,
             capture = { parent?.requestDisallowInterceptTouchEvent(it) },
             preview = { stroke -> if (stroke != null) show(stroke, frame, starting = !wasDrawing) },
             commit = { stroke -> awaitingStroke = onStroke(stroke) },
-            opacity = opacity, canDraw = frame.contains(event), transform = onTransform,
+            opacity = if (borrowed == null) opacity else defaultInkOpacity(borrowed),
+            canDraw = !moves && frame.contains(event), penPans = held == "pan", transform = onTransform,
         )
         if (wasDrawing && !input.drawing && !awaitingStroke) {
             wet.show(null)

@@ -19,11 +19,12 @@ internal fun Modifier.notebookPinch(
     enabled: Boolean,
     singleFinger: Boolean = false,
     anyPointer: Boolean = false,
+    penPans: Boolean = false,
     blocked: () -> Boolean = { false },
     onStart: () -> Unit = {},
     onFling: (Offset) -> Unit = {},
     transform: (NotebookTransform) -> Unit,
-): Modifier = if (!enabled) this else pointerInput(singleFinger, anyPointer) {
+): Modifier = if (!enabled) this else pointerInput(singleFinger, anyPointer, penPans) {
     awaitEachGesture {
         val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
         onStart()
@@ -35,7 +36,9 @@ internal fun Modifier.notebookPinch(
         do {
             val event = awaitPointerEvent(PointerEventPass.Initial)
             if (blocked()) continue
-            val moving = event.changes.filter { (anyPointer || it.type == PointerType.Touch) && it.pressed }
+            // The palm resting beside a pen that moves the sheet does not count.
+            val pen = event.changes.filter { penPans && it.type == PointerType.Stylus && it.pressed }
+            val moving = pen.ifEmpty { event.changes.filter { (anyPointer || it.type == PointerType.Touch) && it.pressed } }
             if (moving.size == 1 && singleFinger) {
                 val touch = moving.single()
                 if (!pinched) touch.historical.forEach { tracker.addPosition(it.uptimeMillis, it.position) }

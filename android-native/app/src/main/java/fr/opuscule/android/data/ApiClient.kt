@@ -158,12 +158,12 @@ class ApiClient {
         )
     }
 
-    internal suspend fun createFile(token: String, name: String, kind: FileCreationKind, parentId: String?): String {
+    internal suspend fun createFile(token: String, name: String, kind: FileCreationKind, parentId: String?, content: String? = null): String {
         val filename = kind.name(name.trim())
         val title = filename.dropLast(kind.extension.length)
         val isFolder = kind == FileCreationKind.FOLDER
         val payload = JSONObject().put("name", filename).put("type", if (isFolder) "folder" else "file")
-        if (!isFolder) payload.put("content", kind.initialContent(title))
+        if (!isFolder) payload.put("content", content ?: kind.initialContent(title))
         if (parentId != null) payload.put("parent_id", parentId)
         return call("/files", "POST", payload, token).getString("id")
     }

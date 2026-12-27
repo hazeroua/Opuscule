@@ -95,6 +95,31 @@ const SECTIONS = [
         text: 'La page est vierge : en mode Clavier, + Zone de texte permet de dessiner une zone à la taille voulue, puis ses poignées la redimensionnent. Gras, police et Ctrl+B s’appliquent aussi à ce que tu vas taper. Stylet trace à main levée ou dessine un trait droit, un cercle ou un rectangle, avec une opacité réglable. Glisse au doigt pour te déplacer et pince à deux doigts pour zoomer autour du geste. Active Dessiner au doigt pour utiliser un stylet passif.',
       },
       {
+        icon: 'stylus',
+        title: 'Boutons et gestes du stylet',
+        text: 'Garde un bouton enfoncé en écrivant : celui du bas surligne, celui du haut gomme, le temps du geste. Un clic sans écrire garde l’outil, un second clic rend le précédent. L’embout gomme efface toujours. Dans l’APK, le Focus Pen Pro peut aussi gommer en le pinçant et changer de page en glissant le doigt dessus. L’icône Boutons du stylet montre le signal reçu quand tu appuies et permet de choisir l’action : gomme, surligneur, déplacer, annuler, rétablir, page suivante ou précédente, passer au clavier.',
+      },
+      {
+        icon: 'file',
+        title: 'Se déplacer au stylet en mode Clavier',
+        text: 'En mode Clavier, glisse le stylet n’importe où, même sur du texte, pour déplacer la feuille. Touche simplement une zone pour y placer le curseur.',
+      },
+      {
+        icon: 'book',
+        title: 'Transformer une note en carnet',
+        text: 'Dans une note Markdown, utilise En carnet (web) ou l’icône de livre (APK). Un carnet paginé est créé à côté : titres, listes, citations, cases, tableaux, code et images intégrées sont repris. La note d’origine ne change pas. Sur le web, le clic droit sur la note propose la même action.',
+      },
+      {
+        icon: 'edit',
+        title: 'Markdown dans les zones de texte',
+        text: 'Tape # et espace pour un titre, - ou 1. pour une liste, > pour une citation, [] pour une case, **gras**, *italique*, ~~barré~~ ou `code` : la mise en forme s’applique aussitôt. Un texte Markdown collé est converti. Le bouton Markdown met en forme une zone déjà écrite.',
+      },
+      {
+        icon: 'download',
+        title: 'Exporter un carnet',
+        text: 'L’icône de téléchargement du carnet donne toujours deux fichiers : le JSON complet et un PDF avec papier, texte, photos et encre. Dans l’APK, ils vont dans Téléchargements/Opuscule, puis tu peux ouvrir le PDF ou partager les deux.',
+      },
+      {
         icon: 'image',
         title: 'Photos et lecture',
         text: 'En mode Photo, sélectionne l’image pour la déplacer, tirer sa poignée de taille, la faire pivoter ou la placer sous ou sur le texte. L’encre reste visible au premier plan. L’icône Lecture masque les outils d’écriture et garde le zoom et la navigation.',

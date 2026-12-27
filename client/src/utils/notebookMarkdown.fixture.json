@@ -1,0 +1,58 @@
+[
+ {
+  "markdown": "# Titre *un*\n\nTexte **gras**, _ital_, ~~barré~~ et `a < b` & [[Note|autre]] [site](https://x.fr)\ndeuxième ligne\n\nfin **_les deux_**",
+  "html": "<h1>Titre <i>un</i></h1><p>Texte <b>gras</b>, <i>ital</i>, <s>barré</s> et <span style=\"font-family:monospace\">a &lt; b</span> &amp; <span style=\"color:#2860b1\"><u>autre</u></span> <span style=\"color:#2860b1\"><u>site</u></span> (https://x.fr)</p><p>deuxième ligne</p><p><br></p><p>fin <b><i>les deux</i></b></p>"
+ },
+ {
+  "markdown": "---\ntitle: \"x\"\ntags: [a]\n---\n\n## Deux\n### Trois\n#### Quatre\ntexte",
+  "html": "<h2>Deux</h2><h3>Trois</h3><h3>Quatre</h3><p>texte</p>"
+ },
+ {
+  "markdown": "- a\n- b\n  1. un\n  2. deux\n     suite\n- c\n\nfin",
+  "html": "<ul><li>a</li><li>b</li></ul><ol><li style=\"margin-left:26px\">un</li><li style=\"margin-left:26px\">deux</li></ol><p style=\"margin-left:52px\">suite</p><ul><li>c</li></ul><p><br></p><p>fin</p>"
+ },
+ {
+  "markdown": "- [ ] faire\n- [x] **fait**",
+  "html": "<p>☐ faire</p><p>☑ <b>fait</b></p>"
+ },
+ {
+  "markdown": "3. trois\n4. quatre\n\n   second paragraphe\n5. cinq",
+  "html": "<ol start=\"3\"><li>trois</li><li>quatre</li></ol><p style=\"margin-left:26px\">second paragraphe</p><ol start=\"5\"><li>cinq</li></ol>"
+ },
+ {
+  "markdown": "> cité **fort**\n> encore\n\nfin",
+  "html": "<blockquote>cité <b>fort</b></blockquote><blockquote>encore</blockquote><p><br></p><p>fin</p>"
+ },
+ {
+  "markdown": "```js\nif (a) {\n  b()\n\n}\n```\n\nfin",
+  "html": "<p><span style=\"font-family:monospace\">if (a) {</span></p><p><span style=\"font-family:monospace\">  b()</span></p><p><br></p><p><span style=\"font-family:monospace\">}</span></p><p><br></p><p>fin</p>"
+ },
+ {
+  "markdown": "| A | Long |\n|---|---|\n| 1 | deux **mots** |\n| & | x |",
+  "html": "<p><b><span style=\"font-family:monospace\">A │ Long     </span></b></p><p><span style=\"font-family:monospace\">──┼──────────</span></p><p><span style=\"font-family:monospace\">1 │ deux mots</span></p><p><span style=\"font-family:monospace\">&amp; │ x        </span></p>"
+ },
+ {
+  "markdown": "| Une première colonne au titre long | Une seconde colonne au titre long |\n|---|---|\n| un contenu qui prend de la place | un autre contenu |",
+  "html": "<ul><li><b>Une première colonne au titre long</b> : un contenu qui prend de la place — <b>Une seconde colonne au titre long</b> : un autre contenu</li></ul>"
+ },
+ {
+  "markdown": "un\n\n---\n\ndeux",
+  "html": "<p>un</p><p><br></p><p style=\"text-align:center\">———</p><p><br></p><p>deux</p>"
+ },
+ {
+  "markdown": "avant ![img](data:image/png;base64,AAAA) après",
+  "html": "<p>avant</p><p><i>[img]</i></p><p>après</p>"
+ },
+ {
+  "markdown": "* étoile\n+ plus\n\n<b>html</b> gardé \\*littéral\\* &amp; <br>ligne",
+  "html": "<ul><li>étoile</li></ul><p><br></p><ul><li>plus</li></ul><p><br></p><p>html gardé *littéral* &amp;</p><p>ligne</p>"
+ },
+ {
+  "markdown": "<div>\nbloc html\n</div>\n\nhttps://exemple.fr/a_b_c et [x](https://y.fr)",
+  "html": "<p>bloc html</p><p><br></p><p><span style=\"color:#2860b1\"><u>https://exemple.fr/a_b_c</u></span> et <span style=\"color:#2860b1\"><u>x</u></span> (https://y.fr)</p>"
+ },
+ {
+  "markdown": "Λόγος « guillemets » 😀 3 * 4 * 5",
+  "html": "<p>Λόγος « guillemets » 😀 3 * 4 * 5</p>"
+ }
+]

@@ -83,6 +83,15 @@ permettent aussi de la déplacer ou de zoomer au milieu du geste. Active
 `Dessiner au doigt` pour écrire avec un doigt ou un stylet passif. Les outils du
 stylet comprennent l’opacité et trois formes.
 
+Maintenir un bouton du stylet en écrivant donne la gomme ou le surligneur le temps du
+geste; un clic garde l’outil. `Boutons du stylet` affiche le signal reçu et règle les
+actions, y compris les gestes du Focus Pen Pro de Xiaomi. En mode `Clavier`, glisser
+le stylet déplace la feuille.
+
+L’icône de livre d’une note Markdown crée un carnet paginé à côté d’elle. Dans une zone
+de texte, le Markdown tapé ou collé est mis en forme. L’icône d’export du carnet
+enregistre le JSON et le PDF dans `Téléchargements/Opuscule`.
+
 La feuille continue s’étend aux bords. `Réglages du papier` regroupe ses dimensions,
 les motifs et les espacements. Les carnets et les notes Markdown enregistrent
 automatiquement. Le zoom Markdown est commun à `Éditer`, `Split` et `Aperçu`.

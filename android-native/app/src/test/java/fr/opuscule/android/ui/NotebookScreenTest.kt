@@ -2,6 +2,10 @@ package fr.opuscule.android.ui
 
 import android.graphics.Bitmap
 import android.graphics.Canvas
+import android.os.SystemClock
+import android.view.InputDevice
+import android.view.KeyEvent
+import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import androidx.activity.ComponentActivity
@@ -126,5 +130,78 @@ class NotebookScreenTest {
         compose.waitForIdle()
         compose.onNodeWithText("6 / 6").assertExists()
         shot("retour")
+    }
+
+    /** A pen, with the buttons held on it, as the activity receives it. */
+    private fun pen(from: Offset, to: Offset, buttons: Int = 0) {
+        val start = SystemClock.uptimeMillis()
+        fun send(action: Int, at: Offset, step: Int) = compose.runOnUiThread {
+            val properties = arrayOf(MotionEvent.PointerProperties().apply { id = 0; toolType = MotionEvent.TOOL_TYPE_STYLUS })
+            val coordinates = arrayOf(MotionEvent.PointerCoords().apply { x = at.x; y = at.y; pressure = .6f })
+            val event = MotionEvent.obtain(start, start + step * 16L, action, 1, properties, coordinates, 0, buttons, 1f, 1f, 0, 0, InputDevice.SOURCE_STYLUS, 0)
+            PenButtons.active!!.sync(event)
+            compose.activity.window.decorView.dispatchTouchEvent(event)
+            event.recycle()
+        }
+        send(MotionEvent.ACTION_DOWN, from, 0)
+        for (step in 1..12) send(MotionEvent.ACTION_MOVE, from + (to - from) * (step / 12f), step)
+        send(MotionEvent.ACTION_UP, to, 40)
+        compose.waitForIdle()
+    }
+    private var clock = 0L
+    private fun button(down: Boolean, code: Int) = compose.runOnUiThread {
+        clock += 200
+        PenButtons.active!!.key(KeyEvent(clock, clock, if (down) KeyEvent.ACTION_DOWN else KeyEvent.ACTION_UP, code, 0))
+    }
+
+    @Test fun penButtonsBorrowAToolWhileHeldAndKeepItWhenClicked() {
+        open("""{"id":"a"},{"id":"b"}""")
+        pen(Offset(700f, 500f), Offset(1500f, 700f))
+        pen(Offset(700f, 800f), Offset(1500f, 800f), MotionEvent.BUTTON_STYLUS_PRIMARY)
+        shot("stylet")
+        compose.onNodeWithText("Stylo ▾").assertExists()
+        // The upper button erases what it crosses: three changes to undo.
+        pen(Offset(1000f, 400f), Offset(1000f, 700f), MotionEvent.BUTTON_STYLUS_SECONDARY)
+        compose.onNodeWithText("Stylo ▾").assertExists()
+        shot("stylet-gomme")
+        repeat(3) { compose.onNodeWithContentDescription("Annuler le trait").assertIsEnabled().performClick() }
+        compose.onNodeWithContentDescription("Annuler le trait").assertIsNotEnabled()
+
+        // Squeezing a Focus Pen Pro without writing.
+        repeat(2) { round ->
+            button(true, KeyEvent.KEYCODE_BUTTON_7); button(false, KeyEvent.KEYCODE_BUTTON_7)
+            compose.waitForIdle()
+            compose.onNodeWithText(if (round == 0) "Gomme ▾" else "Stylo ▾").assertExists()
+        }
+        button(true, KeyEvent.KEYCODE_BUTTON_10); button(false, KeyEvent.KEYCODE_BUTTON_10)
+        compose.waitForIdle()
+        compose.onNodeWithText("2 / 2").assertExists()
+
+        // An unknown signal is learnt from the settings, then does what was chosen.
+        compose.onNodeWithContentDescription("Boutons du stylet").performScrollTo().performClick()
+        compose.waitForIdle()
+        button(true, KeyEvent.KEYCODE_PAGE_UP); button(false, KeyEvent.KEYCODE_PAGE_UP)
+        compose.waitForIdle()
+        shot("stylet-reglages")
+        compose.onNodeWithText("Signal reçu : Touche", substring = true).assertExists()
+        compose.runOnUiThread { PenButtons.active!!.assign("key:92", "previous") }
+        compose.onNodeWithText("Fermer").performClick()
+        compose.waitForIdle()
+        button(true, KeyEvent.KEYCODE_PAGE_UP)
+        compose.waitForIdle()
+        compose.onNodeWithText("1 / 2").assertExists()
+    }
+
+    @Test fun penMovesTheSheetInKeyboardMode() {
+        open("""{"id":"a","height":3000,"textBoxes":[{"id":"t","x":100,"y":100,"width":800,"height":900,"html":"<p>Texte</p>"}]}""")
+        compose.onNodeWithContentDescription("Clavier").performClick()
+        compose.waitForIdle()
+        // Starting on the text itself.
+        pen(Offset(1200f, 1100f), Offset(1200f, 500f))
+        val moved = navigation.cameras["f" to "a"]!!.center.y
+        assertTrue("déplacé $moved", moved > 300f)
+        assertTrue(!editors().single().hasFocus())
+        pen(Offset(1200f, 700f), Offset(1200f, 700f))
+        assertTrue(editors().single().hasFocus())
     }
 }

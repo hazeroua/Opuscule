@@ -123,7 +123,7 @@ fun FilesScreen(
             .onFailure { error = it.message }
         loading = false
     }
-    LaunchedEffect(Unit) { load() }
+    LaunchedEffect(state.filesRevision) { load() }
 
     Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize()) {
@@ -338,7 +338,7 @@ internal fun FileViewerScreen(
     }
     val markdown = detail
     if (markdown != null && markdown.name.endsWith(".md", true) && !isGraph(markdown)) {
-        MarkdownFileEditor(state, markdown, onBack, navigation, ::openWikiLink)
+        MarkdownFileEditor(state, markdown, onBack, navigation, openLinkedFile, ::openWikiLink)
         return
     }
 

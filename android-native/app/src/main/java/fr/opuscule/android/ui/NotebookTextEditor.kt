@@ -32,7 +32,23 @@ internal data class NotebookTextStyle(
 )
 
 /** [align]: 0 start, 1 center, 2 end. */
-internal data class NotebookParagraph(val bullet: Boolean = false, val align: Int = 0)
+internal data class NotebookParagraph(
+    val bullet: Boolean = false,
+    val align: Int = 0,
+    /** Position in a numbered list, 0 outside of one. */
+    val number: Int = 0,
+    val quote: Boolean = false,
+    val indent: Int = 0,
+    val heading: Int = 0,
+) {
+    val list get() = bullet || number > 0
+}
+
+/** One step of indentation, in sheet units. */
+internal const val NotebookIndent = 26
+private val headingSizes = listOf(NotebookTextSize, 32, 28, 24)
+internal fun headingStyle(level: Int) = NotebookTextStyle(bold = level > 0, size = headingSizes[level])
+
 internal data class NotebookTextState(val style: NotebookTextStyle, val paragraph: NotebookParagraph)
 
 private val plainText = NotebookTextStyle()
@@ -67,22 +83,49 @@ internal class NotebookStyleSpan(val style: NotebookTextStyle) : MetricAffecting
     }
 }
 
-private class NotebookBulletSpan(private val textSize: () -> Float) : LeadingMarginSpan {
-    override fun getLeadingMargin(first: Boolean): Int = (textSize() * 1.15f).toInt()
+/** Indentation of one paragraph, with its bullet, number or quote bar. */
+private class NotebookMarginSpan(private val paragraph: NotebookParagraph, private val textSize: () -> Float) : LeadingMarginSpan {
+    private val step get() = textSize() * NotebookIndent / NotebookTextSize
+    override fun getLeadingMargin(first: Boolean): Int =
+        (step * paragraph.indent + if (paragraph.list) textSize() * 1.3f else if (paragraph.quote) textSize() * .8f else 0f).toInt()
     override fun drawLeadingMargin(
         canvas: Canvas, paint: Paint, x: Int, dir: Int, top: Int, baseline: Int, bottom: Int,
         text: CharSequence, start: Int, end: Int, first: Boolean, layout: Layout,
     ) {
-        if ((text as Spanned).getSpanStart(this) != start) return
         val style = paint.style
+        val color = paint.color
         paint.style = Paint.Style.FILL
-        canvas.drawCircle(x + dir * textSize() * .5f, baseline - textSize() * .33f, textSize() * .14f, paint)
+        val left = x + dir * step * paragraph.indent
+        if (paragraph.quote && !paragraph.list) {
+            paint.color = 0xffb9a9dd.toInt()
+            canvas.drawRect(left, top.toFloat(), left + dir * textSize() * .16f, bottom.toFloat(), paint)
+        } else if (paragraph.list && (text as Spanned).getSpanStart(this) == start) {
+            if (paragraph.bullet) canvas.drawCircle(left + dir * textSize() * .6f, baseline - textSize() * .33f, textSize() * .14f, paint)
+            else {
+                val label = "${paragraph.number}."
+                val size = paint.textSize
+                paint.textSize = textSize()
+                canvas.drawText(label, left + textSize() * 1.1f - paint.measureText(label), baseline.toFloat(), paint)
+                paint.textSize = size
+            }
+        }
         paint.style = style
+        paint.color = color
     }
 }
 
 private class NotebookAlignSpan(align: Int) : AlignmentSpan.Standard(
     if (align == 1) Layout.Alignment.ALIGN_CENTER else Layout.Alignment.ALIGN_OPPOSITE,
+)
+
+private fun styleChange(change: (NotebookTextStyle) -> NotebookTextStyle) = change
+private val boldRule = styleChange { it.copy(bold = true) }
+private val italicRule = styleChange { it.copy(italic = true) }
+private val typedRules = mapOf(
+    '*' to listOf(Regex("""(?<!\*)\*\*([^*\s](?:[^*]*[^*\s])?)\*\*$""") to boldRule, Regex("""(?<!\*)\*([^*\s](?:[^*]*[^*\s])?)\*$""") to italicRule),
+    '_' to listOf(Regex("""(?<![\p{L}\p{N}_])__([^_\s](?:[^_]*[^_\s])?)__$""") to boldRule, Regex("""(?<![\p{L}\p{N}_])_([^_\s](?:[^_]*[^_\s])?)_$""") to italicRule),
+    '~' to listOf(Regex("""~~([^~\s](?:[^~]*[^~\s])?)~~$""") to styleChange { it.copy(strike = true) }),
+    '`' to listOf(Regex("""(?<!`)`([^`]+)`$""") to styleChange { it.copy(family = "monospace") }),
 )
 
 /** Styles covering [start, end), one entry per character. */
@@ -192,18 +235,137 @@ internal class NotebookTextEditor(context: Context) : EditText(context) {
         val at = text.subSequence(0, start).count { it == '\n' }.coerceAtMost(paragraphs.lastIndex)
         repeat(old.count { it == '\n' }) { if (at + 1 < paragraphs.size) paragraphs.removeAt(at + 1) }
         repeat(inserted.count { it == '\n' }) { paragraphs.add(at + 1, paragraphs[at]) }
-        val endsList = inserted == "\n" && old.isEmpty() && paragraphs[at].bullet && (start == 0 || text[start - 1] == '\n')
-        if (endsList) {
-            paragraphs[at] = paragraphs[at].copy(bullet = false)
+        val enter = inserted == "\n" && old.isEmpty()
+        val special = paragraphs[at].list || paragraphs[at].quote || paragraphs[at].indent > 0
+        if (enter && special && (start == 0 || text[start - 1] == '\n') && (start + 1 == text.length || text[start + 1] == '\n')) {
+            // Enter on an empty item leaves the list.
+            paragraphs[at] = NotebookParagraph(align = paragraphs[at].align)
             text.delete(start, start + 1)
             return
         }
+        if (enter && paragraphs[at].heading > 0 && (start + 1 == text.length || text[start + 1] == '\n')) {
+            // A title is a single line: what follows is ordinary text.
+            paragraphs[at + 1] = paragraphs[at + 1].copy(heading = 0)
+            typing = plainText
+        }
+        if (old.isEmpty() && inserted.length > 3 && looksLikeMarkdown(inserted)) {
+            insertMarkdown(start, start + changeCount, inserted)
+            return
+        }
+        // Typed one letter at a time, even when the keyboard rewrites the word being composed.
+        if (inserted.length == prefix + 1 && appended && typedMarkdown(text, start + changeCount, inserted.last())) return
+        renumber()
         renderParagraphs(text)
         if (changeCount == 0 && text.isNotEmpty()) typing = caretStyle(selectionStart.coerceAtLeast(0))
         typingAt = selectionStart
         changing = false
         publish()
         onHtml(html())
+    }
+
+    private fun paragraphAt(offset: Int) = text.subSequence(0, offset).count { it == '\n' }.coerceAtMost(paragraphs.lastIndex)
+
+    /** Items follow each other; the first one of a list keeps its number. */
+    private fun renumber() {
+        val last = mutableMapOf<Int, Int>()
+        paragraphs.forEachIndexed { index, paragraph ->
+            last.keys.removeAll { it > paragraph.indent || (it == paragraph.indent && paragraph.number == 0) }
+            if (paragraph.number > 0) {
+                val number = last[paragraph.indent]?.plus(1) ?: paragraph.number
+                if (number != paragraph.number) paragraphs[index] = paragraph.copy(number = number)
+                last[paragraph.indent] = number
+            }
+        }
+    }
+
+    /** Markdown typed by hand takes effect as soon as it is complete. */
+    private fun typedMarkdown(text: Editable, caret: Int, last: Char): Boolean {
+        val lineStart = text.lastIndexOf('\n', caret - 1) + 1
+        val line = text.substring(lineStart, caret)
+        val index = paragraphAt(lineStart)
+        if (last == ' ') {
+            val current = paragraphs[index]
+            if (current != NotebookParagraph(align = current.align)) return false
+            val marker = line.dropLast(1)
+            val number = Regex("(\\d{1,3})[.)]").matchEntire(marker)?.groupValues?.get(1)?.toInt() ?: 0
+            val box = when (marker) { "[]", "[ ]", "- [ ]" -> "☐ "; "[x]", "- [x]" -> "☑ "; else -> null }
+            val next = when {
+                marker in listOf("#", "##", "###") -> current.copy(heading = marker.length)
+                marker == "-" || marker == "*" || marker == "+" -> current.copy(bullet = true)
+                marker == ">" -> current.copy(quote = true)
+                number > 0 -> current.copy(number = number)
+                box != null -> current
+                else -> return false
+            }
+            if (box != null) { text.replace(lineStart, caret, box); return true }
+            paragraphs[index] = next
+            text.delete(lineStart, caret)
+            if (next.heading > 0) setHeading(next.heading)
+            return true
+        }
+        val rule = typedRules[last] ?: return false
+        val (match, change) = rule.firstNotNullOfOrNull { (pattern, change) -> pattern.find(line)?.let { it to change } } ?: return false
+        val inside = match.groupValues[1]
+        val mark = (match.value.length - inside.length) / 2
+        val from = lineStart + match.range.first
+        val before = typing
+        text.delete(caret - mark, caret)
+        text.delete(from, from + mark)
+        text.putNotebookStyles(from, text.notebookStyles(from, from + inside.length).map(change))
+        setSelection(from + inside.length)
+        typing = before
+        typingAt = selectionStart
+        publish()
+        onHtml(html())
+        return true
+    }
+
+    /** Replaces raw Markdown between two offsets by formatted text. */
+    private fun insertMarkdown(start: Int, end: Int, markdown: String) {
+        val content = notebookFromHtml(markdownToZoneHtml(markdown))
+        ready = false
+        val index = paragraphAt(start)
+        val fresh = start == 0 || text[start - 1] == '\n'
+        val removed = text.subSequence(start, end).count { it == '\n' }
+        repeat(removed) { if (index + 1 < paragraphs.size) paragraphs.removeAt(index + 1) }
+        text.replace(start, end, content.text.toString())
+        val styles = content.text.notebookStyles(0, content.text.length)
+        text.putNotebookStyles(start, styles)
+        if (fresh) paragraphs[index] = content.paragraphs[0]
+        paragraphs.addAll(index + 1, content.paragraphs.drop(1))
+        ready = true
+        renderParagraphs(text)
+        setSelection((start + content.text.length).coerceAtMost(length()))
+        typing = plainText
+        typingAt = selectionStart
+        changing = false
+        publish()
+        onHtml(html())
+    }
+
+    /** Reads the raw text of the whole zone as Markdown. */
+    fun convertMarkdown() = insertMarkdown(0, length(), text.toString())
+
+    fun setHeading(level: Int) {
+        val text = text
+        paragraphRange().forEach { index ->
+            val start = lineStart(index)
+            val end = text.indexOf('\n', start).let { if (it < 0) text.length else it }
+            val base = headingStyle(level)
+            text.putNotebookStyles(start, text.notebookStyles(start, end).map { it.copy(bold = base.bold, size = base.size) })
+            paragraphs[index] = NotebookParagraph(align = paragraphs[index].align, heading = level)
+        }
+        typing = typing.copy(bold = level > 0, size = headingStyle(level).size)
+        typingAt = selectionStart
+        renderParagraphs(text)
+        publish()
+        onHtml(html())
+    }
+
+    private fun lineStart(paragraph: Int): Int {
+        var start = 0
+        repeat(paragraph) { start = text.indexOf('\n', start) + 1 }
+        return start
     }
 
     fun html(): String = notebookToHtml(text, paragraphs)
@@ -215,11 +377,9 @@ internal class NotebookTextEditor(context: Context) : EditText(context) {
     }
 
     private fun paragraphRange(): IntRange {
-        val text = text
         val start = minOf(selectionStart, selectionEnd).coerceAtLeast(0)
         // A selection ending right after a line break does not include the next paragraph.
         val end = maxOf(selectionStart, selectionEnd).let { if (it > start && text[it - 1] == '\n') it - 1 else it }.coerceAtLeast(start)
-        fun paragraphAt(offset: Int) = text.subSequence(0, offset).count { it == '\n' }.coerceAtMost(paragraphs.lastIndex)
         return paragraphAt(start)..paragraphAt(end)
     }
 
@@ -258,22 +418,25 @@ internal class NotebookTextEditor(context: Context) : EditText(context) {
 
     fun applyParagraph(change: (NotebookParagraph) -> NotebookParagraph) {
         paragraphRange().forEach { paragraphs[it] = change(paragraphs[it]) }
+        renumber()
         renderParagraphs(text)
         publish()
         onHtml(html())
     }
 
-    fun toggleBullets() = state().paragraph.bullet.let { on -> applyParagraph { it.copy(bullet = !on) } }
+    fun toggleBullets() = state().paragraph.bullet.let { on -> applyParagraph { it.copy(bullet = !on, number = 0) } }
+    fun toggleNumbers() = state().paragraph.number.let { on -> applyParagraph { it.copy(number = if (on > 0) 0 else 1, bullet = false) } }
+    fun toggleQuote() = state().paragraph.quote.let { on -> applyParagraph { it.copy(quote = !on) } }
 
     private fun renderParagraphs(text: Editable) {
-        (text.getSpans(0, text.length, NotebookBulletSpan::class.java).toList<Any>() +
+        (text.getSpans(0, text.length, NotebookMarginSpan::class.java).toList<Any>() +
             text.getSpans(0, text.length, NotebookAlignSpan::class.java)).forEach(text::removeSpan)
         if (paragraphs.all { it == NotebookParagraph() }) return
         var start = 0
         paragraphs.forEach { paragraph ->
             val end = text.indexOf('\n', start).let { if (it < 0) text.length else it + 1 }
             if (end > start) {
-                if (paragraph.bullet) text.setSpan(NotebookBulletSpan(::getTextSize), start, end, Spanned.SPAN_PARAGRAPH)
+                if (paragraph.list || paragraph.quote || paragraph.indent > 0) text.setSpan(NotebookMarginSpan(paragraph, ::getTextSize), start, end, Spanned.SPAN_PARAGRAPH)
                 if (paragraph.align != 0) text.setSpan(NotebookAlignSpan(paragraph.align), start, end, Spanned.SPAN_PARAGRAPH)
             }
             start = end

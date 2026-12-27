@@ -1,162 +1,173 @@
 package fr.opuscule.android.ui
 
-import android.graphics.Typeface
-import android.text.Html
-import android.text.Layout
 import android.text.SpannableStringBuilder
 import android.text.Spanned
-import android.text.style.AbsoluteSizeSpan
-import android.text.style.AlignmentSpan
-import android.text.style.BulletSpan
-import android.text.style.ForegroundColorSpan
-import android.text.style.RelativeSizeSpan
-import android.text.style.StrikethroughSpan
-import android.text.style.StyleSpan
-import android.text.style.TypefaceSpan
-import android.text.style.UnderlineSpan
-import java.util.UUID
-import kotlin.math.roundToInt
 
-private val htmlTags = Regex("""<(/?)(span|font)\b([^>]*)>""", RegexOption.IGNORE_CASE)
 private val face = Regex("""(?:font-family\s*:\s*|face\s*=\s*["']?)(sans-serif|serif|monospace|cursive|Arial|Georgia|Times New Roman|Courier New)""", RegexOption.IGNORE_CASE)
 private val sizePx = Regex("""font-size\s*:\s*(\d{1,3})(?:\.\d+)?px""", RegexOption.IGNORE_CASE)
 private val fontSize = Regex("""\bsize\s*=\s*["']?([1-7])""", RegexOption.IGNORE_CASE)
 private val fontWeight = Regex("""font-weight\s*:\s*(bold|[6-9]00)""", RegexOption.IGNORE_CASE)
 private val cssColor = Regex("""(?<![-\w])color\s*:\s*(#[0-9a-f]{6}\b|rgb\(\s*\d+\s*,\s*\d+\s*,\s*\d+\s*\))""", RegexOption.IGNORE_CASE)
 
+private val fontColor = Regex("""\bcolor\s*=\s*["']?(#[0-9a-f]{6})\b""", RegexOption.IGNORE_CASE)
+
 private fun parseCssColor(value: String): Int =
     if (value.startsWith("#")) android.graphics.Color.parseColor(value)
     else Regex("\\d+").findAll(value).map { it.value.toInt().coerceAtMost(255) }.toList().let { (r, g, b) -> android.graphics.Color.rgb(r, g, b) }
 
+private val markup = Regex("""<!--[\s\S]*?-->|<(/?)([a-zA-Z][a-zA-Z0-9]*)\b([^>]*)>|&(?:#(\d{1,7})|#[xX]([0-9a-fA-F]{1,6})|([a-zA-Z]{2,8}));""")
+private val entities = mapOf("amp" to "&", "lt" to "<", "gt" to ">", "quot" to "\"", "apos" to "'", "nbsp" to "\u00a0")
+private val textAlign = Regex("""(?:text-align\s*:\s*|\balign\s*=\s*["']?)(center|right|end)""", RegexOption.IGNORE_CASE)
+private val marginLeft = Regex("""margin-left\s*:\s*(\d{1,4})(?:\.\d+)?px""", RegexOption.IGNORE_CASE)
+private val listStart = Regex("""\bstart\s*=\s*["']?(\d{1,5})""", RegexOption.IGNORE_CASE)
+private val normalWeight = Regex("""font-weight\s*:\s*(normal|400)""", RegexOption.IGNORE_CASE)
+private val blockTags = setOf("p", "div", "li", "blockquote", "ul", "ol", "h1", "h2", "h3", "h4", "h5", "h6")
+
 internal class NotebookText(val text: Spanned, val paragraphs: List<NotebookParagraph>)
 
-internal fun notebookFromHtml(html: String): NotebookText {
-    val source = platformSpans(html)
-    val styles = MutableList(source.length) { NotebookTextStyle() }
-    // Outer elements first, so that the innermost one wins.
-    source.getSpans(0, source.length, Any::class.java)
-        .sortedByDescending { source.getSpanEnd(it) - source.getSpanStart(it) }
-        .forEach { span ->
-            val change: (NotebookTextStyle) -> NotebookTextStyle = when (span) {
-                is StyleSpan -> { style -> style.copy(
-                    bold = style.bold || span.style and Typeface.BOLD != 0,
-                    italic = style.italic || span.style and Typeface.ITALIC != 0,
-                ) }
-                is UnderlineSpan -> { style -> style.copy(underline = true) }
-                is StrikethroughSpan -> { style -> style.copy(strike = true) }
-                is ForegroundColorSpan -> { style -> style.copy(color = span.foregroundColor) }
-                is TypefaceSpan -> { style -> style.copy(family = span.family?.takeIf { it != "sans-serif" }) }
-                is AbsoluteSizeSpan -> { style -> style.copy(size = span.size) }
-                is RelativeSizeSpan -> { style -> style.copy(size = (NotebookTextSize * span.sizeChange).roundToInt()) }
-                else -> return@forEach
-            }
-            for (index in source.getSpanStart(span) until source.getSpanEnd(span)) styles[index] = change(styles[index])
-        }
-    val text = SpannableStringBuilder(source.toString().replace('\u00a0', ' '))
-    text.putNotebookStyles(0, styles)
-    var start = 0
-    val paragraphs = source.split('\n').map { line ->
-        val end = (start + line.length + 1).coerceAtMost(source.length)
-        fun <T> covering(type: Class<T>) = source.getSpans(start, end, type)
-            .lastOrNull { source.getSpanStart(it) <= start && source.getSpanEnd(it) > start }
-        val align = when (covering(AlignmentSpan::class.java)?.alignment) {
-            Layout.Alignment.ALIGN_CENTER -> 1
-            Layout.Alignment.ALIGN_OPPOSITE -> 2
-            else -> 0
-        }
-        NotebookParagraph(covering(BulletSpan::class.java) != null, align).also { start = end }
-    }
-    return NotebookText(text, paragraphs)
+private class HtmlElement(val tag: String, val style: NotebookTextStyle, val paragraph: NotebookParagraph, var next: Int = 1) {
+    /** Lines before this list item, to notice an empty one. */
+    var firstLine = 0
 }
 
-/** Android's parser ignores font families and pixel sizes; markers carry them through. */
-private fun platformSpans(html: String): Spanned {
-    val nonce = UUID.randomUUID().toString().replace("-", "")
-    val spans = mutableListOf<List<Any>>()
-    val open = mutableListOf<Int?>()
-    val markedHtml = htmlTags.replace(html) { match ->
-        if (match.groupValues[1].isNotEmpty()) {
-            val marker = open.removeLastOrNull()
-            if (marker == null) match.value else "$nonce${marker}Z${match.value}"
-        } else {
-            val attributes = match.groupValues[3]
-            val formatting = buildList {
-                val pixels = sizePx.find(attributes)?.groupValues?.get(1)?.toInt()
-                    ?: fontSize.find(attributes)?.groupValues?.get(1)?.toInt()?.let { listOf(10, 13, 16, 18, 24, 32, 48)[it - 1] }
-                if (pixels != null) add(AbsoluteSizeSpan(pixels.coerceIn(8, 160)))
-                val family = face.find(attributes)?.groupValues?.get(1)?.lowercase()
-                if (family != null) add(TypefaceSpan(when (family) {
-                    "serif", "georgia", "times new roman" -> "serif"
-                    "monospace", "courier new" -> "monospace"
-                    "cursive" -> "cursive"
-                    else -> "sans-serif"
-                }))
-                cssColor.find(attributes)?.let { add(ForegroundColorSpan(parseCssColor(it.groupValues[1]))) }
-                if (fontWeight.containsMatchIn(attributes)) add(StyleSpan(Typeface.BOLD))
-            }
-            val index = if (formatting.isEmpty()) null else spans.size.also { spans.add(formatting) }
-            open.add(index)
-            if (index == null) match.value else "${match.value}$nonce${index}A"
+/** Reads what both editors write. Unknown tags only lose their formatting. */
+internal fun notebookFromHtml(html: String): NotebookText {
+    val text = SpannableStringBuilder()
+    val styles = mutableListOf<NotebookTextStyle>()
+    val paragraphs = mutableListOf<NotebookParagraph>()
+    val stack = mutableListOf(HtmlElement("", NotebookTextStyle(), NotebookParagraph()))
+    var open = false
+
+    fun openLine() {
+        if (paragraphs.isNotEmpty()) { text.append('\n'); styles.add(NotebookTextStyle()) }
+        paragraphs.add(stack.last().paragraph)
+        open = true
+    }
+    fun append(value: String) {
+        value.forEach { raw ->
+            val char = if (raw == '\n' || raw == '\r' || raw == '\t') ' ' else raw
+            if (char == ' ' && (!open || text.isEmpty() || text.last() == ' ' || text.last() == '\n')) return@forEach
+            if (!open) openLine()
+            // Hard spaces stay marked until the end, so that ordinary ones can collapse.
+            text.append(char)
+            styles.add(stack.last().style)
         }
     }
-    val result = SpannableStringBuilder(Html.fromHtml(markedHtml, Html.FROM_HTML_MODE_COMPACT))
-    val markers = Regex("$nonce(\\d+)([AZ])").findAll(result.toString()).toList()
-    val ranges = mutableMapOf<Int, Int>()
-    var removed = 0
-    markers.forEach { marker ->
-        val start = marker.range.first - removed
-        val id = marker.groupValues[1].toInt()
-        result.delete(start, start + marker.value.length)
-        removed += marker.value.length
-        if (marker.groupValues[2] == "A") ranges[id] = start
-        else ranges.remove(id)?.let { from ->
-            if (start > from) spans[id].forEach { span ->
-                result.setSpan(span, from, start, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+    fun start(tag: String, attributes: String) {
+        val parent = stack.last()
+        if (tag == "br") {
+            if (!open) openLine()
+            open = false
+            return
+        }
+        if (tag in blockTags) open = false
+        val indent = (marginLeft.find(attributes)?.groupValues?.get(1)?.toInt() ?: 0) / NotebookIndent
+        var paragraph = parent.paragraph
+        if (tag in blockTags) {
+            textAlign.find(attributes)?.let { paragraph = paragraph.copy(align = if (it.groupValues[1].equals("center", true)) 1 else 2) }
+            paragraph = paragraph.copy(indent = paragraph.indent + indent)
+        }
+        var style = parent.style
+        when (tag) {
+            "b", "strong" -> style = style.copy(bold = true)
+            "i", "em" -> style = style.copy(italic = true)
+            "u" -> style = style.copy(underline = true)
+            "s", "strike", "del" -> style = style.copy(strike = true)
+            "blockquote" -> paragraph = paragraph.copy(quote = true)
+            "h1", "h2", "h3", "h4", "h5", "h6" -> {
+                paragraph = paragraph.copy(heading = (tag[1] - '0').coerceAtMost(3))
+                style = headingStyle(paragraph.heading)
+            }
+            // A list inside a list is one step further in.
+            "ul", "ol" -> if (stack.any { it.tag == "li" || it.tag == "ul" || it.tag == "ol" }) paragraph = paragraph.copy(indent = paragraph.indent + 1, bullet = false, number = 0)
+            "li" -> {
+                val list = stack.lastOrNull { it.tag == "ul" || it.tag == "ol" }
+                paragraph = if (list?.tag == "ol") paragraph.copy(number = list.next++, bullet = false) else paragraph.copy(bullet = true, number = 0)
+            }
+        }
+        val pixels = sizePx.find(attributes)?.groupValues?.get(1)?.toInt()
+            ?: if (tag == "font") fontSize.find(attributes)?.groupValues?.get(1)?.toInt()?.let { listOf(10, 13, 16, 18, 24, 32, 48)[it - 1] } else null
+        if (pixels != null) style = style.copy(size = pixels.coerceIn(8, 160))
+        face.find(attributes)?.groupValues?.get(1)?.lowercase()?.let { family ->
+            style = style.copy(family = when (family) {
+                "serif", "georgia", "times new roman" -> "serif"
+                "monospace", "courier new" -> "monospace"
+                "cursive" -> "cursive"
+                else -> null
+            })
+        }
+        cssColor.find(attributes)?.let { style = style.copy(color = parseCssColor(it.groupValues[1])) }
+            ?: if (tag == "font") fontColor.find(attributes)?.let { style = style.copy(color = parseCssColor(it.groupValues[1])) } else null
+        if (fontWeight.containsMatchIn(attributes)) style = style.copy(bold = true)
+        if (normalWeight.containsMatchIn(attributes)) style = style.copy(bold = false)
+        if (Regex("font-style\\s*:\\s*italic", RegexOption.IGNORE_CASE).containsMatchIn(attributes)) style = style.copy(italic = true)
+        val decoration = Regex("text-decoration[^;\"']*", RegexOption.IGNORE_CASE).find(attributes)?.value.orEmpty()
+        if ("underline" in decoration) style = style.copy(underline = true)
+        if ("line-through" in decoration) style = style.copy(strike = true)
+        stack.add(HtmlElement(tag, style, paragraph, listStart.find(attributes)?.groupValues?.get(1)?.toInt()?.coerceAtLeast(1) ?: 1))
+    }
+    var at = 0
+    markup.findAll(html).forEach { match ->
+        append(html.substring(at, match.range.first))
+        at = match.range.last + 1
+        val (closing, name, attributes, decimal, hex, entity) = match.destructured
+        val tag = name.lowercase()
+        when {
+            decimal.isNotEmpty() || hex.isNotEmpty() -> {
+                val code = if (decimal.isNotEmpty()) decimal.toInt() else hex.toInt(16)
+                if (code in 1..0x10ffff) append(String(Character.toChars(code)))
+            }
+            entity.isNotEmpty() -> append(entities[entity.lowercase()] ?: match.value)
+            tag.isEmpty() -> Unit
+            closing.isEmpty() -> {
+                start(tag, attributes)
+                if (tag == "li") stack.last().firstLine = paragraphs.size
+            }
+            else -> {
+                val index = stack.indexOfLast { it.tag == tag }
+                if (index > 0) {
+                    if (tag == "li" && stack[index].firstLine == paragraphs.size) openLine()
+                    while (stack.size > index) stack.removeAt(stack.lastIndex)
+                    if (tag in blockTags) open = false
+                }
             }
         }
     }
-    // Html.fromHtml adds one paragraph terminator to ordinary saved notes.
-    if (result.endsWith('\n')) result.delete(result.length - 1, result.length)
-    return result
+    append(html.substring(at))
+    if (paragraphs.isEmpty()) paragraphs.add(NotebookParagraph())
+    val result = SpannableStringBuilder(text.toString().replace('\u00a0', ' '))
+    result.putNotebookStyles(0, styles)
+    return NotebookText(result, paragraphs)
 }
 
 /** Same small vocabulary as the web editor, so a zone survives trips between both. */
-internal fun notebookToHtml(text: Spanned, paragraphs: List<NotebookParagraph>): String = buildString {
+internal fun notebookToHtml(text: Spanned, paragraphs: List<NotebookParagraph>): String {
     var start = 0
-    var list = false
-    text.split('\n').forEachIndexed { index, line ->
+    return paragraphsToHtml(text.split('\n').mapIndexed { index, line ->
         val paragraph = paragraphs.getOrElse(index) { NotebookParagraph() }
-        if (paragraph.bullet != list) {
-            append(if (paragraph.bullet) "<ul>" else "</ul>")
-            list = paragraph.bullet
-        }
-        val tag = if (list) "li" else "p"
-        append('<').append(tag)
-        if (paragraph.align != 0) append(" style=\"text-align:${if (paragraph.align == 1) "center" else "end"}\"")
-        append('>')
-        if (line.isEmpty()) append("<br>")
         val styles = text.notebookStyles(start, start + line.length)
-        var run = 0
-        while (run < line.length) {
-            var end = run + 1
-            while (end < line.length && styles[end] == styles[run]) end++
-            appendRun(line, run, end, styles[run])
-            run = end
-        }
-        append("</").append(tag).append('>')
         start += line.length + 1
-    }
-    if (list) append("</ul>")
+        MarkdownLine(buildString {
+            var run = 0
+            while (run < line.length) {
+                var end = run + 1
+                while (end < line.length && styles[end] == styles[run]) end++
+                appendRun(line, run, end, styles[run], headingStyle(paragraph.heading))
+                run = end
+            }
+        }, paragraph)
+    })
 }
 
-private fun StringBuilder.appendRun(line: String, from: Int, to: Int, style: NotebookTextStyle) {
+private fun StringBuilder.appendRun(line: String, from: Int, to: Int, style: NotebookTextStyle, base: NotebookTextStyle) {
     val css = buildList {
         style.family?.let { add("font-family:$it") }
-        if (style.size != NotebookTextSize) add("font-size:${style.size}px")
+        if (style.size != base.size) add("font-size:${style.size}px")
+        if (base.bold && !style.bold) add("font-weight:400")
         style.color?.let { add("color:#%06x".format(it and 0xffffff)) }
     }
     val tags = buildList {
-        if (style.bold) add("b")
+        if (style.bold && !base.bold) add("b")
         if (style.italic) add("i")
         if (style.underline) add("u")
         if (style.strike) add("s")
