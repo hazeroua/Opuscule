@@ -3,6 +3,7 @@ package fr.opuscule.android.ui
 import fr.opuscule.android.Feel
 import fr.opuscule.android.Cue
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -28,6 +29,9 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import fr.opuscule.android.AppState
 import fr.opuscule.android.data.FileCreationKind
 import java.time.LocalTime
@@ -47,12 +51,29 @@ internal fun TabletWorkspace(state: AppState) {
     var tabs by remember { mutableStateOf(linkedMapOf<String, String>()) }
     var linkedTrail by remember { mutableStateOf<List<String>>(emptyList()) }
     var sidebar by rememberSaveable { mutableStateOf(true) }
+    var fullScreen by remember { mutableStateOf(false) }
     var creating by remember { mutableStateOf<FileCreationKind?>(null) }
     var capture by remember { mutableStateOf(false) }
     var section by remember { mutableStateOf<OrganizationSection?>(null) }
     val navigation = remember { NotebookNavigation() }
     val snackbar = remember { SnackbarHostState() }
     val sidebarState = rememberSaveableStateHolder()
+    val tabScroll = rememberScrollState()
+    val immersive = fullScreen && view == WorkspaceView.FILE
+    val window = LocalActivity.current?.window
+
+    DisposableEffect(window, immersive) {
+        if (window == null || !immersive) return@DisposableEffect onDispose {}
+        val controller = WindowCompat.getInsetsController(window, window.decorView)
+        val behavior = controller.systemBarsBehavior
+        val bars = WindowInsetsCompat.Type.statusBars() or WindowInsetsCompat.Type.navigationBars()
+        controller.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+        controller.hide(bars)
+        onDispose {
+            controller.show(bars)
+            controller.systemBarsBehavior = behavior
+        }
+    }
 
     fun returnToFiles() {
         navigation.leave {
@@ -62,15 +83,20 @@ internal fun TabletWorkspace(state: AppState) {
                 linkedTrail = linkedTrail.take(linkedTrail.lastIndexOf(previous))
             } else {
                 linkedTrail = emptyList()
+                fullScreen = false
                 sidebar = true
                 view = WorkspaceView.HOME
             }
         }
     }
 
+    fun backFromDocument() {
+        if (fullScreen) fullScreen = false else returnToFiles()
+    }
+
     fun show(target: WorkspaceView) {
         if (target == view) return
-        navigation.leave { view = target }
+        navigation.leave { fullScreen = false; view = target }
     }
 
     fun open(id: String, fromLink: Boolean = false) {
@@ -90,7 +116,10 @@ internal fun TabletWorkspace(state: AppState) {
             linkedTrail = linkedTrail.filterNot { it == id }
             if (selected == id) {
                 selected = remaining.keys.lastOrNull()
-                if (selected == null) view = WorkspaceView.HOME
+                if (selected == null) {
+                    fullScreen = false
+                    view = WorkspaceView.HOME
+                }
             }
         }
         if (id == selected && view == WorkspaceView.FILE) navigation.leave(remove) else remove()
@@ -103,7 +132,7 @@ internal fun TabletWorkspace(state: AppState) {
     }
     UsageTracker(state)
     BackHandler(enabled = view != WorkspaceView.HOME) {
-        if (view == WorkspaceView.FILE) returnToFiles()
+        if (view == WorkspaceView.FILE) backFromDocument()
         else show(WorkspaceView.HOME)
     }
 
@@ -120,13 +149,13 @@ internal fun TabletWorkspace(state: AppState) {
         },
         containerColor = Color.Transparent,
         snackbarHost = { SnackbarHost(snackbar) },
-        contentWindowInsets = WindowInsets.safeDrawing,
+        contentWindowInsets = if (immersive) WindowInsets.displayCutout else WindowInsets.safeDrawing,
     ) { insets ->
-        BoxWithConstraints(Modifier.fillMaxSize().padding(insets)) {
+        BoxWithConstraints(Modifier.fillMaxSize().padding(insets).consumeWindowInsets(insets)) {
             val sidebarWidth = if (maxWidth < 760.dp) 226.dp else 268.dp
             val sheet = RoundedCornerShape(24.dp)
-            Row(Modifier.fillMaxSize().padding(8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Column(Modifier.width(if (sidebar) sidebarWidth else 60.dp).fillMaxHeight().glass(sheet, 24.dp, elevation = 6.dp)) {
+            Row(Modifier.fillMaxSize().padding(if (immersive) 0.dp else 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (!immersive) Column(Modifier.width(if (sidebar) sidebarWidth else 60.dp).fillMaxHeight().glass(sheet, 24.dp, elevation = 6.dp)) {
                     if (sidebar) {
                         Box(Modifier.weight(1f)) {
                             sidebarState.SaveableStateProvider("file-tree") {
@@ -177,25 +206,34 @@ internal fun TabletWorkspace(state: AppState) {
                         RailButton(WorkspaceView.SETTINGS.icon, WorkspaceView.SETTINGS.title, view == WorkspaceView.SETTINGS) { show(WorkspaceView.SETTINGS) }
                     }
                 }
-                Column(Modifier.weight(1f).fillMaxHeight().shadow(6.dp, sheet, ambientColor = Color(0xFF231455), spotColor = Color(0xFF231455)).clip(sheet).background(Canvas)) {
-                    if (tabs.isNotEmpty()) {
+                Column(Modifier.weight(1f).fillMaxHeight().then(
+                    if (immersive) Modifier else Modifier.shadow(6.dp, sheet, ambientColor = Color(0xFF231455), spotColor = Color(0xFF231455)).clip(sheet),
+                ).background(Canvas)) {
+                    if (tabs.isNotEmpty() && !immersive) {
                         Row(
-                            Modifier.fillMaxWidth().height(50.dp).horizontalScroll(rememberScrollState()).padding(horizontal = 8.dp),
-                            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp),
+                            Modifier.fillMaxWidth().height(50.dp).padding(horizontal = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            tabs.forEach { (id, name) ->
-                                val active = view == WorkspaceView.FILE && selected == id
-                                Row(
-                                    Modifier.height(36.dp).clip(RoundedCornerShape(12.dp)).background(if (active) OpusculeSoft else Color.Transparent)
-                                        .clickable(role = Role.Tab) { Feel.play(Cue.TAP); open(id) }.padding(start = 13.dp, end = 3.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                ) {
-                                    Text(name, Modifier.widthIn(max = 170.dp), maxLines = 1, overflow = TextOverflow.Ellipsis,
-                                        color = if (active) Opuscule else Muted, style = MaterialTheme.typography.labelLarge)
-                                    IconButton(onClick = { close(id) }, modifier = Modifier.size(32.dp)) {
-                                        Icon(Glyphs.Close, "Fermer $name", tint = Muted, modifier = Modifier.size(14.dp))
+                            Row(Modifier.weight(1f).horizontalScroll(tabScroll),
+                                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp),
+                            ) {
+                                tabs.forEach { (id, name) ->
+                                    val active = view == WorkspaceView.FILE && selected == id
+                                    Row(
+                                        Modifier.height(36.dp).clip(RoundedCornerShape(12.dp)).background(if (active) OpusculeSoft else Color.Transparent)
+                                            .clickable(role = Role.Tab) { Feel.play(Cue.TAP); open(id) }.padding(start = 13.dp, end = 3.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                    ) {
+                                        Text(name, Modifier.widthIn(max = 170.dp), maxLines = 1, overflow = TextOverflow.Ellipsis,
+                                            color = if (active) Opuscule else Muted, style = MaterialTheme.typography.labelLarge)
+                                        IconButton(onClick = { close(id) }, modifier = Modifier.size(32.dp)) {
+                                            Icon(Glyphs.Close, "Fermer $name", tint = Muted, modifier = Modifier.size(14.dp))
+                                        }
                                     }
                                 }
+                            }
+                            if (view == WorkspaceView.FILE) IconButton(onClick = { Feel.play(Cue.TAP); fullScreen = true }) {
+                                Icon(Glyphs.OpenInFull, "Plein écran", tint = Muted, modifier = Modifier.size(20.dp))
                             }
                         }
                         HorizontalDivider(color = Divider)
@@ -210,7 +248,7 @@ internal fun TabletWorkspace(state: AppState) {
                             )
                             WorkspaceView.FILE -> selected?.let { id ->
                                 key(id) {
-                                    FileViewerScreen(state, id, ::returnToFiles, { open(it, fromLink = true) }, navigation) { file ->
+                                    FileViewerScreen(state, id, ::backFromDocument, { open(it, fromLink = true) }, navigation, fullScreen = immersive) { file ->
                                         tabs = LinkedHashMap(tabs).apply { put(id, file.name.substringBeforeLast('.')) }
                                     }
                                 }
@@ -223,6 +261,12 @@ internal fun TabletWorkspace(state: AppState) {
                         }
                     }
                 }
+            }
+            if (immersive) IconButton(
+                onClick = { Feel.play(Cue.TAP); fullScreen = false },
+                modifier = Modifier.align(Alignment.TopEnd).padding(6.dp).clip(CircleShape).background(Surface),
+            ) {
+                Icon(Glyphs.CloseFullscreen, "Quitter le plein écran", tint = Muted, modifier = Modifier.size(20.dp))
             }
         }
         if (capture) QuickCaptureSheet(state) { capture = false }

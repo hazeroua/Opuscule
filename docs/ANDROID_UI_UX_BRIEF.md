@@ -162,6 +162,21 @@ lecture, la feuille reste au même endroit et les outils d’édition disparaiss
 La photo sélectionnée montre sa poignée de taille et donne accès à ses commandes
 de rotation et de plan. Le stylet écrit sur la feuille et le doigt la déplace.
 
+Sur tablette, l’icône Plein écran à droite des onglets agrandit le document
+ouvert. Le parcours garde le document, son mode et sa position. En plein écran,
+la feuille prend la place des bandes de navigation et d’outils. Une icône de
+sortie flotte en haut à droite et le bouton Retour donne la même issue.
+
+```text
+Normal       [Fichiers] [Onglets                 ⤢]
+                        [Outils] [Document        ]
+Plein écran             [Document entier        ⤡]
+```
+
+Le plein écran s’applique aussi au Markdown et aux autres lecteurs de fichier.
+Dans l’éditeur Markdown, toucher une ligne place le curseur à cet endroit. La
+frappe suit ce curseur dans la hauteur disponible au-dessus du clavier.
+
 ## 8. Objectifs de rétention
 
 Opuscule doit donner une raison claire de revenir :

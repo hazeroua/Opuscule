@@ -283,6 +283,7 @@ internal fun FileViewerScreen(
     onBack: () -> Unit,
     openLinkedFile: (String) -> Unit = {},
     navigation: NotebookNavigation? = null,
+    fullScreen: Boolean = false,
     onFileLoaded: (FileDetail) -> Unit = {},
 ) {
     val token = state.token ?: return
@@ -315,18 +316,18 @@ internal fun FileViewerScreen(
         val notebook = remember(file.content) { looksLikeNotebook(file.content, decoded) }
         if (notebook) {
             val parsed = remember(file.content) { parseNotebook(file.content) }
-            if (parsed != null) NotebookScreen(state, file, parsed, onBack, navigation)
-            else NotebookRecoveryScreen(state, file, true, onBack, navigation == null, ::load)
+            if (parsed != null) NotebookScreen(state, file, parsed, onBack, navigation, fullScreen)
+            else NotebookRecoveryScreen(state, file, true, onBack, navigation == null, fullScreen, ::load)
             return
         }
         if (decoded == null && file.content.trimStart().removePrefix("\uFEFF").trimStart().startsWith("{")) {
-            NotebookRecoveryScreen(state, file, false, onBack, navigation == null, ::load)
+            NotebookRecoveryScreen(state, file, false, onBack, navigation == null, fullScreen, ::load)
             return
         }
     }
     val markdown = detail
     if (markdown != null && markdown.name.endsWith(".md", true) && !isGraph(markdown)) {
-        MarkdownFileEditor(state, markdown, onBack, navigation, openLinkedFile, ::openWikiLink)
+        MarkdownFileEditor(state, markdown, onBack, navigation, fullScreen, openLinkedFile, ::openWikiLink)
         return
     }
 
@@ -343,6 +344,7 @@ internal fun FileViewerScreen(
             }
         },
         applyStatusInset = navigation == null,
+        showTopBar = !fullScreen,
     ) { padding ->
         when {
             loading -> Box(Modifier.fillMaxSize().padding(padding)) { LoadingPane() }
@@ -354,7 +356,7 @@ internal fun FileViewerScreen(
 
 @Composable
 private fun NotebookRecoveryScreen(
-    state: AppState, file: FileDetail, notebook: Boolean, onBack: () -> Unit, statusInset: Boolean, reload: () -> Unit,
+    state: AppState, file: FileDetail, notebook: Boolean, onBack: () -> Unit, statusInset: Boolean, fullScreen: Boolean, reload: () -> Unit,
 ) {
     val token = state.token ?: return
     val scope = rememberCoroutineScope()
@@ -378,7 +380,7 @@ private fun NotebookRecoveryScreen(
         }
         saving = false
     }
-    DetailScaffold(file.name.removeSuffix(".json"), onBack, applyStatusInset = statusInset) { padding ->
+    DetailScaffold(file.name.removeSuffix(".json"), onBack, applyStatusInset = statusInset, showTopBar = !fullScreen) { padding ->
         Column(
             Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(24.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),

@@ -159,6 +159,7 @@ fun DetailScaffold(
     action: (@Composable () -> Unit)? = null,
     applyStatusInset: Boolean = false,
     floatingAction: (@Composable () -> Unit)? = null,
+    showTopBar: Boolean = true,
     content: @Composable (PaddingValues) -> Unit,
 ) {
     val compact = LocalCompactInterface.current
@@ -166,7 +167,7 @@ fun DetailScaffold(
         containerColor = Canvas,
         floatingActionButton = { floatingAction?.invoke() },
         topBar = {
-            Column(
+            if (showTopBar) Column(
                 Modifier
                     .fillMaxWidth()
                     .background(Canvas)

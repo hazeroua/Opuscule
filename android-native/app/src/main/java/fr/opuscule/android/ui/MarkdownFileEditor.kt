@@ -9,6 +9,8 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -38,10 +40,12 @@ internal fun MarkdownFileEditor(
     file: FileDetail,
     onBack: () -> Unit,
     navigation: NotebookNavigation?,
+    fullScreen: Boolean,
     openFile: (String) -> Unit,
     onWikiLink: (String) -> Unit,
 ) {
-    var draft by rememberSaveable(file.id) { mutableStateOf(file.content) }
+    val editor = rememberTextFieldState(initialText = file.content)
+    val draft = editor.text.toString()
     var mode by rememberSaveable(file.id) {
         mutableStateOf(if (file.canEdit && stripFrontmatter(file.content).isBlank()) MarkdownMode.SPLIT else MarkdownMode.PREVIEW)
     }
@@ -57,7 +61,7 @@ internal fun MarkdownFileEditor(
     val currentZoomBy by rememberUpdatedState(zoomBy)
     val autosave = rememberFileAutosave(state, file, draft)
     RegisterFileNavigation(navigation, file.id, autosave)
-    val close = { autosave.save(onBack) }
+    val close = { if (fullScreen) onBack() else autosave.save(onBack) }
     BackHandler { close() }
     val scope = rememberCoroutineScope()
     var converting by remember { mutableStateOf(false) }
@@ -102,6 +106,7 @@ internal fun MarkdownFileEditor(
         title = file.name.substringBeforeLast('.'),
         onBack = close,
         applyStatusInset = navigation == null,
+        showTopBar = !fullScreen,
         action = {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onClick = { choosing = true }, enabled = !converting, modifier = Modifier.size(36.dp)) {
@@ -120,8 +125,8 @@ internal fun MarkdownFileEditor(
             }
         },
     ) { padding ->
-        Column(Modifier.fillMaxSize().padding(padding).imePadding()) {
-            if (file.canEdit) {
+        Column(Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding).imePadding()) {
+            if (file.canEdit && !fullScreen) {
                 Row(
                     Modifier.fillMaxWidth().background(Surface).horizontalScroll(rememberScrollState()).padding(horizontal = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
@@ -148,23 +153,22 @@ internal fun MarkdownFileEditor(
             }
             BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
                 val editPane: @Composable (Modifier) -> Unit = { pane ->
-                    Column(pane.background(Surface).notebookPinch(true) {
-                        if (abs(it.zoom - 1f) > .001f) currentZoomBy(it.zoom)
-                    }.verticalScroll(writing).padding(18.dp)) {
-                        BasicTextField(
-                            value = draft,
-                            onValueChange = { draft = it },
-                            modifier = Modifier.fillMaxWidth().heightIn(min = 260.dp),
-                            textStyle = body.copy(color = Ink, fontSize = body.fontSize * zoom, lineHeight = body.lineHeight * zoom),
-                            cursorBrush = SolidColor(Opuscule),
-                            decorationBox = { field ->
-                                Box {
-                                    if (draft.isEmpty()) Text("Écrire en Markdown", color = Muted)
-                                    field()
-                                }
+                    BasicTextField(
+                        state = editor,
+                        modifier = pane.background(Surface).notebookPinch(true) {
+                            if (abs(it.zoom - 1f) > .001f) currentZoomBy(it.zoom)
+                        }.padding(18.dp),
+                        textStyle = body.copy(color = Ink, fontSize = body.fontSize * zoom, lineHeight = body.lineHeight * zoom),
+                        cursorBrush = SolidColor(Opuscule),
+                        scrollState = writing,
+                        lineLimits = TextFieldLineLimits.MultiLine(),
+                        decorator = { field ->
+                            Box {
+                                if (draft.isEmpty()) Text("Écrire en Markdown", color = Muted)
+                                field()
                             }
-                        )
-                    }
+                        },
+                    )
                 }
                 val previewPane: @Composable (Modifier) -> Unit = { pane ->
                     Column(pane.background(ReadingPaper).notebookPinch(true) {

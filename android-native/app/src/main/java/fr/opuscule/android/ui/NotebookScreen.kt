@@ -93,6 +93,7 @@ internal fun NotebookScreen(
     parsed: JSONObject,
     onBack: () -> Unit,
     navigation: NotebookNavigation?,
+    fullScreen: Boolean = false,
 ) {
     val context = LocalContext.current
     val keyboard = LocalSoftwareKeyboardController.current
@@ -144,8 +145,9 @@ internal fun NotebookScreen(
     val paper = book.getJSONObject("paper")
     val continuous = paper.optString("layout") == "continuous"
     val density = LocalDensity.current
-    val inset = with(density) { Offset(16.dp.toPx(), 14.dp.toPx()) }
-    val baseScale = ((viewportSize.width - 2 * inset.x).coerceIn(1f, with(density) { 900.dp.toPx() })) / NotebookWidth
+    val inset = if (fullScreen) Offset.Zero else with(density) { Offset(16.dp.toPx(), 14.dp.toPx()) }
+    val maxWidth = if (fullScreen) Float.POSITIVE_INFINITY else with(density) { 900.dp.toPx() }
+    val baseScale = (viewportSize.width - 2 * inset.x).coerceIn(1f, maxWidth) / NotebookWidth
     fun viewportOf(frames: List<PageFrame>) = NotebookViewport(
         Size(viewportSize.width.toFloat(), viewportSize.height.toFloat()),
         Size(frames.maxOf { it.bounds.right }, frames.last().bounds.bottom), baseScale, inset,
@@ -397,7 +399,13 @@ internal fun NotebookScreen(
             }
         }
     }
-    BackHandler { if (penSettings) penSettings = false else autosave.save(onBack) }
+    BackHandler {
+        when {
+            penSettings -> penSettings = false
+            fullScreen -> onBack()
+            else -> autosave.save(onBack)
+        }
+    }
 
     Column(Modifier.fillMaxSize().background(Canvas).imePadding()) {
         if (navigation == null) Row(
@@ -409,8 +417,8 @@ internal fun NotebookScreen(
             NotebookButton("‹") { autosave.save(onBack) }
             Text(book.optString("title", file.name), Modifier.weight(1f), maxLines = 1, style = MaterialTheme.typography.titleSmall)
         }
-        HorizontalDivider(color = Divider)
-        Row(
+        if (!fullScreen) HorizontalDivider(color = Divider)
+        if (!fullScreen) Row(
             Modifier.fillMaxWidth().height(48.dp).background(Surface).padding(horizontal = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -621,7 +629,7 @@ internal fun NotebookScreen(
             },
             confirmButton = { TextButton(onClick = { paperSettings = false }) { Text("Fermer") } },
         )
-        HorizontalDivider(color = Divider)
+        if (!fullScreen) HorizontalDivider(color = Divider)
         val currentFrames by rememberUpdatedState(frames)
         val currentViewport by rememberUpdatedState(viewport)
         // What to lay out of each page in sight, by steps of half a screen: scrolling rarely recomposes.

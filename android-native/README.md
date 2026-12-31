@@ -67,6 +67,10 @@ utiliser un bundle `release` signé avec une clé privée conservée hors du dé
 
 ## Carnets pour tablette
 
+L’icône `Plein écran` à droite des onglets ouvre le document sur toute la
+surface. Le carnet garde la page et l’outil en cours. L’icône flottante, en haut
+à droite, ou le bouton Retour rétablit les bandes de l’interface.
+
 Sur tablette, l’arbre de fichiers reste à gauche et les fichiers ouverts sont
 accessibles en haut. Maintiens un dossier pour créer l’un des huit types
 proposés à cet endroit. Retour revient à l’arbre et garde l’onglet ouvert.
